@@ -1,50 +1,64 @@
-//! Lightweight, reproducible parser and compile-pipeline benchmarks.
+//! Repeated, machine-readable parser and compiler-pipeline benchmarks.
 //!
-//! Run with: cargo bench --package vass-bench
+//! Each result is the median per-operation time over independent samples.
+//! The benchmark workflow runs this exact harness against both the PR base
+//! revision and the candidate revision on the same hosted runner.
 
 use std::hint::black_box;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use vass_bench::SMALL_STYLESHEET;
 use vass_evaluator::evaluate;
 use vass_parser::{Syntax, parse};
 use vass_transpiler::{OutputStyle, render};
 
-const ITERATIONS: usize = 1_000;
+const WARMUP_ITERATIONS: usize = 2_000;
+const SAMPLE_ITERATIONS: usize = 20_000;
+const SAMPLES: usize = 9;
 
-fn report(label: &str, iterations: usize, started: Instant) {
-  let elapsed = started.elapsed();
-  let seconds = elapsed.as_secs_f64().max(f64::MIN_POSITIVE);
+fn median(values: &mut [u128]) -> u128 {
+  values.sort_unstable();
+  values[values.len() / 2]
+}
+
+fn measure(label: &str, mut operation: impl FnMut()) {
+  for _ in 0..WARMUP_ITERATIONS {
+    operation();
+  }
+
+  let mut samples = Vec::with_capacity(SAMPLES);
+  for _ in 0..SAMPLES {
+    let started = Instant::now();
+    for _ in 0..SAMPLE_ITERATIONS {
+      operation();
+    }
+    let elapsed: Duration = started.elapsed();
+    samples.push((elapsed.as_nanos() / SAMPLE_ITERATIONS as u128).max(1));
+  }
+
+  let median_ns = median(&mut samples);
   println!(
-    "{label}: {iterations} iterations in {:.3}s ({:.1} ops/s)",
-    seconds,
-    iterations as f64 / seconds
+    "VASS_BENCH_RESULT name={label} median_ns={median_ns} samples={SAMPLES} iterations={SAMPLE_ITERATIONS}"
   );
 }
 
 fn main() {
-  let started = Instant::now();
-  for _ in 0..ITERATIONS {
+  measure("parse_braced_small", || {
     let sheet =
       parse(black_box(SMALL_STYLESHEET), Syntax::Braces).expect("benchmark stylesheet must parse");
     black_box(sheet);
-  }
-  report("parse/braced/small", ITERATIONS, started);
+  });
 
   let parsed = parse(SMALL_STYLESHEET, Syntax::Braces).expect("benchmark stylesheet must parse");
-  let started = Instant::now();
-  for _ in 0..ITERATIONS {
+  measure("evaluate_render_expanded_small", || {
     let css = evaluate(black_box(&parsed)).expect("benchmark stylesheet must evaluate");
     black_box(render(&css, OutputStyle::Expanded));
-  }
-  report("evaluate-render/braced/small", ITERATIONS, started);
+  });
 
-  let started = Instant::now();
-  for _ in 0..ITERATIONS {
+  measure("full_pipeline_compressed_small", || {
     let sheet =
       parse(black_box(SMALL_STYLESHEET), Syntax::Braces).expect("benchmark stylesheet must parse");
     let css = evaluate(&sheet).expect("benchmark stylesheet must evaluate");
     black_box(render(&css, OutputStyle::Compressed));
-  }
-  report("full-pipeline/compressed/small", ITERATIONS, started);
+  });
 }
