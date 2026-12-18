@@ -12,14 +12,7 @@ pub struct Args {
 
 /// Run the REPL command
 pub async fn run(_args: Args) -> anyhow::Result<()> {
-  println!("VASS REPL v0.1.0");
-  println!("Type :help for commands, :quit to exit");
-  println!();
-
-  // Placeholder - will be implemented in later phases
-  println!("REPL not yet implemented. Check back in later phases.");
-
-  Ok(())
+  anyhow::bail!("the REPL is not implemented yet")
 }
 
 #[cfg(test)]
@@ -32,5 +25,11 @@ mod tests {
     let _ = Args {
       file: Some("test.vass".to_string()),
     };
+  }
+
+  #[tokio::test]
+  async fn test_repl_reports_not_implemented() {
+    let error = run(Args { file: None }).await.unwrap_err();
+    assert!(error.to_string().contains("not implemented"));
   }
 }

@@ -5,15 +5,15 @@
 set -euo pipefail
 
 if ! cargo +nightly --version >/dev/null 2>&1; then
-  echo "==> nightly toolchain not available; skipping branch coverage"
+  echo "==> nightly toolchain required for branch coverage"
   echo "==> install with: rustup toolchain install nightly"
-  exit 0
+  exit 1
 fi
 
 echo "==> running nightly branch coverage (cargo-llvm-cov)"
-cargo +nightly llvm-cov test --lcov --branch \
+CARGO_TARGET_DIR=target/coverage/branch-target \
+  cargo +nightly llvm-cov test --lcov --branch \
   --workspace --locked \
-  --output-path target/coverage/branch.lcov \
-  || true
+  --output-path target/coverage/branch.lcov
 
 echo "==> nightly branch coverage complete (see target/coverage/branch.lcov)"

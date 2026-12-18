@@ -116,8 +116,13 @@ module-item-order-groupings = [
       "fn",
     ],
   ],
+  [
+    "test_binder_constraints",
+    [
+      "test_binder_constraints",
+    ],
+  ],
 ]
-
 
 source-item-ordering = ["module", "struct", "enum", "trait", "impl"]
 trait-assoc-item-kinds-order = ["const", "type", "fn"]

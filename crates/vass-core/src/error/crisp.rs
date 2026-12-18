@@ -1,6 +1,6 @@
 //! ESLint-crisp-style diagnostic rendering for terminals.
 //!
-//! The companion module [`super::render`] produces the rustc-style block;
+//! The companion module [`mod@super::render`] produces the rustc-style block;
 //! this one produces the layout the user asked for — per-file blocks with
 //! a heavy rule, a `🔥 N errors 🔥` headline, one source line per problem
 //! with `↑` carets under the exact columns, a `└─ ✖` message tree when
@@ -25,7 +25,7 @@
 //!                         └─ ✖ Unmatched `)`. [ E0014 ]
 //! ```
 //!
-//! Like [`super::render`], color is opt-in per call and output stays fully
+//! Like [`mod@super::render`], color is opt-in per call and output stays fully
 //! readable without ANSI.
 
 use super::diagnostic::{Diagnostic, Severity};

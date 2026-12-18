@@ -89,6 +89,5 @@ vass watch src/ dist/
 
 ## Next Steps
 
-- Read the [Syntax Overview](syntax/overview.md) to learn more about the VASS language
-- Check out [Built-in Modules](builtins/color.md) for available functions
-- Learn about [Modules](syntax/modules.md) for organizing your code
+The detailed language reference and built-in module guides are not available
+yet. Check the project README for the current supported feature scope.

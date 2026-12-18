@@ -79,4 +79,4 @@ opt-level = 0
 debug = true
 
 [profile.test]
-opt-level = 2
+opt-level = 0

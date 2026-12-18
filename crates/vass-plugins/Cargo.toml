@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Plugin system for VASS CSS preprocessor"
+description = "Placeholder for future VASS plugin support"
 keywords = ["css", "preprocessor", "plugin"]
 categories = ["web-programming"]
 

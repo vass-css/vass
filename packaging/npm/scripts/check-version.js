@@ -5,6 +5,9 @@ const path = require("node:path");
 
 const packageRoot = path.resolve(__dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"));
+if (packageJson.name !== "vass-css") {
+  throw new Error(`npm package name must be vass-css, received ${packageJson.name}`);
+}
 const cargoToml = fs.readFileSync(path.resolve(packageRoot, "../../Cargo.toml"), "utf8");
 const workspaceVersion = cargoToml.match(
   /^\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m,

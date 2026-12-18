@@ -1,13 +1,7 @@
-//! # VASS Plugins
+//! # VASS Plugin Placeholder
 //!
-//! Plugin system for the VASS CSS preprocessor.
-//!
-//! ## Features
-//!
-//! - Custom function plugins
-//! - Custom importers
-//! - Dart VASS compatibility adapter
-//! - WASM plugin support
+//! Plugin execution and management are not implemented yet. This crate
+//! currently provides only a placeholder error type.
 
 #![warn(missing_docs)]
 #![allow(dead_code)]

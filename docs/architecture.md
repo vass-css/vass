@@ -9,7 +9,7 @@ VASS is a modern CSS preprocessor written in Rust, organized as a Cargo workspac
 - `vass-evaluator` — value resolution, modules, and evaluation into CSS syntax trees.
 - `vass-transpiler` — CSS serialization from syntax trees.
 - `vass-io` — filesystem-oriented compilation.
-- `vass-plugins` — plugin system for extensibility.
+- `vass-plugins` — placeholder crate; plugin execution and management are not implemented.
 - `vass-lsp` — language server protocol implementation.
 - `vass-wasm` — WASM interface for browser and Node consumers.
 - `vass-linter` — lint rules for stylesheets.

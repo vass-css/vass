@@ -19,7 +19,6 @@ VASS is a modern CSS preprocessor that compiles `.vass` (indented syntax) and `.
 - **Blazingly Fast**: Built in Rust with parallel processing and incremental compilation
 - **VASS Compatible**: Drop-in replacement for most VASS/VCSS projects
 - **Modern Architecture**: Clean separation of concerns with a modular crate structure
-- **Extensible**: Plugin system for custom functions and importers
 - **Developer Friendly**: Built-in LSP support, formatter, and linter
 
 ## File Extensions
@@ -46,7 +45,7 @@ VASS is a modern CSS preprocessor that compiles `.vass` (indented syntax) and `.
 
 - **Modern Color Spaces**: Full support for `oklab`, `oklch`, `display-p3`, and more
 - **Calculations**: Native CSS `calc()` with compile-time optimization
-- **Source Maps**: Accurate source maps for debugging
+- **Source Maps**: Not yet supported; `compile --source-map` returns an explicit error.
 - **Embedded Protocol**: Host-compiler communication for IDE integration
 
 ## Getting Started
@@ -145,13 +144,13 @@ vass watch src/ dist/
 # Start the Language Server (stdio JSON-RPC) for editors/IDEs
 vass lsp
 
-# Start a REPL
+# Start a REPL (not yet implemented)
 vass repl
 
 # Initialize a new project
 vass init my-project
 
-# Manage plugins
+# Plugin management (not yet implemented)
 vass plugin list
 vass plugin install <name>
 
@@ -168,9 +167,7 @@ vass version
 ## Documentation
 
 - [Getting Started](docs/src/getting-started.md)
-- [Language Reference](docs/src/reference.md)
-- [Migration from VASS](docs/src/migration-from-vass.md)
-- [Plugin Development](docs/src/plugins.md)
+- [Migration from VASS](docs/src/migrating.md)
 - [API Documentation](https://docs.rs/vass)
 
 ## Development Phases
@@ -190,7 +187,7 @@ VASS is developed in 40 incremental phases, each building on the previous:
 
 ### Prerequisites
 
-- Rust 1.75 or later
+- Rust 1.99 or later
 - cargo
 
 ### Building
@@ -242,11 +239,7 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 
 ## License
 
-Licensed under either of
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-
-at your option.
+Dual licensed under Apache-2.0 or MIT. See [LICENSE](LICENSE).
 
 ## Acknowledgments
 

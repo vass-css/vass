@@ -10,6 +10,7 @@ if ! command -v cargo-tarpaulin >/dev/null 2>&1; then
 fi
 
 echo "==> running stable line coverage (cargo-tarpaulin)"
-cargo tarpaulin --workspace --out lcov --engine Llvm
+cargo tarpaulin --workspace --out lcov --engine Llvm \
+  --target-dir target/tarpaulin --output-dir target/coverage
 
-echo "==> stable line coverage complete (see lcov.info / target/tarpaulin)"
+echo "==> stable line coverage complete (see target/coverage/lcov.info)"

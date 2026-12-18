@@ -727,7 +727,7 @@ impl Parser {
     string_to_interp(&raw, false)
   }
 
-  /// Parse `$name` [`:` default] [`...`] separated by commas
+  /// Parse comma-separated `$name` parameters with optional defaults and rest markers.
   pub fn parse_params(&mut self) -> Result<Vec<Param>> {
     self.expect(&Tok::LParen, "Expected `(`.")?;
     // Multi-line parameter lists: `@mixin foo(\n  $a,\n  $b\n)` — like

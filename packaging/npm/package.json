@@ -1,5 +1,5 @@
 {
-  "name": "vass",
+  "name": "vass-css",
   "version": "1.0.0",
   "description": "VASS — A modern CSS preprocessor CLI written in Rust. Compiles .vass (indented) and .vcss (bracket) syntax to CSS.",
   "license": "Apache-2.0",
@@ -20,13 +20,6 @@
   "engines": {
     "node": ">=18"
   },
-  "os": [
-    "linux",
-    "win32"
-  ],
-  "cpu": [
-    "x64"
-  ],
   "bin": {
     "vass": "bin/vass.js"
   },
@@ -61,6 +54,5 @@
   ],
   "publishConfig": {
     "access": "public"
-  },
-  "types": "bin/vass.js"
+  }
 }

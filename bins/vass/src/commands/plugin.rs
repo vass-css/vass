@@ -2,7 +2,7 @@
 
 use clap::{Args as ClapArgs, Subcommand};
 
-/// Manage plugins
+/// Manage plugins (not yet implemented)
 #[derive(ClapArgs, Debug)]
 pub struct Args {
   #[command(subcommand)]
@@ -11,81 +11,73 @@ pub struct Args {
 
 #[derive(Subcommand, Debug)]
 enum PluginCommands {
-  /// List installed plugins
+  /// List installed plugins (not yet implemented)
   List,
-  /// Install a plugin
+  /// Install a plugin (not yet implemented)
   Install { name: String },
-  /// Remove a plugin
+  /// Remove a plugin (not yet implemented)
   Remove { name: String },
-  /// Update plugins
+  /// Update plugins (not yet implemented)
   Update,
 }
 
 /// Run the plugin command
-pub async fn run(args: Args) -> anyhow::Result<()> {
-  match args.command {
-    PluginCommands::List => {
-      println!("Installed plugins:");
-      println!("  (none)");
-    }
-    PluginCommands::Install { name } => {
-      println!("Installing plugin '{}'...", name);
-      println!("Plugin system not yet implemented.");
-    }
-    PluginCommands::Remove { name } => {
-      println!("Removing plugin '{}'...", name);
-      println!("Plugin system not yet implemented.");
-    }
-    PluginCommands::Update => {
-      println!("Updating plugins...");
-      println!("Plugin system not yet implemented.");
-    }
-  }
-
-  Ok(())
+pub async fn run(_args: Args) -> anyhow::Result<()> {
+  anyhow::bail!("plugin management is not implemented yet")
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
 
+  fn assert_not_implemented(result: anyhow::Result<()>) {
+    assert_eq!(
+      result.unwrap_err().to_string(),
+      "plugin management is not implemented yet"
+    );
+  }
+
   #[tokio::test]
   async fn test_plugin_run_list() {
-    let result = run(Args {
-      command: PluginCommands::List,
-    })
-    .await;
-    assert!(result.is_ok());
+    assert_not_implemented(
+      run(Args {
+        command: PluginCommands::List,
+      })
+      .await,
+    );
   }
 
   #[tokio::test]
   async fn test_plugin_run_install() {
-    let result = run(Args {
-      command: PluginCommands::Install {
-        name: "test-plugin".to_string(),
-      },
-    })
-    .await;
-    assert!(result.is_ok());
+    assert_not_implemented(
+      run(Args {
+        command: PluginCommands::Install {
+          name: "test-plugin".to_string(),
+        },
+      })
+      .await,
+    );
   }
 
   #[tokio::test]
   async fn test_plugin_run_remove() {
-    let result = run(Args {
-      command: PluginCommands::Remove {
-        name: "test-plugin".to_string(),
-      },
-    })
-    .await;
-    assert!(result.is_ok());
+    assert_not_implemented(
+      run(Args {
+        command: PluginCommands::Remove {
+          name: "test-plugin".to_string(),
+        },
+      })
+      .await,
+    );
   }
 
   #[tokio::test]
   async fn test_plugin_run_update() {
-    let result = run(Args {
-      command: PluginCommands::Update,
-    })
-    .await;
-    assert!(result.is_ok());
+    assert_not_implemented(
+      run(Args {
+        command: PluginCommands::Update,
+      })
+      .await,
+    );
   }
 }
