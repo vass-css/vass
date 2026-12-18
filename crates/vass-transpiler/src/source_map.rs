@@ -68,12 +68,23 @@ pub fn generate(
 fn collect_source_lines(nodes: &[CssNode], output: &mut Vec<u32>) {
   for node in nodes {
     match node {
-      CssNode::Rule { children, open_line, close_line, .. } => {
+      CssNode::Rule {
+        children,
+        open_line,
+        close_line,
+        ..
+      } => {
         output.push(*open_line);
         collect_child_lines(children, output);
         output.push(*close_line);
       }
-      CssNode::AtRule { children, nodes, open_line, close_line, .. } => {
+      CssNode::AtRule {
+        children,
+        nodes,
+        open_line,
+        close_line,
+        ..
+      } => {
         output.push(*open_line);
         collect_child_lines(children, output);
         collect_source_lines(nodes, output);
@@ -102,8 +113,7 @@ fn collect_comment_lines(text: &str, start_line: u32, output: &mut Vec<u32>) {
 }
 
 fn encode_vlq(value: i64, output: &mut String) {
-  const BASE64: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
   let mut value = if value < 0 {
     (value.unsigned_abs() << 1) | 1
@@ -136,7 +146,10 @@ mod tests {
       nodes: vec![CssNode::Rule {
         selector: ".card".into(),
         children: vec![CssChild::Decl(
-          CssDecl { prop: "color".into(), value: "red".into() },
+          CssDecl {
+            prop: "color".into(),
+            value: "red".into(),
+          },
           2,
         )],
         group: 0,
@@ -145,7 +158,13 @@ mod tests {
       }],
     };
 
-    let map = generate(&sheet, source, "input.vcss", "output.css", ".card {\n  color: red;\n}\n");
+    let map = generate(
+      &sheet,
+      source,
+      "input.vcss",
+      "output.css",
+      ".card {\n  color: red;\n}\n",
+    );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
     assert_eq!(value["version"], 3);
     assert_eq!(value["file"], "output.css");
@@ -159,7 +178,13 @@ mod tests {
     let sheet = CssStylesheet {
       nodes: vec![CssNode::Raw("@charset \"UTF-8\";".into(), 1)],
     };
-    let map = generate(&sheet, "@charset \"UTF-8\";", "input.vass", "output.css", "@charset \"UTF-8\";\n");
+    let map = generate(
+      &sheet,
+      "@charset \"UTF-8\";",
+      "input.vass",
+      "output.css",
+      "@charset \"UTF-8\";\n",
+    );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
     assert_eq!(value["mappings"], "AAAA");
   }
@@ -167,10 +192,7 @@ mod tests {
   #[test]
   fn blank_generated_lines_remain_unmapped() {
     let sheet = CssStylesheet {
-      nodes: vec![
-        CssNode::Raw("a{}".into(), 1),
-        CssNode::Raw("b{}".into(), 3),
-      ],
+      nodes: vec![CssNode::Raw("a{}".into(), 1), CssNode::Raw("b{}".into(), 3)],
     };
     let map = generate(&sheet, "a\n\nb", "input.vass", "output.css", "a{}\n\nb{}\n");
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
