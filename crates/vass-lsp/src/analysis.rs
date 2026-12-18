@@ -242,7 +242,7 @@ pub fn analyze(source: &str) -> Index {
             },
             "selectionRange": {
                 "start": { "line": line_no, "character": indent + 1 },
-                "end": { "line": line_no, "character": indent + 1 + name.len() as u32 },
+                "end": { "line": line_no, "character": indent + 1 + name.encode_utf16().count() as u32 },
             },
             "children": [],
         });
@@ -273,9 +273,8 @@ pub fn analyze(source: &str) -> Index {
           None => (head.to_string(), String::new()),
         };
         if !name.is_empty() {
-          let name_col = trimmed[..rest.as_ptr() as usize - trimmed.as_ptr() as usize]
-            .encode_utf16()
-            .count() as u32;
+          let rest_offset = rest.as_ptr() as usize - trimmed.as_ptr() as usize;
+          let name_col = trimmed[..rest_offset].encode_utf16().count() as u32;
           symbols.push(Symbol {
             detail: format!("{marker}{name}({params})"),
             line: line_no,
@@ -336,7 +335,7 @@ pub fn analyze(source: &str) -> Index {
           },
           "selectionRange": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": name_col + name.len() as u32 },
+              "end": { "line": line_no, "character": name_col + name.encode_utf16().count() as u32 },
           },
           "children": [],
       });
@@ -407,59 +406,38 @@ fn symbol_lsp_kind(k: SymbolKind) -> u32 {
 /// Unlike `str::lines`, this also represents the empty final line after a
 /// trailing newline. CRLF terminators are excluded from the returned text.
 pub fn line_text_at(source: &str, line: u32) -> Option<&str> {
-  source
-    .split('\n')
-    .nth(line as usize)
-    .map(|text| text.strip_suffix('\r').unwrap_or(text))
+  source.split('\n').nth(line as usize).map(|text| text.strip_suffix('\r').unwrap_or(text))
 }
 
 /// Convert an LSP UTF-16 code-unit column into a UTF-8 byte offset.
-///
-/// Positions inside a surrogate pair are clamped to the beginning of that
-/// scalar value. Positions beyond the line are clamped to the end.
+/// Positions inside a surrogate pair are clamped to the beginning of that scalar.
 pub fn utf16_column_to_byte_index(line: &str, character: u32) -> usize {
   let target = character as usize;
   let mut units = 0usize;
   for (byte, scalar) in line.char_indices() {
-    if units >= target {
-      return byte;
-    }
+    if units >= target { return byte; }
     let next = units + scalar.len_utf16();
-    if target < next {
-      return byte;
-    }
+    if target < next { return byte; }
     units = next;
   }
   line.len()
 }
 
-/// Convert a UTF-8 byte offset at a character boundary into an LSP UTF-16
-/// code-unit column.
+/// Convert a UTF-8 byte offset at a character boundary into an LSP UTF-16 column.
 pub fn utf16_column_at_byte(line: &str, byte: usize) -> u32 {
-  let safe_byte = (0..=byte.min(line.len()))
-    .rev()
-    .find(|&index| line.is_char_boundary(index))
-    .unwrap_or(0);
+  let safe_byte = (0..=byte.min(line.len())).rev().find(|&index| line.is_char_boundary(index)).unwrap_or(0);
   line[..safe_byte].encode_utf16().count().min(u32::MAX as usize) as u32
 }
 
-/// Find the word (identifier or `$var`) at the given zero-based LSP position.
-/// Returns `(word, start_col, end_col)`, where columns use UTF-16 code units.
+/// Find a word at a zero-based LSP position; returned columns use UTF-16 code units.
 pub fn word_at(source: &str, line: u32, character: u32) -> Option<(String, u32, u32)> {
   let line_text = line_text_at(source, line)?;
   let cursor = utf16_column_to_byte_index(line_text, character);
-  let is_word = |scalar: char| {
-    scalar.is_alphanumeric() || scalar == '_' || scalar == '-'
-  };
-
+  let is_word = |scalar: char| scalar.is_alphanumeric() || scalar == '_' || scalar == '-';
   let mut start = cursor;
   while start > 0 {
     let (byte, scalar) = line_text[..start].char_indices().next_back()?;
-    if is_word(scalar) {
-      start = byte;
-    } else {
-      break;
-    }
+    if is_word(scalar) { start = byte; } else { break; }
   }
   if start > 0 && line_text[..start].ends_with('
 
@@ -581,28 +559,41 @@ mod tests {
     assert_eq!(s, 7);
     assert_eq!(e, 14);
   }
-}
-) {
-    start -= 1;
+
+  #[test]
+  fn word_at_uses_utf16_columns_after_non_bmp_characters() {
+    let src = "😀 $accent;\n";
+    let (word, start, end) = word_at(src, 0, 5).unwrap();
+    assert_eq!(word, "$accent");
+    assert_eq!(start, 3);
+    assert_eq!(end, 10);
   }
 
+  #[test]
+  fn utf16_position_conversion_never_slices_inside_a_scalar() {
+    let line = "a😀বাংলা";
+    assert_eq!(utf16_column_to_byte_index(line, 0), 0);
+    assert_eq!(utf16_column_to_byte_index(line, 1), 1);
+    assert_eq!(utf16_column_to_byte_index(line, 2), 1);
+    assert_eq!(utf16_column_to_byte_index(line, 3), 5);
+    assert_eq!(utf16_column_at_byte(line, 5), 3);
+  }
+
+  #[test]
+  fn line_text_at_preserves_the_empty_line_after_a_trailing_newline() {
+    assert_eq!(line_text_at("one\r\ntwo\r\n", 0), Some("one"));
+    assert_eq!(line_text_at("one\r\ntwo\r\n", 1), Some("two"));
+    assert_eq!(line_text_at("one\r\ntwo\r\n", 2), Some(""));
+  }
+}
+) { start -= 1; }
   let mut end = cursor;
   for (offset, scalar) in line_text[cursor..].char_indices() {
-    if !is_word(scalar) {
-      break;
-    }
+    if !is_word(scalar) { break; }
     end = cursor + offset + scalar.len_utf8();
   }
-
-  if start >= end {
-    return None;
-  }
-
-  Some((
-    line_text[start..end].to_string(),
-    utf16_column_at_byte(line_text, start),
-    utf16_column_at_byte(line_text, end),
-  ))
+  if start >= end { return None; }
+  Some((line_text[start..end].to_string(), utf16_column_at_byte(line_text, start), utf16_column_at_byte(line_text, end)))
 }
 
 #[cfg(test)]
