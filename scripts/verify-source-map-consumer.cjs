@@ -48,6 +48,18 @@ async function main() {
       `nested source path was not preserved: ${original.source}`
     );
     assert.equal(consumer.sourceContentFor(original.source), source);
+
+    // Verify UTF-16 column precision inside emitted declaration values, not
+    // only line/selector mapping. The CSS has one synthetic charset line.
+    const colorValue = consumer.originalPositionFor({ line: 3, column: 9 });
+    assert.equal(colorValue.source, original.source);
+    assert.equal(colorValue.line, 2);
+    assert.equal(colorValue.column, 9);
+
+    const contentValue = consumer.originalPositionFor({ line: 4, column: 11 });
+    assert.equal(contentValue.source, original.source);
+    assert.equal(contentValue.line, 3);
+    assert.equal(contentValue.column, 11);
   } finally {
     consumer.destroy?.();
   }
