@@ -142,8 +142,7 @@ fn error_to_lsp(e: &vass_core::error::Error, severity: u32, source: &str) -> Val
         .span
         .as_ref()
         .map(|span| {
-          let note_source =
-            if n.file.as_deref().is_none() || n.file.as_deref() == e.file.as_deref() {
+          let note_source = if n.file.as_deref() == e.file.as_deref() {
             Some(source)
           } else {
             None
