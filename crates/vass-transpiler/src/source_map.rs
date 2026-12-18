@@ -28,7 +28,7 @@ pub fn generate(
   // render() prepends this declaration when non-ASCII CSS needs an encoding
   // marker. It has no source location and must remain an unmapped generated
   // line instead of shifting every real mapping by one.
-  let synthetic_charset = generated_css.starts_with("@charset \"UTF-8\";\\n")
+  let synthetic_charset = generated_css.starts_with("@charset \"UTF-8\";\n")
     && !contains_charset(&sheet.nodes);
 
   for (generated_line, css_line) in generated_css.lines().enumerate() {
