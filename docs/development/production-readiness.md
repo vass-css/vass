@@ -1,94 +1,112 @@
 # Production Readiness Evidence
 
-Assessment date: 2026-12-18  
-Verified PR head: `d9f53318b5fb1ccfc7b3610eaa1b8da261de944b`  
+Assessment date: 2026-12-19  
+Verified PR head: `3799acd0e487b863bc571ed7ce72ee60548e722c`  
 Pull request: [#7 — production-readiness remediation](https://github.com/vass-css/vass/pull/7)  
-CI run: [50400319346](https://github.com/vass-css/vass/actions/runs/50400319346)
+CI run: [50405673891](https://github.com/vass-css/vass/actions/runs/50405673891)  
+Security run: [50405673935](https://github.com/vass-css/vass/actions/runs/50405673935)  
+Benchmark run: [50405673912](https://github.com/vass-css/vass/actions/runs/50405673912)
 
 ## Decision
 
-**NOT PRODUCTION READY — CI remediation gates pass, but release and feature-scope blockers remain.**
+**NOT PRODUCTION READY.** The current PR head has a substantial green verification baseline, but the CI matrix was not fully complete at the time of this assessment, the PR is unmerged, no GitHub Release is published, and several capabilities remain explicitly partial or unverified.
 
-The CI run below is fully successful for the PR head. That establishes a substantial verification baseline, not publication, full Sass compatibility, or complete Source Map parity. PR #7 is still unmerged; this evidence must not be represented as proof for `main` until the PR is merged and main-branch CI passes.
+This report is tied to the exact PR head above. It is not evidence for `main`, and it must not be used as a blanket production-readiness claim. Any later commit requires a fresh exact-head verification.
 
 ## Exact-head CI evidence
 
+Observed status for CI run 50405673891:
+
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| `cargo fmt --all -- --check` | PASS | CI Check job |
-| `cargo clippy --workspace --all-targets --locked -- -D warnings` | PASS | CI Check job |
-| `cargo check --workspace --all-targets --locked` | PASS | CI Check job |
-| `cargo test --workspace --locked` | PASS | Test job |
-| `cargo doc --workspace --no-deps --locked` | PASS | Documentation job |
-| `cargo audit` | PASS | Security Audit run [50400319425](https://github.com/vass-css/vass/actions/runs/50400319425) |
-| Stable line coverage | PASS — **78.21% (9,759/12,478)**; required 78% | Stable Line Coverage job |
+| Stable formatting | PASS | CI Check job |
+| Clippy with warnings denied | PASS | CI Check job |
+| Workspace check | PASS | CI Check job |
+| Full Rust workspace tests | PASS | Test job |
+| Windows native workspace tests and CLI smoke test | PASS | Native tests (`windows-latest`) |
+| macOS native workspace tests and CLI smoke test | PASS | Native tests (`macos-latest`) |
+| Headless Chrome WASM runtime | PASS | WASM Browser Runtime |
+| VS Code extension-host runtime | PASS | VS Code Extension Runtime E2E |
+| Independent Source Map consumer | PASS | `source-map-js` validates the nested Unicode fixture |
+| Documentation build | PASS | Documentation job |
+| Coverage threshold policy | PASS | Coverage Threshold Policy |
+| Stable line coverage | PASS — **78.21% (9,760/12,479)**; required 78% | Stable Line Coverage job |
 | Nightly branch coverage | PASS — **65.66% (2,633/4,010)**; required 59% | Nightly Branch Coverage job |
-| WASM browser runtime | PASS | Headless Chrome / wasm-pack runtime job |
-| VS Code Extension Host E2E | PASS | Real VS Code extension host, real VASS server, diagnostics and formatting |
-| Independent Source Map consumer | PASS | `source-map-js` decodes the nested Unicode fixture and verifies original source content |
-| Linux x64 build | PASS | `x86_64-unknown-linux-gnu` |
+| Linux GNU x64 build | PASS | `x86_64-unknown-linux-gnu` |
+| Linux musl x64 build | PASS | `x86_64-unknown-linux-musl` |
 | Windows x64 build | PASS | `x86_64-pc-windows-msvc` |
 | macOS x64 build | PASS | `x86_64-apple-darwin` |
-| macOS ARM64 build | PASS | `aarch64-apple-darwin` |
-| npm metadata and package validation | PASS | CI Check validates metadata/scripts and creates an npm package archive |
-| Timed benchmark execution | PASS | Benchmark run [50400319309](https://github.com/vass-css/vass/actions/runs/50400319309) |
+| macOS ARM64 build | QUEUED at observation time | `aarch64-apple-darwin`; no completion result was available |
+| Security audit | PASS | [Security run 50405673935](https://github.com/vass-css/vass/actions/runs/50405673935) |
+| Timed benchmark workflow | PASS | [Benchmark run 50405673912](https://github.com/vass-css/vass/actions/runs/50405673912) |
 
-**Overall CI:** 13/13 jobs PASS; workflow conclusion `success`.
+At observation time, **15 CI jobs had completed successfully and 1 matrix build remained queued**. The CI workflow conclusion was still `null` / queued; therefore the overall workflow must be treated as **IN PROGRESS**, not PASS.
+
+An earlier Windows run failed in the watch test's graceful-shutdown scenario because the test did not observe the shutdown message after sending Ctrl+C. The current PR head changes the Windows test to use a dedicated process group and CTRL+BREAK; the current Windows native test passes. The earlier failure is historical and must not be attributed to the current head.
 
 ## Feature implementation and limitations
 
 ### Source Maps
 
-The compiler can emit a Source Map v3 sidecar using `vass compile --source-map --output <file>`. The generated map uses line-level Base64 VLQ mappings and embedded source content. An independent `source-map-js` consumer successfully decoded the nested Unicode fixture.
+The compiler emits a Source Map v3 sidecar through `vass compile --source-map`. The current implementation is deliberately limited to **one source file and line-level mappings**. It does not preserve generated/source column positions, full UTF-16 column precision, or multi-source mappings. File-backed `@use`/`@forward` and `@import` are rejected for source-map builds rather than emitting misleading maps.
 
-This is deliberately a **single-source, line-level implementation**. The current CSS AST does not retain source columns or source-file identity for emitted nodes. File-backed `@use`/`@forward` and `@import` are rejected for Source Map builds instead of producing misleading mappings. UTF-16 column precision and multi-source maps are not implemented. Therefore the full 22-item Source Map acceptance target is not complete.
+The independent consumer check proves that the tested map is decodable and carries embedded source content. It does **not** prove full Source Map parity or correctness for every transformation. Treat this capability as **PARTIAL**, not complete.
 
-### REPL and plugins
+### Language server and VS Code
 
-The interactive REPL supports braced input, indented input submitted by a blank line, persistent session definitions, prelude files, help/reset/quit commands, and recovery after a parse error. The tests exercise these paths through the CLI.
+The VS Code extension-host suite starts the real VASS executable and currently exercises:
+- extension activation, language registration, and contributed command registration;
+- diagnostics for invalid source;
+- variable completion;
+- variable hover documentation;
+- go-to-definition for a variable;
+- document symbols; and
+- document formatting.
 
-Plugin management and execution are intentionally excluded from the supported VASS 1.x CLI. The reserved prototype crate is not exposed as a working plugin runtime.
+These tests are meaningful runtime evidence for the tested flows on the hosted CI runner. They do not establish full behavior in every editor, operating system, workspace layout, or malformed/large-file scenario. Keep cross-editor and broader compatibility claims unverified until tested.
 
-### WASM and VS Code
+### WASM
 
-Headless Chrome tests pass for braced and indented compilation, compressed output, invalid-style errors, and invalid stylesheet propagation. The VS Code extension-host test launches the real VASS server and verifies extension activation, language registration, diagnostics, and formatting.
+Headless Chrome tests cover braced and indented compilation, compressed output, invalid-style errors, and invalid stylesheet propagation. This is a focused runtime suite, not a complete browser integration matrix.
 
-This does not yet verify every editor capability in every editor/OS. The embedded Rust crate has not had a separate end-to-end consumer application test.
+### Embedded integration
+
+The current `vass-embedded` crate exposes only a small error/result surface and unit tests for those types. A production consumer integration, protocol round trip, importer dispatch test, or end-to-end embedding sample has not been demonstrated. Do not describe embedded compilation as production-verified.
+
+### REPL and plugin scope
+
+The REPL supports braced/indented input, persistent session definitions, prelude loading, help/reset/quit commands, and recovery after parse errors in the tested CLI paths. Plugin management/execution is intentionally outside the supported VASS 1.x scope; it must not be advertised as an implemented runtime feature.
 
 ### Project scaffolding
 
-The init command now prints an executable compile command including the generated input and output paths. Generated `vass.toml` templates do not enable unsupported Source Maps by default. Tests verify both syntax templates and ensure existing user-owned config/entry files are not overwritten. CLI config-file loading is not claimed.
+The init command prints an executable compile command with generated input/output paths. Tests cover generated templates and protection of existing user-owned configuration/entry files. CLI consumption of a project configuration file is not claimed.
 
 ### Performance
 
-The custom benchmark harness performs 1,000 iterations per case. Run 50400319309 recorded:
-
-| Case | Iterations | Elapsed | Throughput |
-| --- | ---: | ---: | ---: |
-| Parse / braced / small | 1,000 | 0.007 s | 151,993.6 ops/s |
-| Evaluate-render / braced / small | 1,000 | 0.003 s | 360,726.9 ops/s |
-| Full pipeline / compressed / small | 1,000 | 0.011 s | 90,008.7 ops/s |
-
-These are single-run hosted CI measurements, not a stable performance baseline, benchmark confidence interval, or regression budget. Criterion is not used.
+The benchmark workflow passes, but the current custom harness runs a small fixed set of 1,000-iteration cases. A single hosted-run measurement is not a statistically stable baseline, regression budget, or cross-platform performance guarantee. Do not claim performance regression protection until repeated samples and versioned thresholds are enforced.
 
 ## Remaining production blockers
 
-1. **No published distribution:** no verified GitHub Release or public npm release is associated with this PR head. The tag-triggered npm publisher requires the repository secret `NPM_TOKEN` and package publishing rights. CI package validation is not proof that `npm install vass-css` works from the public registry.
-2. **Source Map parity is partial:** no source-column/UTF-16 mappings and no multi-source mappings. The current behavior is explicitly limited to one source file.
-3. **Linux portability scope is incomplete:** Linux GNU x64 builds, but Linux musl and minimum-glibc compatibility are unverified.
-4. **Editor feature coverage is focused:** the extension-host E2E verifies activation, diagnostics, and formatting. Definition, document symbols, completion/hover end-to-end flows and cross-editor behavior need additional runtime cases.
-5. **Embedded integration is not end-to-end verified:** the crate builds as part of the workspace, but no consumer application has been tested.
-6. **Coverage remains a floor, not completeness:** 78.21% line and 65.66% branch coverage mean substantial code paths remain uncovered. The thresholds are enforced, but they do not demonstrate feature completeness.
-7. **Sass compatibility is not full parity:** VASS remains a Sass-inspired language and must not be marketed as a drop-in Sass replacement.
-8. **Benchmark baselines are preliminary:** current CI executes timed cases but does not yet compare repeated samples against a versioned baseline or regression threshold.
+1. **Release and installation verification:** no GitHub Release is published for this PR head. No successful public npm publication or consumer installation has been verified. CI package metadata validation and a build artifact are not release evidence.
+2. **CI matrix completion:** the macOS ARM64 build was still queued in the latest observed CI run. A queued job is neither PASS nor FAIL.
+3. **Branch integration and governance:** PR #7 is still open and unmerged. The `main` branch currently has branch protection disabled; required checks/review enforcement are therefore not configured at the branch level.
+4. **Source Map scope:** source columns, UTF-16 precision, and multi-source maps remain unimplemented; tested single-source line-level output is a limited capability.
+5. **Embedded runtime:** no consumer application or end-to-end embedded protocol verification exists.
+6. **Coverage depth:** enforced floors are 78% line and 59% branch; current measured results are 78.21% and 65.66%. Passing a floor does not establish feature completeness or the absence of defects in uncovered paths.
+7. **Portability/runtime installation:** Linux GNU and musl builds are verified on this PR head, but minimum-glibc compatibility and downloaded-release installation/runtime behavior on every declared target remain unverified.
+8. **Sass compatibility scope:** VASS is Sass-inspired and is not a drop-in Sass replacement. This is a product-scope limitation, not a feature that may be silently implied by marketing copy.
+9. **Performance regression controls:** the benchmark workflow runs, but no stable, versioned regression baseline is enforced.
 
 ## Release gates still required
 
-- Merge PR #7 only after all required checks remain successful and repository review requirements are satisfied.
-- Verify main-branch CI on the resulting merge commit.
-- Configure `NPM_TOKEN` with the required npm package permissions.
-- Create the matching release tag only after the release candidate has been reviewed.
-- Verify the published GitHub Release archives, SHA-256 checksums, provenance attestations, npm package installation and execution on every declared target.
-- Keep unsupported Source Map precision/platform cases clearly documented or implement and test them before claiming full compatibility.
+- Complete the queued macOS ARM64 build and require a successful conclusion for the full CI matrix.
+- Review and merge PR #7 only after every required check and review requirement is satisfied.
+- Run and verify CI on the resulting `main` merge commit.
+- Configure npm publishing access using either a package-scoped `NPM_TOKEN` for the initial/bootstrap publish or a correctly configured npm Trusted Publisher (GitHub Actions OIDC) for tokenless publishing.
+- Create a version tag that exactly matches the package version only after the release candidate has been approved.
+- Verify the GitHub Release archives, SHA-256 checksums, provenance attestations, and package contents.
+- Install the published distribution and execute `vass --version`, `vass --help`, compile, and LSP smoke tests on every declared target. Record OS version, architecture, artifact checksum, and exact result.
+- Keep unsupported Source Map and Sass-compatibility limits explicit, or implement and test the broader behavior before claiming parity.
+- Add an embedded consumer integration and benchmark regression baseline before claiming those areas are production-verified.
 
-**Conclusion:** the remediation branch's CI is green, but VASS is still **NOT PRODUCTION READY** until release distribution is published and verified and the remaining scope limitations are resolved or formally accepted.
+**Conclusion:** VASS has a strong, substantially passing remediation branch, but it is still **NOT PRODUCTION READY**. The remaining evidence gates and scope limitations above must be cleared before a production-ready claim is justified.
