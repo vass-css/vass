@@ -41,10 +41,7 @@ fn compile_source_map_writes_css_and_v3_sidecar() {
   assert_eq!(map["version"], 3);
   assert_eq!(map["file"], "style.css");
   assert_eq!(map["sources"][0], "input.vcss");
-  assert_eq!(
-    map["sourcesContent"][0],
-    ".card {\n  color: red;\n}\n"
-  );
+  assert_eq!(map["sourcesContent"][0], ".card {\n  color: red;\n}\n");
   assert!(
     !map["mappings"].as_str().unwrap_or_default().is_empty(),
     "source-map mappings must not be empty"
