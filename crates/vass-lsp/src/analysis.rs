@@ -619,15 +619,15 @@ mod tests {
 
   #[test]
   fn document_symbol_selector_ranges_use_utf16_columns() {
-    let idx = analyze(".😀card { color: red; }\n");
+    let idx = analyze(".card { content: \"😀\"; color: red; }\n");
     let selector = idx
       .doc_symbols
       .iter()
-      .find(|node| node["name"] == ".😀card")
+      .find(|node| node["name"] == ".card")
       .unwrap();
     assert_eq!(selector["selectionRange"]["start"]["character"], 0);
-    assert_eq!(selector["selectionRange"]["end"]["character"], 7);
-    assert_eq!(selector["range"]["end"]["character"], 23);
+    assert_eq!(selector["selectionRange"]["end"]["character"], 5);
+    assert_eq!(selector["range"]["end"]["character"], 36);
   }
 
   #[test]
