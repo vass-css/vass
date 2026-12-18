@@ -24,7 +24,9 @@ fn document_end_position(text: &str) -> (u32, u32) {
     match bytes[index] {
       b'\r' => {
         line += 1;
-        if bytes.get(index + 1) == Some(&b'\n') { index += 1; }
+        if bytes.get(index + 1) == Some(&b'\n') {
+          index += 1;
+        }
         line_start = index + 1;
       }
       b'\n' => {
@@ -36,7 +38,10 @@ fn document_end_position(text: &str) -> (u32, u32) {
     index += 1;
   }
   let last_line = &text[line_start..];
-  (line.min(u32::MAX as usize) as u32, last_line.encode_utf16().count().min(u32::MAX as usize) as u32)
+  (
+    line.min(u32::MAX as usize) as u32,
+    last_line.encode_utf16().count().min(u32::MAX as usize) as u32,
+  )
 }
 /// Convert a file URI into a native filesystem path.
 pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
@@ -896,8 +901,15 @@ mod tests {
       .iter()
       .filter(|message| message["method"] == "textDocument/publishDiagnostics")
       .collect();
-    assert_eq!(diagnostics.len(), 1, "stale change must not publish new diagnostics");
-    assert_eq!(diagnostics[0]["params"]["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(
+      diagnostics.len(),
+      1,
+      "stale change must not publish new diagnostics"
+    );
+    assert_eq!(
+      diagnostics[0]["params"]["diagnostics"].as_array().unwrap().len(),
+      1
+    );
   }
 
   #[test]
