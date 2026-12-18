@@ -8,9 +8,10 @@ use std::fs::OpenOptions;
 use std::io::{IsTerminal, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use clap::Args as ClapArgs;
-use vass_core::ast::input::statement::Statement;
+use vass_core::ast::css::{CssChild, CssNode, CssSourceFile};
 use vass_transpiler::OutputStyle;
 
 /// Compile a VASS file to CSS
@@ -88,44 +89,6 @@ pub(crate) fn compile_file_with_source_map(
   compile_file_internal(input, Some(output), style, true)
 }
 
-/// Whether a stylesheet can emit CSS from another source file.
-///
-/// Built-in modules do not load stylesheet files. File-backed modules and
-/// every `@import` are conservatively rejected until CSS AST nodes
-/// retain their originating source file for multi-source maps.
-fn has_external_source_dependencies(statements: &[Statement]) -> bool {
-  statements.iter().any(|statement| match statement {
-    Statement::Use(rule) | Statement::Forward(rule) => {
-      !(rule.url.starts_with("vass:") || rule.url.starts_with("sass:"))
-    }
-    Statement::Import(_) => true,
-    Statement::StyleRule { body, .. }
-    | Statement::AtRule { body, .. }
-    | Statement::AtRoot { body, .. }
-    | Statement::Each { body, .. }
-    | Statement::For { body, .. }
-    | Statement::While { body, .. } => has_external_source_dependencies(body),
-    Statement::MixinDecl(decl) | Statement::FunctionDecl(decl) => {
-      has_external_source_dependencies(&decl.body)
-    }
-    Statement::If(chain) => {
-      chain
-        .clauses
-        .iter()
-        .any(|(_, body)| has_external_source_dependencies(body))
-        || chain
-          .else_body
-          .as_ref()
-          .is_some_and(|body| has_external_source_dependencies(body))
-    }
-    Statement::Include { content, .. } => content
-      .as_deref()
-      .is_some_and(has_external_source_dependencies),
-    Statement::Declaration { children, .. } => has_external_source_dependencies(children),
-    _ => false,
-  })
-}
-
 fn compile_file_internal(
   input: &Path,
   output: Option<&Path>,
@@ -139,18 +102,12 @@ fn compile_file_internal(
   let source = vass_io::read_to_string(input).map_err(|e| anyhow::anyhow!("{}", e))?;
   let syntax = vass_parser::detect_syntax(input);
   let sheet = vass_parser::parse(&source, syntax).map_err(|e| render_error(input, &e))?;
-  if include_source_map && has_external_source_dependencies(&sheet.body) {
-    anyhow::bail!(
-      "--source-map currently supports one source file only; it cannot map CSS emitted by        file-based @use/@forward or @import because source-file origins are not retained in the CSS AST"
-    );
-  }
-
   let options = vass_evaluator::EvalOptions {
     entry: Some(input.to_path_buf()),
     load_paths: Vec::new(),
     loader: None,
   };
-  let css = vass_evaluator::evaluate_with(&sheet, options).map_err(|e| render_error(input, &e))?;
+  let mut css = vass_evaluator::evaluate_with(&sheet, options).map_err(|e| render_error(input, &e))?;
   let rendered = vass_transpiler::render(&css, style);
 
   match output {
@@ -165,17 +122,20 @@ fn compile_file_internal(
       if include_source_map {
         let map_path = source_map_path(path);
         let source_name = relative_source_name(input, path)?;
+        let root_source = Arc::new(CssSourceFile::new(source_name, source.clone()));
+        css.nodes = css
+          .nodes
+          .into_iter()
+          .map(|node| node.with_source(root_source.clone()))
+          .collect();
+        for node in &mut css.nodes {
+          relativize_source_names(node, path)?;
+        }
         let output_name = path
           .file_name()
           .map(|name| name.to_string_lossy().into_owned())
           .unwrap_or_else(|| path.to_string_lossy().into_owned());
-        let map = vass_transpiler::source_map::generate(
-          &css,
-          &source,
-          &source_name,
-          &output_name,
-          &rendered,
-        );
+        let map = vass_transpiler::source_map::generate_multi(&css, &output_name, &rendered);
         let map_reference = path_url_component(
           &map_path
             .file_name()
@@ -271,6 +231,50 @@ fn relative_source_name(input: &Path, output: &Path) -> anyhow::Result<String> {
   Ok(path_url_component(
     &relative.to_string_lossy().replace('\\', "/"),
   ))
+}
+
+/// Replace absolute source paths in source-map metadata with paths relative
+/// to the generated CSS file. Source contents are preserved unchanged.
+fn relativize_source_names(node: &mut CssNode, output: &Path) -> anyhow::Result<()> {
+  match node {
+    CssNode::SourceMapped { source, node } => {
+      if Path::new(&source.name).is_absolute() {
+        *source = Arc::new(CssSourceFile::new(
+          relative_source_name(Path::new(&source.name), output)?,
+          source.content.clone(),
+        ));
+      }
+      relativize_source_names(node.as_mut(), output)?;
+    }
+    CssNode::Rule { children, .. } => {
+      for child in children {
+        relativize_child_source_names(child, output)?;
+      }
+    }
+    CssNode::AtRule { children, nodes, .. } => {
+      for child in children {
+        relativize_child_source_names(child, output)?;
+      }
+      for child in nodes {
+        relativize_source_names(child, output)?;
+      }
+    }
+    CssNode::Comment(_, _) | CssNode::Raw(_, _) => {}
+  }
+  Ok(())
+}
+
+fn relativize_child_source_names(child: &mut CssChild, output: &Path) -> anyhow::Result<()> {
+  if let CssChild::SourceMapped { source, child } = child {
+    if Path::new(&source.name).is_absolute() {
+      *source = Arc::new(CssSourceFile::new(
+        relative_source_name(Path::new(&source.name), output)?,
+        source.content.clone(),
+      ));
+    }
+    relativize_child_source_names(child.as_mut(), output)?;
+  }
+  Ok(())
 }
 
 fn unique_sibling_path(target: &Path, role: &str) -> PathBuf {
