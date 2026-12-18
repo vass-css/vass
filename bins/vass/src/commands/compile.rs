@@ -462,6 +462,22 @@ mod source_map_tests {
   }
 
   #[test]
+  fn source_maps_keep_entry_source_for_empty_stylesheets() {
+    let temp = tempdir().unwrap();
+    let input = temp.path().join("empty.vcss");
+    let output = temp.path().join("dist").join("empty.css");
+    std::fs::write(&input, "").unwrap();
+
+    compile_file_with_source_map(&input, &output, OutputStyle::Expanded).unwrap();
+    let map: serde_json::Value =
+      serde_json::from_slice(&std::fs::read(source_map_path(&output)).unwrap()).unwrap();
+
+    assert_eq!(map["sources"], serde_json::json!(["../empty.vcss"]));
+    assert_eq!(map["sourcesContent"], serde_json::json!([""]));
+    assert_eq!(map["mappings"], "");
+  }
+
+  #[test]
   fn source_maps_include_use_forward_import_and_entry_sources() {
     let temp = tempdir().unwrap();
     let source_dir = temp.path().join("src");
