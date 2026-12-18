@@ -1,39 +1,57 @@
 # Production Readiness Remediation
 
-**Status: IN PROGRESS — NOT YET VERIFIED FOR PRODUCTION**
+**Status: FOUR REQUESTED REMEDIATION TARGETS VERIFIED — PROJECT RELEASE READINESS STILL IN PROGRESS**
 
-This document tracks implementation work and evidence required to clear the previously reported production-readiness blockers. It does not convert unverified work into a PASS.
+Assessment head: `24657ee199c47782167a39f8a68d9fcc04b0522a`  
+PR: [#7](https://github.com/vass-css/vass/pull/7)  
+Full CI: [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890)  
+Security: [50411517868](https://github.com/vass-css/vass/actions/runs/50411517868)  
+Benchmark regression: [50411517846](https://github.com/vass-css/vass/actions/runs/50411517846)
 
-## Implementation changes in this branch
+## Implemented and verified
 
-| Area | Change | Evidence state |
-| --- | --- | --- |
-| Source maps | Added Source Map v3 sidecar generation and the `--source-map` compiler path. Mappings are line-level and single-source; file-backed `@use`/`@forward` and all `@import` inputs are rejected. Independent `source-map-js` validation passed for a nested Unicode fixture. | PASS for documented scope; column and multi-source parity remain unimplemented |
-| Interactive REPL | Added braced and indented input modes, persistent session source, prelude loading, reset/help/quit commands, and error recovery. CLI subprocess tests pass. | PASS for tested flows |
-| Plugin scope | Removed the non-functional plugin-management CLI surface. The reserved prototype crate is not linked into the CLI and is outside VASS 1.x scope. | SCOPE DECISION — no plugin runtime is claimed |
-| Coverage | LCOV thresholds: 78% line and 59% branch. Exact-head results: 78.21% line (9,759/12,478) and 65.66% branch (2,633/4,010). | PASS — CI run 50400319346 |
-| WASM browser runtime | Browser-target wasm-bindgen tests run in headless Chrome. | PASS — CI run 50400319346 |
-| VS Code runtime | Extension-host tests verify activation, language registration, real-server diagnostics, and formatting. Corrected the extension identifier used by format-on-save. | PASS — CI run 50400319346 |
-| npm distribution | Added a tag-triggered npm publish job with provenance. It requires the repository secret `NPM_TOKEN` and npm package publishing rights. | BLOCKED — secret/ownership required |
-| GitHub Release | Existing tag-triggered release workflow builds platform artifacts, checksums, and provenance. | BLOCKED — a verified version tag and successful workflow run required |
+| Area | Code changes | Evidence | Status |
+| --- | --- | --- | --- |
+| Source Map UTF-16 columns | Generated and original UTF-16 columns are encoded as Base64 VLQ segments for selectors, declaration properties, and declaration value starts. | Source Map unit tests plus independent `source-map-js` consumer checks on a nested Unicode fixture. | **PASS** |
+| Multi-source Source Maps | Source-origin metadata is propagated through AST nodes/children produced by `@use`, `@forward`, and `@import`; output-relative paths, embedded source text, and empty-entry maps are preserved. | Independent consumer resolves selectors from four contributing source files. CLI regression tests cover empty source, multi-source modules, and root output. | **PASS** |
+| Embedded compiler integration | In-process `compile_string` and `compile_file` APIs expose syntax, output style, entry path and load paths; errors are returned as typed results. | 3 library unit tests + 5 external-consumer integration tests pass. Tests cover braced/indented input, compressed output, relative imports, and missing files. | **PASS** |
+| Benchmark regression protection | Nine-sample median measurements, 2,000 warm-up iterations, 20,000 iterations per sample, machine-readable output, same-runner PR base comparison, and 25% regression budget. | Checker unit tests and same-runner comparison pass for all three benchmark workloads. | **PASS** |
+| Evaluator compatibility | Source metadata wrappers are traversed by `@extend` selector collection, selector rewriting, and placeholder removal. | Regression test verifies imported rules remain extendable and imported placeholders are removed. Full workspace tests pass. | **PASS** |
 
-## Verification gates
+## Benchmark results
 
-Before production use, all of the following must be true:
+The candidate was measured against the PR base on the same hosted runner and using the same harness:
 
-1. Stable formatting, Clippy, workspace check, full tests, documentation build, and Security Audit pass on PR head `d9f53318`.
-2. 78% line and 59% branch coverage floors pass on PR head `d9f53318`.
-3. Linux, Windows x64, macOS x64, and macOS ARM64 builds pass on PR head `d9f53318`.
-4. Headless Chrome WASM runtime tests pass.
-5. VS Code extension-host tests start the real VASS LSP process and verify diagnostics and formatting.
-6. The npm tag workflow must publish the exact matching version and the package must be installed and executed on every declared npm target.
-7. A GitHub Release must exist for the same tag, with verified SHA-256 checksums and build provenance.
-8. Remaining unsupported Source Map precision/platform cases and all other feature limits must be implemented or formally accepted in the supported product scope.
+| Workload | Base median | Candidate median | Change | Result |
+| --- | ---: | ---: | ---: | --- |
+| Parser / braced / small | 3,592 ns | 3,537 ns | -1.5% | PASS |
+| Evaluate + render / expanded / small | 1,695 ns | 1,744 ns | +2.9% | PASS |
+| Full pipeline / compressed / small | 6,249 ns | 6,443 ns | +3.1% | PASS |
 
-## External actions still required
+The enforced maximum regression is 25%. This is a same-runner CI guard, not a cross-machine benchmark guarantee.
 
-- Configure the GitHub repository secret `NPM_TOKEN` with publish access to the `vass-css` npm package.
-- After the remediation branch is reviewed, merge it and create the matching version tag. The release workflow then creates the GitHub Release and invokes npm publication.
-- Verify the release artifacts and install the published npm package on Linux x64, Windows x64, macOS x64, and macOS ARM64.
+## Exact-head CI verification
 
-**CI remediation gates 1–5 pass on PR head `d9f53318`. Publication and verification gates 6–8 remain open; the project remains NOT PRODUCTION READY.**
+CI run [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890) completed with **17/17 jobs passing**:
+
+- Check, full Rust workspace tests, documentation, security, and benchmark regression.
+- Independent single-source and four-source Source Map consumers.
+- Embedded compiler external-consumer integration tests.
+- Headless Chrome WASM and VS Code extension-host runtime E2E.
+- Windows and macOS native tests.
+- Stable line coverage: **78.16% (10,008/12,804)**; required 78%.
+- Nightly branch coverage: **65.50% (2,649/4,044)**; required 59%.
+- Linux GNU x64, Linux musl x64, Windows x64, macOS x64, and macOS ARM64 release-target builds.
+
+## Remaining external release work
+
+The code and test targets above are verified; these are separate release prerequisites:
+
+1. PR #7 must be reviewed and merged before its changes become part of `main`.
+2. Main-branch CI must pass on the merge commit.
+3. Public npm publishing requires repository owner-controlled npm publish permission and either `NPM_TOKEN` or a verified Trusted Publisher setup.
+4. A matching version tag must trigger the release workflow.
+5. Published GitHub Release assets, SHA-256 checksums, provenance, npm package installation, and executable smoke tests must be verified on every declared target.
+6. VASS remains Sass-inspired and is not a drop-in Sass replacement; unsupported Sass features must not be implied.
+
+**Do not equate the verified four code targets with a published, production-ready release.**
