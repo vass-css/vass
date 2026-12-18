@@ -42,14 +42,14 @@
 
 | File extension | Syntax | Description |
 | --- | --- | --- |
-| \`.vass\` | Indented | Indentation-based, brace-free stylesheet syntax |
-| \`.vcss\` | Braced | Block-based syntax using braces and semicolons |
+| `.vass` | Indented | Indentation-based, brace-free stylesheet syntax |
+| `.vcss` | Braced | Block-based syntax using braces and semicolons |
 
 The repository includes a command-line compiler, language-server implementation, formatter and linter crates, VS Code language support, and Rust/WASM integration crates.
 
 ### 🎯 Why VASS?
 
-- ✍️ **Choose your syntax** — write indented \`.vass\` or braced \`.vcss\` files.
+- ✍️ **Choose your syntax** — write indented `.vass` or braced `.vcss` files.
 - 🧩 **Organize styles** — use variables, nesting, mixins, functions, modules, and control flow.
 - 🎨 **Work with modern colors** — use CSS Color 4 color spaces and functions.
 - ⚡ **Build from the command line** — compile files, build directories, check source, format, and watch for changes.
@@ -64,17 +64,17 @@ VASS takes inspiration from Sass-like authoring workflows, but it has its own sy
 - Variables and nested selectors
 - Mixins and functions
 - Conditional directives and loops
-- Module directives such as \`@use\` and \`@forward\`
-- Selector extension with \`@extend\`
-- Indented \`.vass\` and braced \`.vcss\` syntaxes
+- Module directives such as `@use` and `@forward`
+- Selector extension with `@extend`
+- Indented `.vass` and braced `.vcss` syntaxes
 
 ### 🎨 Modern CSS color support
 The project includes support for modern CSS color spaces and functions, including:
-- \`lab()\` and \`lch()\`
-- \`oklab()\` and \`oklch()\`
-- \`hwb()\`
-- Wide-gamut \`color()\`
-- Color expressions such as \`color-mix()\`
+- `lab()` and `lch()`
+- `oklab()` and `oklch()`
+- `hwb()`
+- Wide-gamut `color()`
+- Color expressions such as `color-mix()`
 
 ### ⚡ CLI and workflow
 - Compile a single stylesheet
@@ -102,55 +102,55 @@ The exact supported behavior is tied to the current source revision. See the [ar
 | Requirement | Version / detail |
 | --- | --- |
 | Rust | **1.99 or newer** (declared workspace MSRV) |
-| Rust components | \`rustfmt\` and \`clippy\` |
+| Rust components | `rustfmt` and `clippy` |
 | Git | Required to clone the repository |
 
-The repository's [\`rust-toolchain.toml\`](rust-toolchain.toml) selects the stable Rust channel and the required components.
+The repository's [`rust-toolchain.toml`](rust-toolchain.toml) selects the stable Rust channel and the required components.
 
 ### 2. Clone the repository
 
-\`\`\`bash
+```bash
 git clone https://github.com/vass-css/vass.git
 cd vass
-\`\`\`
+```
 
 ### 3. Build the CLI
 
-\`\`\`bash
+```bash
 cargo build --release --locked -p vass
-\`\`\`
+```
 
 The executable is created at:
 
 | Operating system | Executable path |
 | --- | --- |
-| Linux / macOS | \`target/release/vass\` |
-| Windows | \`target\\release\\vass.exe\` |
+| Linux / macOS | `target/release/vass` |
+| Windows | `target\release\vass.exe` |
 
 Verify the executable:
 
 **Linux / macOS**
-\`\`\`bash
+```bash
 ./target/release/vass --version
 ./target/release/vass --help
-\`\`\`
+```
 
 **Windows Command Prompt**
-\`\`\`cmd
-target\\release\\vass.exe --version
-target\\release\\vass.exe --help
-\`\`\`
+```cmd
+target\release\vass.exe --version
+target\release\vass.exe --help
+```
 
 > [!TIP]
 > VASS does not currently publish a crates.io package, npm package, or GitHub Release. Building the CLI from this repository is the available way to try it.
 
 ## 🧩 Language at a Glance
 
-### ✍️ Indented syntax — \`.vass\`
+### ✍️ Indented syntax — `.vass`
 
-Create \`main.vass\`:
+Create `main.vass`:
 
-\`\`\`vass
+```vass
 $brand: oklch(65% 0.18 255)
 $space: 1rem
 
@@ -161,19 +161,19 @@ $space: 1rem
 
   &:hover
     background: color-mix(in oklch, $brand, black 12%)
-\`\`\`
+```
 
 Compile it:
 
-\`\`\`bash
+```bash
 vass compile main.vass --output main.css
-\`\`\`
+```
 
-### 🧱 Braced syntax — \`.vcss\`
+### 🧱 Braced syntax — `.vcss`
 
-Create \`main.vcss\`:
+Create `main.vcss`:
 
-\`\`\`scss
+```scss
 $brand: oklch(65% 0.18 255);
 $space: 1rem;
 
@@ -186,55 +186,55 @@ $space: 1rem;
     background: color-mix(in oklch, $brand, black 12%);
   }
 }
-\`\`\`
+```
 
 Compile it with the same command:
 
-\`\`\`bash
+```bash
 vass compile main.vcss --output main.css
-\`\`\`
+```
 
 ### 🧠 Language concepts
 
 | Concept | Example |
 | --- | --- |
-| Variables | \`$primary: oklch(65% 0.18 255)\` |
-| Nesting | \`&:hover\` inside a selector |
-| Mixins | \`@mixin\` and \`@include\` |
-| Functions | \`@function\` and \`@return\` |
-| Conditions | \`@if\`, \`@else if\`, \`@else\` |
-| Loops | \`@for\`, \`@each\`, \`@while\` |
-| Modules | \`@use\` and \`@forward\` |
-| Extension | \`@extend\` |
+| Variables | `$primary: oklch(65% 0.18 255)` |
+| Nesting | `&:hover` inside a selector |
+| Mixins | `@mixin` and `@include` |
+| Functions | `@function` and `@return` |
+| Conditions | `@if`, `@else if`, `@else` |
+| Loops | `@for`, `@each`, `@while` |
+| Modules | `@use` and `@forward` |
+| Extension | `@extend` |
 
 This is a feature overview, not a claim of full Sass compatibility. Consult the [migration guide](docs/src/migrating.md) for syntax differences and migration notes.
 
 ## ⌨️ CLI Toolbox
 
-The \`vass\` executable exposes the following command groups:
+The `vass` executable exposes the following command groups:
 
 | Command | Purpose | Example |
 | --- | --- | --- |
-| \`compile\` | Compile one source file to CSS | \`vass compile main.vass --output main.css\` |
-| \`run\` | Alias for \`compile\` | \`vass run main.vass\` |
-| \`build\` | Build entry stylesheets in a directory | \`vass build src/ --out-dir dist/\` |
-| \`check\` | Check files for errors without writing CSS | \`vass check src/\` |
-| \`lint\` | Alias of the check command | \`vass lint main.vass\` |
-| \`fmt\` | Format VASS source files | \`vass fmt --write main.vass\` |
-| \`exec\` | Evaluate inline VASS code | \`vass exec --help\` |
-| \`explain\` | Explain a diagnostic code | \`vass explain E0001\` |
-| \`list\` | List built-in modules and members | \`vass list --help\` |
-| \`stats\` | Print compilation statistics | \`vass stats main.vass\` |
-| \`watch\` | Watch a file and recompile changes | \`vass watch main.vass --output main.css\` |
-| \`lsp\` | Start the language server over stdio | \`vass lsp --stdio\` |
-| \`init\` | Initialize a new project | \`vass init --help\` |
-| \`doctor\` | Diagnose the VASS installation | \`vass doctor\` |
-| \`completions\` | Generate shell completions | \`vass completions --help\` |
-| \`version\` | Print detailed version information | \`vass version\` |
+| `compile` | Compile one source file to CSS | `vass compile main.vass --output main.css` |
+| `run` | Alias for `compile` | `vass run main.vass` |
+| `build` | Build entry stylesheets in a directory | `vass build src/ --out-dir dist/` |
+| `check` | Check files for errors without writing CSS | `vass check src/` |
+| `lint` | Alias of the check command | `vass lint main.vass` |
+| `fmt` | Format VASS source files | `vass fmt --write main.vass` |
+| `exec` | Evaluate inline VASS code | `vass exec --help` |
+| `explain` | Explain a diagnostic code | `vass explain E0001` |
+| `list` | List built-in modules and members | `vass list --help` |
+| `stats` | Print compilation statistics | `vass stats main.vass` |
+| `watch` | Watch a file and recompile changes | `vass watch main.vass --output main.css` |
+| `lsp` | Start the language server over stdio | `vass lsp --stdio` |
+| `init` | Initialize a new project | `vass init --help` |
+| `doctor` | Diagnose the VASS installation | `vass doctor` |
+| `completions` | Generate shell completions | `vass completions --help` |
+| `version` | Print detailed version information | `vass version` |
 
 ### 🎛️ Common compiler options
 
-\`\`\`bash
+```bash
 # Compile to a CSS file
 vass compile main.vass --output dist/main.css
 
@@ -262,22 +262,22 @@ vass fmt --write main.vass components.vcss
 
 # Watch and recompile a stylesheet
 vass watch main.vass --output dist/main.css
-\`\`\`
+```
 
-Run \`vass --help\` or \`vass <command> --help\` to see the options supported by your build.
+Run `vass --help` or `vass <command> --help` to see the options supported by your build.
 
 > [!WARNING]
-> **Not implemented:** \`--source-map\` currently returns an unsupported-feature error. The interactive \`repl\` and plugin-management command paths are also not implemented; the presence of a command name does not mean the feature is available.
+> **Not implemented:** `--source-map` currently returns an unsupported-feature error. The interactive `repl` and plugin-management command paths are also not implemented; the presence of a command name does not mean the feature is available.
 
 ## 🖥️ Editor Experience
 
 ### Visual Studio Code
 
-VASS includes a VS Code language-support extension in [\`editors/vscode/\`](editors/vscode/).
+VASS includes a VS Code language-support extension in [`editors/vscode/`](editors/vscode/).
 
 | Capability | Description |
 | --- | --- |
-| 📄 File support | Registers \`.vass\` and \`.vcss\` languages |
+| 📄 File support | Registers `.vass` and `.vcss` languages |
 | 🎨 Syntax highlighting | Dedicated TextMate grammars for both syntaxes |
 | 🧩 Snippets | Syntax-aware snippets for indented and braced files |
 | 💡 IntelliSense | Language and CSS completions |
@@ -287,13 +287,13 @@ VASS includes a VS Code language-support extension in [\`editors/vscode/\`](edit
 | 🪄 Formatting | Document formatting through the language server |
 | ⚙️ Settings | Server path, arguments, and trace level |
 
-The extension starts the language server using \`vass lsp --stdio\`. Build the CLI first, then make the executable available on your \`PATH\` or set \`vass.server.path\` to its full path.
+The extension starts the language server using `vass lsp --stdio`. Build the CLI first, then make the executable available on your `PATH` or set `vass.server.path` to its full path.
 
 | Setting | Purpose |
 | --- | --- |
-| \`vass.server.path\` | Path to \`vass\` or \`vass.exe\` |
-| \`vass.server.args\` | Server arguments; default is \`["lsp", "--stdio"]\` |
-| \`vass.trace.server\` | LSP trace level: \`off\`, \`messages\`, or \`verbose\` |
+| `vass.server.path` | Path to `vass` or `vass.exe` |
+| `vass.server.args` | Server arguments; default is `["lsp", "--stdio"]` |
+| `vass.trace.server` | LSP trace level: `off`, `messages`, or `verbose` |
 
 See the [VS Code extension README](editors/vscode/README.md) for detailed extension behavior.
 
@@ -304,9 +304,9 @@ See the [VS Code extension README](editors/vscode/README.md) for detailed extens
 
 Any editor with an LSP client may be able to connect through standard input/output:
 
-\`\`\`bash
+```bash
 vass lsp --stdio
-\`\`\`
+```
 
 Client setup varies by editor. The current server transport is stdio.
 
@@ -314,7 +314,7 @@ Client setup varies by editor. The current server transport is stdio.
 
 VASS is organized as a **15-member Cargo workspace**. Source passes through the parser, evaluator, and transpiler, while the CLI and integration crates expose functionality to different consumers.
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     A[".vass / .vcss source"] --> B["vass-parser"]
     B --> C["vass-evaluator"]
@@ -326,27 +326,27 @@ flowchart TD
     C --> I["vass-embedded"]
     C --> J["vass-wasm"]
     H --> K["Editors / LSP clients"]
-\`\`\`
+```
 
 ### 🧱 Workspace components
 
 | Component | Responsibility |
 | --- | --- |
-| \`vass-core\` | Shared syntax trees, values, diagnostics, and common types |
-| \`vass-parser\` | Lexing, syntax detection, and parsing |
-| \`vass-evaluator\` | Evaluation, values, modules, and built-ins |
-| \`vass-transpiler\` | CSS serialization and output generation |
-| \`vass-io\` | File loading and compilation orchestration |
-| \`vass-linter\` | Stylesheet linting library |
-| \`vass-fmt\` | Source formatting library |
-| \`vass-lsp\` | Language Server Protocol implementation |
-| \`vass-embedded\` | Embedded Rust integration layer |
-| \`vass-wasm\` | WebAssembly interface |
-| \`vass-plugins\` | Placeholder crate; plugin execution is not implemented |
-| \`vass\` | Main command-line application |
-| \`vass-lsp-server\` | Standalone language-server executable |
-| \`bench\` | Criterion benchmarks |
-| \`xtask\` | Repository maintenance tasks |
+| `vass-core` | Shared syntax trees, values, diagnostics, and common types |
+| `vass-parser` | Lexing, syntax detection, and parsing |
+| `vass-evaluator` | Evaluation, values, modules, and built-ins |
+| `vass-transpiler` | CSS serialization and output generation |
+| `vass-io` | File loading and compilation orchestration |
+| `vass-linter` | Stylesheet linting library |
+| `vass-fmt` | Source formatting library |
+| `vass-lsp` | Language Server Protocol implementation |
+| `vass-embedded` | Embedded Rust integration layer |
+| `vass-wasm` | WebAssembly interface |
+| `vass-plugins` | Placeholder crate; plugin execution is not implemented |
+| `vass` | Main command-line application |
+| `vass-lsp-server` | Standalone language-server executable |
+| `bench` | Criterion benchmarks |
+| `xtask` | Repository maintenance tasks |
 
 ### 🔄 Compilation pipeline
 
@@ -365,22 +365,22 @@ The project uses Cargo workspace tooling for formatting, static analysis, compil
 
 Run from the repository root:
 
-\`\`\`bash
+```bash
 ./scripts/verify.sh
-\`\`\`
+```
 
 The verification script runs the core quality gates:
 
-\`\`\`bash
+```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo check --workspace --all-targets --locked
 cargo test --workspace --locked
-\`\`\`
+```
 
 ### 🎯 Focused development checks
 
-\`\`\`bash
+```bash
 # Check selected packages
 ./scripts/dev-check.sh parser
 ./scripts/dev-check.sh evaluator
@@ -397,7 +397,7 @@ cargo test -p vass-parser --locked
 
 # Nightly branch coverage
 ./scripts/coverage-branch.sh
-\`\`\`
+```
 
 Line and branch coverage are measured separately and must not be combined into one percentage. Read the [testing strategy](docs/testing-strategy.md) and [coverage policy](docs/coverage-policy.md).
 
@@ -432,7 +432,7 @@ Explore the [CI workflow](.github/workflows/ci.yml) and [release workflow](.gith
 
 ## 🗂️ Repository Structure
 
-\`\`\`text
+```text
 vass/
 ├── .github/workflows/       # CI, docs, release, security, benchmarks
 ├── bench/                   # Criterion benchmarks
@@ -451,7 +451,7 @@ vass/
 ├── Cargo.lock
 ├── rust-toolchain.toml
 └── README.md
-\`\`\`
+```
 
 ## 🧭 Project Status
 
@@ -480,7 +480,7 @@ Contributions, bug reports, documentation fixes, and carefully scoped feature pr
 2. Review [AGENTS.md](AGENTS.md) for workspace and toolchain conventions.
 3. Open an [issue](https://github.com/vass-css/vass/issues) to discuss a bug or proposal.
 4. Add or update tests when changing behavior.
-5. Run \`./scripts/verify.sh\` before submitting a pull request.
+5. Run `./scripts/verify.sh` before submitting a pull request.
 
 Please preserve the declared MSRV, avoid unnecessary dependencies, and do not weaken existing tests or quality gates.
 
