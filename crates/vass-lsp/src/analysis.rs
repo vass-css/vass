@@ -47,54 +47,67 @@ pub struct Index {
 
 /// Comment/string-aware copy of the source where comments are removed and
 /// string contents blanked, so brace counting and keyword matching are safe.
+fn push_masked_char(output: &mut String, ch: char) {
+  for _ in 0..ch.len_utf16() {
+    output.push(' ');
+  }
+}
+
+/// Comment/string-aware UTF-8-safe source view. Masking preserves UTF-16 width
+/// so cursor and document-symbol positions remain aligned after non-BMP text.
 fn code_view(source: &str) -> Vec<String> {
   let mut out_lines = Vec::new();
   let mut in_block_comment = false;
-  for line in source.lines() {
-    let mut out = String::with_capacity(line.len());
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
+  for (line_index, raw_line) in source.lines().enumerate() {
+    let line = if line_index == 0 {
+      raw_line.strip_prefix('\u{feff}').unwrap_or(raw_line)
+    } else {
+      raw_line
+    };
+    let mut output = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
       if in_block_comment {
-        if bytes[i] == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+        if ch == '*' && chars.peek() == Some(&'/') {
+          chars.next();
+          push_masked_char(&mut output, '*');
+          push_masked_char(&mut output, '/');
           in_block_comment = false;
-          i += 2;
         } else {
-          i += 1;
+          push_masked_char(&mut output, ch);
         }
         continue;
       }
-      match bytes[i] {
-        b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'*' => {
+      match ch {
+        '/' if chars.peek() == Some(&'*') => {
+          chars.next();
+          push_masked_char(&mut output, '/');
+          push_masked_char(&mut output, '*');
           in_block_comment = true;
-          i += 2;
         }
-        b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'/' => break,
-        b'"' | b'\'' => {
-          let quote = bytes[i];
-          out.push(quote as char);
-          i += 1;
-          while i < bytes.len() {
-            if bytes[i] == b'\\' && i + 1 < bytes.len() {
-              i += 2;
+        '/' if chars.peek() == Some(&'/') => break,
+        '"' | '\'' => {
+          output.push(ch);
+          let quote = ch;
+          while let Some(inner) = chars.next() {
+            if inner == '\\' {
+              push_masked_char(&mut output, inner);
+              if let Some(escaped) = chars.next() {
+                push_masked_char(&mut output, escaped);
+              }
               continue;
             }
-            if bytes[i] == quote {
-              i += 1;
+            if inner == quote {
+              output.push(inner);
               break;
             }
-            out.push(' ');
-            i += 1;
+            push_masked_char(&mut output, inner);
           }
-          out.push(quote as char);
         }
-        _ => {
-          out.push(bytes[i] as char);
-          i += 1;
-        }
+        _ => output.push(ch),
       }
     }
-    out_lines.push(out);
+    out_lines.push(output);
   }
   out_lines
 }
@@ -194,8 +207,14 @@ pub fn analyze(source: &str) -> Index {
   let mut stack: Vec<Scope> = Vec::new();
   let mut depth: u32 = 0;
 
-  for (ln, raw) in code.iter().enumerate() {
+  for (ln, (raw, original_line)) in code.iter().zip(source.lines()).enumerate() {
     let line_no = ln as u32;
+    let original_line = if ln == 0 {
+      original_line.strip_prefix('\u{feff}').unwrap_or(original_line)
+    } else {
+      original_line
+    };
+    let source_line = strip_line_comment(original_line).trim_end();
     let line = strip_line_comment(raw).trim_end();
     let trimmed = line.trim_start();
     if trimmed.is_empty() {
@@ -238,7 +257,7 @@ pub fn analyze(source: &str) -> Index {
             "detail": value,
             "range": {
                 "start": { "line": line_no, "character": indent },
-                "end": { "line": line_no, "character": line.encode_utf16().count() as u32 },
+                "end": { "line": line_no, "character": source_line.encode_utf16().count() as u32 },
             },
             "selectionRange": {
                 "start": { "line": line_no, "character": indent + 1 },
@@ -331,7 +350,7 @@ pub fn analyze(source: &str) -> Index {
           "kind": symbol_lsp_kind(sym_kind),
           "range": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": line.encode_utf16().count() as u32 },
+              "end": { "line": line_no, "character": source_line.encode_utf16().count() as u32 },
           },
           "selectionRange": {
               "start": { "line": line_no, "character": name_col },
@@ -615,6 +634,16 @@ mod tests {
     assert_eq!(utf16_column_to_byte_index(line, 2), 1);
     assert_eq!(utf16_column_to_byte_index(line, 3), 5);
     assert_eq!(utf16_column_at_byte(line, 5), 3);
+  }
+
+  #[test]
+  fn code_view_masks_non_bmp_strings_without_shifting_utf16_columns() {
+    let source_line = ".card { content: \"😀\"; color: red; }";
+    let code = code_view(&format!("{source_line}\n"));
+    assert_eq!(
+      code[0].encode_utf16().count(),
+      source_line.encode_utf16().count()
+    );
   }
 
   #[test]
