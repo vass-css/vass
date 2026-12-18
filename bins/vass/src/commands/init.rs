@@ -26,9 +26,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
   let project_path = Path::new(&args.name);
   let extension = if args.vcss { "vcss" } else { "vass" };
-  let main_file = project_path
-    .join("src")
-    .join(format!("main.{extension}"));
+  let main_file = project_path.join("src").join(format!("main.{extension}"));
 
   // Refuse to overwrite a user's existing entry stylesheet.
   if main_file.exists() {
@@ -102,7 +100,11 @@ body
     return Err(error.into());
   }
 
-  println!("Created project '{}' at {}", args.name, project_path.display());
+  println!(
+    "Created project '{}' at {}",
+    args.name,
+    project_path.display()
+  );
   println!();
   println!("Next steps:");
   println!("  cd \"{}\"", args.name);
@@ -125,9 +127,8 @@ mod tests {
     let input = project_path.join("src").join(format!("main.{extension}"));
     let output = project_path.join("dist").join("main.css");
 
-    let bytes =
-      super::super::compile::compile_file(&input, Some(&output), OutputStyle::Expanded)
-        .expect("generated project stylesheet should compile");
+    let bytes = super::super::compile::compile_file(&input, Some(&output), OutputStyle::Expanded)
+      .expect("generated project stylesheet should compile");
     assert!(bytes > 0);
 
     let css = fs::read_to_string(output).expect("generated CSS should exist");
