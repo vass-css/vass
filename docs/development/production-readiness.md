@@ -27,14 +27,18 @@ does not establish end-to-end readiness for every advertised interface.
 | `cargo audit` | PASS: no current advisories or yanked-package warnings |
 | `./scripts/coverage-line.sh` | PASS: 78.11% line coverage (9,344 / 11,963 lines); no project threshold is declared |
 | `./scripts/coverage-branch.sh` | PASS: 59.19% branch coverage (2,261 / 3,820 branches); no project threshold is declared |
+| GitHub Actions run [50335564169](https://github.com/vass-css/vass/actions/runs/50335564169) | Check, docs, tests, both coverage jobs, Linux x64 and Windows x64 builds passed; macOS jobs were cancelled while queued without an assigned runner |
+| GitHub Actions security audit [50335563990](https://github.com/vass-css/vass/actions/runs/50335563990) | PASS |
 | npm version validation, JavaScript syntax checks, `npm pack --dry-run` | PASS; pack output identifies `vass-css@1.0.0` |
 | GitHub Actions workflow YAML parsing | PASS for CI, release, security, docs, and benchmark workflows |
 
 The local dependency audit was clean after updating the lockfile to patched
 `serde_json` 1.0.157 and non-yanked compatible `serde` 1.0.230 and
-`pin-project-lite` 0.2.19 releases. GitHub's scheduled security run on
-2026-12-15 failed against the older lockfile because of the `serde_json`
-advisories. No hosted CI run has yet exercised this local lockfile update.
+`pin-project-lite` 0.2.19 releases. The successful hosted security audit and
+CI run above exercised that lockfile. The first CI attempt exposed a fixture
+runner assumption that the CLI always lives under `target/debug`; the runner
+now uses Cargo's `CARGO_BIN_EXE_vass` path, and both coverage jobs pass with
+their isolated target directories.
 
 ## Changes made during verification
 
@@ -68,10 +72,11 @@ advisories. No hosted CI run has yet exercised this local lockfile update.
    for both `vass-css` and `vass` when checked. Package packing is verified,
    but an actual registry install, release download, and install-time binary
    verification could not be completed.
-3. **Hosted platform builds are unverified:** The changed Linux/Windows/macOS
-   CI and release matrices have not run on GitHub Actions. Windows and macOS
-   binaries, archives, checksums, and attestations have not been produced or
-   verified in this assessment.
+3. **macOS builds and release artifacts are blocked/unverified:** Hosted Linux
+   x64 and Windows x64 builds passed and uploaded artifacts. Both macOS matrix
+   jobs remained queued with no runner assigned and were cancelled after 15
+   minutes; no macOS build result is available. The release workflow has not
+   produced archives, checksums, or attestations.
 4. **Browser/editor runtime is unverified:** Node.js WASM binding smoke tests
    passed, but browser runtime behavior was not executed. The VS Code extension
    was syntax/metadata checked but not launched in VS Code against the language
@@ -79,9 +84,11 @@ advisories. No hosted CI run has yet exercised this local lockfile update.
 5. **Supply-chain hardening is incomplete:** Workflow actions use version tags
    rather than verified immutable commit SHAs. No changes were made to pin
    them without independently verified action identities.
-6. **CI cache behavior is unverified remotely:** Local persistent target-cache
-   reuse was measured; GitHub Actions cache hit rates and fallback behavior
-   cannot be established from a local run.
+6. **CI cache behavior has limited evidence:** In the hosted run, the registry
+   cache hit exactly, the git cache missed because its path was absent, and
+   both check/test jobs restored a compatible target cache from the prior
+   commit before saving an updated cache. One run does not establish a
+   long-term cache hit rate.
 7. **Non-fatal manifest warnings remain:** Cargo reports unused workspace
    dependency/package metadata warnings. Strict Clippy and the documented
    verification script pass, but these warnings have not been fully audited

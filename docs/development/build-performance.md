@@ -116,7 +116,9 @@ changing production output optimization.
 - Restore prefixes reuse a compatible cache for the same job and dependency
   graph before falling back to an OS/job cache.
 - Cargo registry and git caches remain separate and pinned by `Cargo.lock`.
-- Incremental compilation remains enabled in the development and test workflows.
+- Local development and test profiles keep Cargo incremental compilation
+  enabled. The hosted CI toolchain action sets `CARGO_INCREMENTAL=0`, so CI
+  relies on restored Cargo artifacts rather than incremental state.
 - Coverage instrumentation uses dedicated target directories so it does not
   invalidate the regular development artifacts.
 - sccache is not enabled because it does not cache Rust incremental
@@ -124,6 +126,17 @@ changing production output optimization.
   the development cache strategy and was not justified by a benchmark. Cache
   misses do not affect correctness because Cargo validates each fingerprint
   locally.
+
+The GitHub Actions run for commit `9d644d3` verified the remote cache behavior:
+
+- The Cargo registry cache was an exact-key hit (about 22 MB).
+- The Cargo git cache missed because `~/.cargo/git` did not exist, so the
+  cache action correctly skipped saving that path.
+- The `Check` and `Test` jobs restored `target/` using the previous commit's
+  compatible restore key, then saved the updated target cache under the new
+  commit-specific key.
+- Cache misses did not affect correctness; formatting, Clippy, workspace
+  checks, tests, and both coverage jobs passed.
 
 ## Remaining bottlenecks
 
@@ -138,6 +151,8 @@ changing production output optimization.
 ## Final status
 
 PASS for the measured build-performance changes only. This report does not
-certify full production readiness. CI cache hit rates and non-Linux platform
-builds were not executable from this workspace; release-profile runtime is a
-single small sample, not a statistically rigorous benchmark.
+certify full production readiness. The observed CI cache results are from one
+run, not a long-term hit-rate measurement. Windows built successfully, while
+the two macOS jobs were cancelled after remaining queued without an assigned
+runner. Release-profile runtime is a single small sample, not a statistically
+rigorous benchmark.
