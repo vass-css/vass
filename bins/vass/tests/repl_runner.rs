@@ -95,3 +95,26 @@ fn repl_reset_discards_prior_session_definitions() {
   assert!(stdout.contains("VASS session reset."), "{stdout}");
   assert!(stdout.contains("color: red;"), "{stdout}");
 }
+#[test]
+fn repl_help_command_and_short_alias_print_usage() {
+  let output = run_repl(&[], ":h\n:quit\n");
+  assert!(output.status.success());
+  let stdout = String::from_utf8_lossy(&output.stdout);
+  assert!(stdout.contains("VASS REPL commands:"), "{stdout}");
+  assert!(stdout.contains(":reset"), "{stdout}");
+  assert!(stdout.contains("blank line to submit"), "{stdout}");
+}
+
+#[test]
+fn repl_loads_a_prelude_file_before_accepting_input() {
+  let dir = tempfile::tempdir().unwrap();
+  let prelude = dir.path().join("prelude.vcss");
+  std::fs::write(&prelude, "$brand: rebeccapurple;\n.card { color: $brand; }").unwrap();
+
+  let path = prelude.to_string_lossy().into_owned();
+  let output = run_repl(&["--file", &path], ":quit\n");
+  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+  let stdout = String::from_utf8_lossy(&output.stdout);
+  assert!(stdout.contains(".card"), "{stdout}");
+  assert!(stdout.contains("rebeccapurple"), "{stdout}");
+}
