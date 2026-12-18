@@ -22,7 +22,7 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests");
 fn bass_bin() -> PathBuf {
   std::env::var("BASS_BIN")
     .map(PathBuf::from)
-    .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/vass"))
+    .unwrap_or_else(|_| PathBuf::from(env!("CARGO_BIN_EXE_vass")))
 }
 
 static DEBUG_RE: OnceLock<Regex> = OnceLock::new();

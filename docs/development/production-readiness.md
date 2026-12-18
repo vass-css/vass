@@ -21,6 +21,7 @@ does not establish end-to-end readiness for every advertised interface.
 | `cargo +1.99.0 test --workspace --locked` | PASS on the declared MSRV |
 | `cargo +1.99.0 test -p vass --locked` | PASS after the plugin/REPL error behavior changes |
 | `cargo check -p vass-wasm --target wasm32-unknown-unknown --locked` | PASS: WebAssembly target compiles |
+| Node.js WebAssembly runtime smoke test | PASS: generated bindings compiled valid Sass-like input, compressed output, and invalid-style error |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | PASS |
 | `cargo build --workspace --release --locked` | PASS on Linux x86_64; final incremental rebuild 23.38 s |
 | `cargo audit` | PASS: no current advisories or yanked-package warnings |
@@ -71,10 +72,10 @@ advisories. No hosted CI run has yet exercised this local lockfile update.
    CI and release matrices have not run on GitHub Actions. Windows and macOS
    binaries, archives, checksums, and attestations have not been produced or
    verified in this assessment.
-4. **Editor/browser runtime is unverified:** The WASM target compiles, but its
-   browser/Node runtime behavior was not executed. The VS Code extension was
-   syntax/metadata checked but not launched in VS Code against the language
-   server.
+4. **Browser/editor runtime is unverified:** Node.js WASM binding smoke tests
+   passed, but browser runtime behavior was not executed. The VS Code extension
+   was syntax/metadata checked but not launched in VS Code against the language
+   server; the VS Code executable is unavailable in this environment.
 5. **Supply-chain hardening is incomplete:** Workflow actions use version tags
    rather than verified immutable commit SHAs. No changes were made to pin
    them without independently verified action identities.
