@@ -209,21 +209,17 @@ mod tests {
     let sheet = CssStylesheet {
       nodes: vec![CssNode::Rule {
         selector: ".card".into(),
-        children: vec![],
+        children: vec![CssNode::Raw("color: red;".into(), 3)],
         group: 0,
         open_line: 2,
         close_line: 4,
       }],
     };
-    let map = generate(
-      &sheet,
-      "/* Bengali: বাংলা */\n.card {}\n",
-      "input.vass",
-      "output.css",
-      "@charset \"UTF-8\";\n.card {\n}\n",
-    );
+    let source = "/* Bengali: বাংলা */\n.card {\n  color: red;\n}\n";
+    let generated = "@charset \"UTF-8\";\n.card {\n  color: red;\n}\n";
+    let map = generate(&sheet, source, "input.vass", "output.css", generated);
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], ";AACA;AACA");
+    assert_eq!(value["mappings"], ";AACA;AACA;AACA");
   }
 
   #[test]
