@@ -1,0 +1,19 @@
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: vass compile <INPUT>
+
+For more information, try '--help'.
+
+[exit=2]
+
+[generated vass.toml]
+[project]
+name = "init-vass"
+version = "0.1.0"
+
+[compile]
+input = "src/main.vass"
+output = "dist/main.css"
+style = "expanded"
+source-map = true

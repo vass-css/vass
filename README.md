@@ -46,6 +46,174 @@
 
 The repository includes a command-line compiler, language-server implementation, formatter and linter crates, VS Code language support, and Rust/WASM integration crates.
 
+## Project Status & Development Progress
+
+**Last audited:** 2026-12-18 · **Version:** 1.0.0 · **Audited revision:** [`502ad32`](https://github.com/vass-css/vass/commit/502ad32e49e3803de4f22e40ea2af4c80bfd6d5d)
+
+**Overall:** **IN PROGRESS — NOT PRODUCTION READY**
+
+This dashboard separates implementation from evidence. A command shown in help, source code, or tests is not by itself proof of a working feature. Platform results apply only to the builds and behaviors listed here.
+
+### Platform validation
+
+| Platform / target | Artifact and evidence | Smoke tests | Functional tests | Status |
+| --- | --- | --- | --- | --- |
+| Ubuntu 24.04.5 x64, `x86_64-unknown-linux-gnu` | Official workflow artifact from this revision; checksum and executable hashes verified | PASS | 55 CLI cases across all 18 command groups; 47 pass, 1 expected diagnostic, 7 explicitly unsupported, 0 unexpected failures | **VERIFIED FOR TESTED SCOPE** |
+| Windows 10 Pro x64, `x86_64-pc-windows-msvc` | User-provided manual test evidence; tested executable's commit and hash were not independently verified | PASS | 8 of 18 CLI command groups exercised; compilation, build, check, stats, watch, and LSP lifecycle evidence supplied | **PARTIALLY VERIFIED** |
+| macOS x64 and ARM64 | Both build jobs in the linked CI run were cancelled | Not run | Unverified | **BLOCKED IN THIS RUN / UNVERIFIED** |
+| Linux musl | No musl artifact or runtime evidence | Unverified | Unverified | **UNVERIFIED** |
+
+The Windows results below are **user-provided manual evidence**, not independent reproduction. They must not be assumed to come from the same commit as the verified Linux artifact.
+
+### Implemented features and evidence
+
+| Feature | Implementation and test evidence | Windows | Linux | Status / remaining work |
+| --- | --- | --- | --- | --- |
+| `.vass` / `.vcss` parsing, evaluation, CSS output | [Parser](crates/vass-parser/src/), [evaluator](crates/vass-evaluator/src/), [transpiler](crates/vass-transpiler/src/); [language fixtures](tests/vass/) and [integration tests](tests/integration/) | PASS for tested syntax and compilation | PASS for both syntaxes, expanded/compressed/minified output, stdout/file output, empty and Unicode input | Implemented; these results do not establish full Sass compatibility |
+| Compile, build, check, lint, formatting, statistics | [CLI commands](bins/vass/src/commands/); [CLI tests](bins/vass/tests/) and [CLI fixtures](tests/cli/) | Compile, build, check, and stats PASS; other commands unverified | Functional probes PASS, including invalid-input diagnostics and formatter idempotency | Implemented and exercised on Linux; Windows coverage remains partial |
+| Watch mode | [Watch command](bins/vass/src/commands/watch.rs); [watch tests](tests/watch/) | Initial compile plus 3 successful recompilations | Initial compile, 2 source changes, updated output, clean SIGINT exit | PASS for the observed scenarios; other filesystem edge cases remain unverified |
+| Language server | [LSP implementation](crates/vass-lsp/src/); [server tests](crates/vass-lsp/src/server.rs) | Startup, initialize, shutdown, clean exit PASS | JSON-RPC initialize/open/change, diagnostics, completion, hover, shutdown, and exit PASS | Core protocol path verified; definition, document symbols, formatting, and full editor integration need further runtime validation |
+| Project scaffolding | [Init command](bins/vass/src/commands/init.rs); CLI tests | Unverified | Both syntax templates generated and their source directories built | **Needs improvement:** printed `vass compile` omits its required input; generated `vass.toml` enables unsupported source maps, and CLI config loading is not evidenced |
+| Source maps | [Source-map module](crates/vass-transpiler/src/source_map.rs) returns `None`; [compile command](bins/vass/src/commands/compile.rs) rejects `--source-map` | Not implemented in tested binary | Not implemented in official Linux artifact; command exits 1 and creates no output | **NOT IMPLEMENTED** |
+| REPL and plugin management | [REPL](bins/vass/src/commands/repl.rs) and [plugin command](bins/vass/src/commands/plugin.rs) return explicit not-implemented errors | Unverified | REPL and all four plugin actions return exit 1 | **NOT IMPLEMENTED** |
+| WASM, embedded, and editor integrations | [WASM crate](crates/vass-wasm/src/), [embedded crate](crates/vass-embedded/src/), and [VS Code extension](editors/vscode/) exist | Full VS Code runtime unverified | Node/WASM smoke evidence is recorded in the [readiness report](docs/development/production-readiness.md); browser and VS Code end-to-end sessions unverified | Partial integration evidence; not release-validated |
+| Performance benchmarks | [Benchmark package](bench/Cargo.toml) currently has no benchmark functions or Criterion dependency | Not applicable | The [benchmark workflow](.github/workflows/benchmark.yml) only runs `cargo bench --package vass-bench --no-run` | **INCOMPLETE:** no runtime benchmark cases or current performance baseline |
+
+### Linux CLI command results
+
+The Linux results are from the downloaded official artifact for the audited commit, not a locally rebuilt substitute. “Not implemented” is an expected product gap, not an unexpected test failure. Windows results in this table are user-provided.
+
+| CLI command | Ubuntu official artifact | Windows manual evidence |
+| --- | --- | --- |
+| `compile` | PASS: both syntaxes, output styles, minify, stdout/file, invalid input | PASS: normal, compressed, and minified output |
+| `run` | PASS: output matched `compile` | Unverified |
+| `build` | PASS: nested and multiple inputs, duplicate basenames, overwrite, partial failure | PASS |
+| `check` | PASS: valid/invalid input, recursive scan, parse-only, diagnostics | PASS |
+| `lint` | PASS: alias behavior | Unverified |
+| `fmt` | PASS: print, check, write, idempotency, compile formatted output | Unverified |
+| `exec` | PASS: inline source, built-in math, invalid input | Unverified |
+| `explain` | PASS | Unverified |
+| `list` | PASS: modules and functions | Unverified |
+| `stats` | PASS | PASS |
+| `watch` | PASS: initial build, changes, output updates, shutdown | PASS: initial build and 3 recompilations |
+| `lsp` | PASS: tested JSON-RPC lifecycle, diagnostics, completion, and hover | PASS: startup, initialize, shutdown, clean exit |
+| `init` | PASS: both templates generated and built; see scaffold defect above | Unverified |
+| `repl` | **NOT IMPLEMENTED**: explicit error, exit 1 | Unverified |
+| `plugin` | **NOT IMPLEMENTED**: list/install/remove/update each error, exit 1 | Unverified |
+| `doctor` | PASS | PASS |
+| `completions` | PASS: Bash, Elvish, Fish, PowerShell, and Zsh | Unverified |
+| `version` | PASS: version, platform, and release profile | PASS |
+
+Global `--help` also passed on both reported builds. The standalone `vass-lsp-server --version` passed on Linux and Windows.
+
+### Completed validation checklist
+
+- [x] Linux workflow artifact provenance matched to the audited commit
+- [x] Downloaded archive SHA-256 matched the GitHub API checksum
+- [x] ZIP integrity, x86-64 ELF architecture, and dynamic dependencies checked
+- [x] Linux version, help, doctor, and standalone LSP version tested
+- [x] Linux functional CLI suite exercised all 18 command groups (55 cases)
+- [x] Linux compile, build, check, formatting, watch, and LSP behaviors exercised
+- [x] Windows basic compilation, compressed/minified output, check, build, stats, watch, and LSP lifecycle reported passing by the user
+- [x] CI Check, Test, Documentation, both coverage jobs, Linux build, and Windows build passed in run [50363106073](https://github.com/vass-css/vass/actions/runs/50363106073)
+- [ ] Independently verify the Windows executable's commit and hash
+- [ ] Complete macOS x64 and ARM64 validation (the jobs above were cancelled)
+- [ ] Verify musl and minimum-glibc compatibility
+- [ ] Validate remaining LSP features and a real VS Code extension-host session
+- [ ] Implement and independently validate source maps
+- [ ] Fix and test the project-init next-step/configuration behavior
+- [ ] Add timed benchmark cases and repeatable performance baselines
+
+### Progress measures
+
+These are separate measures with explicit denominators; none is an overall project-completion score.
+
+```text
+VALIDATION
+Official Linux artifact criteria     [██████████] 10/10 = 100%
+Linux CLI command groups exercised    [██████████] 18/18 = 100%
+Windows CLI command groups exercised [████████░░░░░░░░░░]  8/18 = 44%
+CI platform build jobs successful     [██░░]  2/4  = 50%
+
+TEST COVERAGE (CI run 50363106073)
+Stable line coverage                  [████████░░]  9,344/11,963 = 78.11%
+Nightly branch coverage               [██████░░░░]  2,261/3,820  = 59.19%
+
+FEATURE ACCEPTANCE
+Source-map requirements verified      [░░░░░░░░░░]  0/22 = 0% (NOT IMPLEMENTED)
+```
+
+The 10 Linux artifact criteria are: run/commit identity; artifact name, ID, and size; matching API/downloaded archive hashes; archive integrity; both executables present; executable hashes recorded; Ubuntu version and architecture; ELF architecture; resolved runtime dependencies; and target/profile plus runtime smoke tests. The 55 Linux functional cases had expected recorded outcomes: 47 PASS, 1 expected diagnostic, 7 explicit unsupported-feature results, and 0 unexpected failures. Thus, 55/55 means the cases were executed and classified—not that every advertised feature works. The Windows 8/18 figure counts command groups with supplied functional evidence. The 2/4 CI figure counts successful target-build jobs; the two macOS jobs were cancelled.
+
+Line and branch coverage are separate measures, as described in the [coverage policy](docs/coverage-policy.md). They do not measure feature completeness. No aggregate roadmap percentage is reported because the project has no single, weighted set of completion criteria.
+
+### Dependency and performance status
+
+- `Cargo.lock` is present and the audited CI run built and tested with `--locked`. The [security workflow](.github/workflows/security.yml) runs `cargo audit` separately, but run 50363106073 did not include that workflow; no dependency-audit result for this exact revision is asserted here.
+- The `vass-bench` package currently contains only a shared stylesheet input and defines no timed benchmark functions. The benchmark workflow compiles with `--no-run`, so it does not measure performance. Historical build/profile experiments are documented in [build performance](docs/development/build-performance.md), but they are not current benchmark results.
+
+### CI and artifact provenance
+
+Workflow run [50363106073](https://github.com/vass-css/vass/actions/runs/50363106073) used commit `502ad32e49e3803de4f22e40ea2af4c80bfd6d5d`. Its Check, Test, Documentation, Stable Line Coverage, Nightly Branch Coverage, Linux x64 build, and Windows x64 build jobs succeeded. Both macOS matrix builds were **cancelled**, so the **overall workflow conclusion is failure**, not success.
+
+| Linux artifact property | Verified value |
+| --- | --- |
+| Artifact | `vass-x86_64-unknown-linux-gnu` (GitHub Actions artifact, not a GitHub Release asset) |
+| Artifact ID / size | `17256276788` / 1,795,068 bytes |
+| Target / profile | `x86_64-unknown-linux-gnu` / Release |
+| Runtime environment | Ubuntu 24.04.5 LTS, x86_64 |
+| Archive SHA-256 | `761281c893d2b21826ec74da09962491015aa3eb4d59101aa86589f4f434a93b` |
+| `vass` SHA-256 | `a964c9872abdead8e0ee2a42af83372a1e625cdc61e7043b714dbedf46c75bb1` |
+| `vass-lsp-server` SHA-256 | `79a484643f98734b20cd6e0cf01326ce20d1c597ac278a290fc041d72beba2df` |
+
+The archive passed `unzip -t`; its independently downloaded SHA-256 matched the GitHub API checksum. Both binaries are dynamically linked x86-64 ELF executables; `libgcc_s.so.1`, `libm.so.6`, and `libc.so.6` resolved on the recorded Ubuntu host. This evidence does not establish musl support, minimum glibc, or compatibility with every Linux distribution. The repository has no published GitHub Release assets.
+
+### Confirmed limitations and next milestones
+
+| Priority | Work | Current evidence / acceptance |
+| --- | --- | --- |
+| P0 — baseline reliability | Fix `vass init`'s invalid `vass compile` next step and generated `source-map = true`; decide whether `vass.toml` is supported and test its behavior | The generated next-step command exits 2 because `<INPUT>` is required; no CLI config reader was evidenced |
+| P0 — platform evidence | Independently identify the Windows binary; rerun both macOS targets; investigate musl and minimum glibc | Current Windows evidence is user-provided; macOS jobs were cancelled; musl is untested |
+| P1 — source maps | Implement the 22 acceptance criteria below, test both source syntaxes and output modes, and validate with an independent consumer | `generate()` currently returns `None`; CLI rejects the option |
+| P2 — LSP/editor | Validate definition, symbols, formatting, document synchronization edge cases, and VS Code end-to-end behavior | Linux LSP protocol subset passes; Windows evidence covers lifecycle only; editor-host runtime remains unverified |
+| P3 — cross-platform reliability | Add repeatable Windows/macOS/Linux tests for paths, Unicode, filesystem events, and supported libc targets | Current evidence covers one Ubuntu GNU runtime and user-provided Windows observations |
+| P4 — release readiness | Complete regression testing, add timed performance baselines, publish and verify release/package artifacts, checksums, and provenance | No public GitHub Release is available; the benchmark workflow does not time workloads; configured release workflows are not proof of publication |
+
+<details>
+<summary>Source-map implementation acceptance criteria (22)</summary>
+
+- [ ] Source location tracking
+- [ ] AST source spans
+- [ ] Source Map v3 / [ECMA-426](https://tc39.es/ecma426/)-compliant JSON
+- [ ] Base64 VLQ mappings
+- [ ] Correct generated-to-original location mapping
+- [ ] `.vcss` support
+- [ ] `.vass` support
+- [ ] Expanded CSS support
+- [ ] Compressed CSS support
+- [ ] Minified CSS support
+- [ ] Correct `sourceMappingURL`
+- [ ] Correct source path handling
+- [ ] UTF-16 column indexing
+- [ ] Bengali and Unicode support
+- [ ] Windows path compatibility
+- [ ] Directory Build integration
+- [ ] Watch Mode integration
+- [ ] Safe output handling
+- [ ] Independent source-map consumer validation
+- [ ] Unit and integration tests
+- [ ] Cross-platform regression tests
+- [ ] Documentation
+
+</details>
+
+### Evidence and reproducibility
+
+- The [CI workflow](.github/workflows/ci.yml) and [run 50363106073](https://github.com/vass-css/vass/actions/runs/50363106073) establish the hosted job outcomes; the [release workflow](.github/workflows/release.yml) defines packaging but does not indicate a published release.
+- The [CLI source](bins/vass/src/commands/), [LSP source](crates/vass-lsp/src/), [transpiler source](crates/vass-transpiler/src/), [CLI tests](bins/vass/tests/), and [test fixtures](tests/) show the implementation and repository test coverage. They do not replace runtime evidence.
+- Linux artifact hashes and runtime observations above refer to the downloaded artifact for the stated workflow run. Windows observations are explicitly user-provided; the tested executable's provenance was not confirmed.
+- Repository test organization and repeatable commands are documented in the [testing strategy](docs/testing-strategy.md). Run `./scripts/verify.sh` to repeat the Rust formatting, Clippy, workspace-check, and test gates locally.
+
 ### 🎯 Why VASS?
 
 - ✍️ **Choose your syntax** — write indented `.vass` or braced `.vcss` files.
@@ -227,6 +395,8 @@ The `vass` executable exposes the following command groups:
 | `watch` | Watch a file and recompile changes | `vass watch main.vass --output main.css` |
 | `lsp` | Start the language server over stdio | `vass lsp --stdio` |
 | `init` | Initialize a new project | `vass init --help` |
+| `repl` | Interactive REPL (**not implemented**) | `vass repl` |
+| `plugin` | Plugin management (**not implemented**) | `vass plugin --help` |
 | `doctor` | Diagnose the VASS installation | `vass doctor` |
 | `completions` | Generate shell completions | `vass completions --help` |
 | `version` | Print detailed version information | `vass version` |
@@ -451,25 +621,6 @@ vass/
 ├── rust-toolchain.toml
 └── README.md
 ```
-
-## 🧭 Project Status
-
-This project is actively developed. The following summary reflects the repository's documented evidence, not a blanket production-readiness claim.
-
-| Area | Status |
-| --- | --- |
-| Parser, evaluator, and CSS output | Implemented; workspace tests are present |
-| CLI compile/build/check/format/watch | Implemented |
-| LSP implementation | Present; full editor runtime verification remains open |
-| VS Code extension | Source and metadata present; runtime verification remains open |
-| WebAssembly | Build and Node.js smoke-test evidence documented; browser runtime remains unverified |
-| Source-map generation | Not implemented |
-| Interactive REPL | Not implemented |
-| Plugin execution | Not implemented |
-| crates.io / npm publication | Not currently published |
-| GitHub Release downloads | No published release currently available |
-
-The [production-readiness report](docs/development/production-readiness.md) is the source of truth for verification scope, test evidence, and remaining blockers. A passing local build or an individual CI job does not establish that every interface is production-ready.
 
 ## 🤝 Contributing
 

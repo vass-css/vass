@@ -1,0 +1,36 @@
+Official GitHub Actions artifact evidence
+=========================================
+Repository: vass-css/vass
+Workflow run: https://github.com/vass-css/vass/actions/runs/50363106073
+Run event: push
+Run head SHA: 502ad32e49e3803de4f22e40ea2af4c80bfd6d5d
+Run overall conclusion: failure
+
+Per-job result:
+  Check: success
+  Test: success
+  Documentation: success
+  Nightly Branch Coverage: success
+  Stable Line Coverage: success
+  Build (ubuntu-latest, x86_64-unknown-linux-gnu): success
+  Build (windows-latest, x86_64-pc-windows-msvc): success
+  Build (macos-latest, aarch64-apple-darwin): cancelled
+  Build (macos-latest, x86_64-apple-darwin): cancelled
+
+Artifact:
+  Name: vass-x86_64-unknown-linux-gnu
+  Artifact ID: 17256276788
+  Size: 1795068 bytes
+  Created: 2026-12-18T18:43:40Z
+  GitHub API digest: sha256:761281c893d2b21826ec74da09962491015aa3eb4d59101aa86589f4f434a93b
+  Downloaded archive SHA-256: 761281c893d2b21826ec74da09962491015aa3eb4d59101aa86589f4f434a93b
+  Archive validation: unzip -t passed; no errors detected
+
+Extracted executable hashes:
+  vass: a964c9872abdead8e0ee2a42af83372a1e625cdc61e7043b714dbedf46c75bb1
+  vass-lsp-server: 79a484643f98734b20cd6e0cf01326ce20d1c597ac278a290fc041d72beba2df
+
+Other GitHub inventory:
+  Published releases: none
+  Open issues: none
+  Open pull requests: #7, "Production readiness remediation: source maps, REPL, coverage and runtime tests"

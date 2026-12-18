@@ -1,0 +1,250 @@
+{
+  "metadata": {
+    "generated_at_utc": "2026-12-18T19:43:21.261674+00:00",
+    "commit": "502ad32e49e3803de4f22e40ea2af4c80bfd6d5d",
+    "artifact_sha256": "761281c893d2b21826ec74da09962491015aa3eb4d59101aa86589f4f434a93b",
+    "archive_path": "/tmp/vass-audit/linux-artifact-api.zip",
+    "archive_sha256": "761281c893d2b21826ec74da09962491015aa3eb4d59101aa86589f4f434a93b",
+    "server_path": "/tmp/vass-audit/artifacts/linux/vass-lsp-server",
+    "server_sha256": "79a484643f98734b20cd6e0cf01326ce20d1c597ac278a290fc041d72beba2df",
+    "cli_path": "/tmp/vass-audit/artifacts/linux/vass",
+    "cli_sha256": "a964c9872abdead8e0ee2a42af83372a1e625cdc61e7043b714dbedf46c75bb1",
+    "timeout_seconds": 5.0,
+    "test_harness": "/workspaces/vass/tests/lsp/scripts/linux-lsp-test.py",
+    "fixtures": [
+      "/workspaces/vass/tests/lsp/fixtures/invalid.vass",
+      "/workspaces/vass/tests/lsp/fixtures/invalid.vcss",
+      "/workspaces/vass/tests/lsp/fixtures/valid.vass",
+      "/workspaces/vass/tests/lsp/fixtures/valid.vcss"
+    ]
+  },
+  "initialize_response": {
+    "id": 1,
+    "jsonrpc": "2.0",
+    "result": {
+      "capabilities": {
+        "codeActionProvider": true,
+        "completionProvider": {
+          "resolveProvider": false,
+          "triggerCharacters": [
+            "$",
+            ".",
+            "@",
+            "-"
+          ]
+        },
+        "definitionProvider": true,
+        "documentFormattingProvider": true,
+        "documentSymbolProvider": true,
+        "hoverProvider": true,
+        "positionEncoding": "utf-16",
+        "textDocumentSync": {
+          "change": 1,
+          "openClose": true
+        }
+      },
+      "serverInfo": {
+        "name": "vass-lsp-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "protocol_version": "No protocol version field is returned; the server does not negotiate a version.",
+  "advertised_capabilities": [
+    "codeActionProvider",
+    "completionProvider",
+    "definitionProvider",
+    "documentFormattingProvider",
+    "documentSymbolProvider",
+    "hoverProvider",
+    "positionEncoding",
+    "textDocumentSync"
+  ],
+  "capability_matrix": [
+    {
+      "capability": "textDocumentSync",
+      "advertised": {
+        "change": 1,
+        "openClose": true
+      },
+      "handler_exists": [
+        "didOpen",
+        "didChange",
+        "didClose",
+        "didSave(no-op)"
+      ],
+      "functional_test": "open/change/close tested in .vcss and .vass; save is silent; full-sync only",
+      "status": "PARTIAL"
+    },
+    {
+      "capability": "completionProvider",
+      "advertised": {
+        "resolveProvider": false,
+        "triggerCharacters": [
+          "$",
+          ".",
+          "@",
+          "-"
+        ]
+      },
+      "handler_exists": true,
+      "functional_test": "VASS variables, at-rules, module members; CSS properties/values/selectors/custom properties probed",
+      "status": "PARTIAL"
+    },
+    {
+      "capability": "hoverProvider",
+      "advertised": true,
+      "handler_exists": true,
+      "functional_test": "local VASS symbol and built-in; generic CSS selector/property/value positions probed",
+      "status": "PARTIAL"
+    },
+    {
+      "capability": "definitionProvider",
+      "advertised": true,
+      "handler_exists": true,
+      "functional_test": "local VASS variable declaration location; CSS custom property probe",
+      "status": "PARTIAL"
+    },
+    {
+      "capability": "documentSymbolProvider",
+      "advertised": true,
+      "handler_exists": true,
+      "functional_test": "queried for .vcss and .vass",
+      "status": "PASS"
+    },
+    {
+      "capability": "documentFormattingProvider",
+      "advertised": true,
+      "handler_exists": true,
+      "functional_test": "queried for .vcss and .vass full-document edits",
+      "status": "PASS"
+    },
+    {
+      "capability": "codeActionProvider",
+      "advertised": true,
+      "handler_exists": true,
+      "functional_test": "quick fix round trip using published diagnostic data",
+      "status": "PASS"
+    },
+    {
+      "capability": "textDocument/diagnostic",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent; server advertises push diagnostics only",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "pushDiagnostics",
+      "advertised": "behavior via textDocument/publishDiagnostics notifications",
+      "handler_exists": true,
+      "functional_test": "valid/invalid files in both language modes; correction and close clear diagnostics",
+      "status": "PASS"
+    },
+    {
+      "capability": "referencesProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "workspaceSymbolProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "documentRangeFormattingProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "renameProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "signatureHelpProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "documentHighlightProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "foldingRangeProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "selectionRangeProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "declarationProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "typeDefinitionProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "implementationProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "semanticTokensProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "diagnosticProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "executeCommandProvider",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    },
+    {
+      "capability": "workspace",
+      "advertised": "NOT ADVERTISED",
+      "handler_exists": false,
+      "functional_test": "not sent because capability is absent; handler dispatch has no matching method",
+      "status": "NOT ADVERTISED"
+    }
+  ],
+  "note": "The capability matrix is based on the captured initialize response and repository dispatch inspection; advertised does not itself mean functionally complete."
+}

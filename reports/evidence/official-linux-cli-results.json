@@ -1,0 +1,879 @@
+{
+  "fixture_root": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+  "records": [
+    {
+      "name": "compile-vcss-expanded-file",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.css (86 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-vcss-compressed",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss --style compressed -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.min.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.min.css (66 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-vcss-minify",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss --minify -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.minified.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.minified.css (66 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-vcss-stdout",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": ":root {\n  --surface: #fff;\n}\n\n.card {\n  color: white;\n  background: var(--surface);\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "run-alias",
+      "command": "/tmp/vass-audit/artifacts/linux/vass run /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/run.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/run.css (86 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-indented-vass",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/indented.vass -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/indented.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/indented.vass -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/indented.css (28 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-empty-input",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/empty.vcss -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/empty.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/empty.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/empty.css (0 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-unicode",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/unicode.vcss -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/unicode.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/unicode.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/unicode.css (56 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "compile-invalid-brace",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "🚨 error[E0001]: Expected `}` to close block.\n  📍 /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss:2:1\n\n   📘 run `vass explain E0001` for every cause and fix\n"
+    },
+    {
+      "name": "compile-invalid-parenthesis",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-paren.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "🚨 error[E0001]: Expected `)` to close arguments.\n  📍 /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-paren.vcss:1:28\n    1 | body { color: var(--surface; }\n      |                            ^\n   💡 help: close the argument list; arguments may span multiple lines, one per line\n\n   📘 run `vass explain E0001` for every cause and fix\n"
+    },
+    {
+      "name": "compile-source-map-not-implemented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss --source-map -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/source-map.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "--source-map is not supported yet: source map generation arrives in a later phase (crates/vass-transpiler/src/source_map.rs)\n"
+    },
+    {
+      "name": "build-single-entry-directory",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-single --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-single",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-single/one.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-single/one.css (23 bytes)\nbuilt 1 stylesheet(s) into `/tmp/vass-audit/vass-linux-artifact-c027mjdr/built-single`\n",
+      "stderr": ""
+    },
+    {
+      "name": "build-multiple-nested-duplicate-names",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-multi --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-multi",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-multi/nested/same.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-multi/nested/same.css (27 bytes)\nbuilt /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-multi/nested/sub/indented.vass -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-multi/nested/sub/indented.css (26 bytes)\nbuilt /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-multi/same.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-multi/same.css (24 bytes)\nbuilt 3 stylesheet(s) into `/tmp/vass-audit/vass-linux-artifact-c027mjdr/built-multi`\n",
+      "stderr": ""
+    },
+    {
+      "name": "build-overwrite-initial",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-overwrite --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-overwrite",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-overwrite/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-overwrite/main.css (21 bytes)\nbuilt 1 stylesheet(s) into `/tmp/vass-audit/vass-linux-artifact-c027mjdr/built-overwrite`\n",
+      "stderr": ""
+    },
+    {
+      "name": "build-overwrite-existing-output",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-overwrite --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-overwrite",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-overwrite/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-overwrite/main.css (22 bytes)\nbuilt 1 stylesheet(s) into `/tmp/vass-audit/vass-linux-artifact-c027mjdr/built-overwrite`\n",
+      "stderr": ""
+    },
+    {
+      "name": "build-partial-failure",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-partial --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-partial",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-partial/good.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/built-partial/good.css (26 bytes)\n",
+      "stderr": "🚨 error[E0001]: Expected `}` to close block.\n  📍 /tmp/vass-audit/vass-linux-artifact-c027mjdr/build-partial/bad.vcss:2:1\n\n   📘 run `vass explain E0001` for every cause and fix\n1 of 2 file(s) failed to build\n"
+    },
+    {
+      "name": "check-valid-vcss-and-vass",
+      "command": "/tmp/vass-audit/artifacts/linux/vass check /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/indented.vass --format simple",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "all files OK\n"
+    },
+    {
+      "name": "check-recursive-directory",
+      "command": "/tmp/vass-audit/artifacts/linux/vass check /tmp/vass-audit/vass-linux-artifact-c027mjdr/src --parse-only",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "status": "PASS (expected diagnostics)",
+      "stdout": "────────────────────────────────────────────────────────\n[1/2]  /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss 🔥 1 error 🔥\n────────────────────────────────────────────────────────\n\n   1: body { color: red;\n           ↑\n           └─ ✖ Unclosed `{` - this block is never closed (expected a `}`). [ E0014 ]\n\n────────────────────────────────────────────────────────\n[2/2]  /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-paren.vcss 🔥 1 error 🔥\n────────────────────────────────────────────────────────\n\n   1: body { color: var(--surface; }\n                       ↑\n                       └─ ✖ Unclosed `(` - this block is never closed (expected a `)`). [ E0014 ]\n   = note: not closed before this `}`\n\n────────────────────────────────────────────────────────\n✖ 2 errors  2 of 6 file(s) failed\n  run `vass explain <CODE>` for any code above\n",
+      "stderr": ""
+    },
+    {
+      "name": "check-parse-only-valid",
+      "command": "/tmp/vass-audit/artifacts/linux/vass check /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss --parse-only",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "✔ 1 file(s) checked — no problems found\n",
+      "stderr": ""
+    },
+    {
+      "name": "check-invalid-crisp",
+      "command": "/tmp/vass-audit/artifacts/linux/vass check /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-paren.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "────────────────────────────────────────────────────────\n[1/1]  /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-paren.vcss 🔥 1 error 🔥\n────────────────────────────────────────────────────────\n\n   1: body { color: var(--surface; }\n                       ↑\n                       └─ ✖ Unclosed `(` - this block is never closed (expected a `)`). [ E0014 ]\n   = note: not closed before this `}`\n\n────────────────────────────────────────────────────────\n✖ 1 error  1 of 1 file(s) failed\n  run `vass explain <CODE>` for any code above\n",
+      "stderr": ""
+    },
+    {
+      "name": "check-invalid-simple",
+      "command": "/tmp/vass-audit/artifacts/linux/vass check /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss --format simple",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "ERROR   /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss\n        error: [E0014] Unclosed `{` - this block is never closed (expected a `}`).\n          --> /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss:1:6\n",
+      "stderr": ""
+    },
+    {
+      "name": "lint-alias",
+      "command": "/tmp/vass-audit/artifacts/linux/vass lint /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss --format simple",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "all files OK\n"
+    },
+    {
+      "name": "fmt-stdout",
+      "command": "/tmp/vass-audit/artifacts/linux/vass fmt /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": ".card {\n  color: red;\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "fmt-check-unformatted",
+      "command": "/tmp/vass-audit/artifacts/linux/vass fmt --check /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "/tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss: would be reformatted\n",
+      "stderr": "1 of 1 file(s) not formatted\n"
+    },
+    {
+      "name": "fmt-write-first",
+      "command": "/tmp/vass-audit/artifacts/linux/vass fmt --write /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "/tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss: formatted\n"
+    },
+    {
+      "name": "fmt-write-second-idempotent",
+      "command": "/tmp/vass-audit/artifacts/linux/vass fmt --write /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "fmt-check-formatted",
+      "command": "/tmp/vass-audit/artifacts/linux/vass fmt --check /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "1 file(s) formatted OK\n",
+      "stderr": ""
+    },
+    {
+      "name": "fmt-result-compiles",
+      "command": "/tmp/vass-audit/artifacts/linux/vass compile /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.css",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/fmt.css (24 bytes)\n",
+      "stderr": ""
+    },
+    {
+      "name": "exec-valid",
+      "command": "/tmp/vass-audit/artifacts/linux/vass exec .box { color: red; }",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": ".box {\n  color: red;\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "exec-builtin-math",
+      "command": "/tmp/vass-audit/artifacts/linux/vass exec @use \"sass:math\"; .box { width: math.div(10px, 2); }",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": ".box {\n  width: 5px;\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "exec-invalid",
+      "command": "/tmp/vass-audit/artifacts/linux/vass exec .box { color: red",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "Expected `}` to close block.\n"
+    },
+    {
+      "name": "explain-diagnostic",
+      "command": "/tmp/vass-audit/artifacts/linux/vass explain E0001",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "==================================================================\n E0001 - Parse / syntax error\n==================================================================\n\nThe file could not be tokenized or parsed - something in the text does not form a valid VASS statement.\n\nCommon causes:\n  - a missing `;`, `}` or `)` somewhere above the reported line\n  - an unterminated string or comment\n  - an at-rule written where it is not allowed (e.g. nested `@use`)\n\nHow to fix:\n  1. look at the reported line AND the one above it - most syntax errors are caused by the previous statement\n  2. check that every `{` has a matching `}` (and every `(` a `)`)\n  3. run `vass fmt <file>` - the formatter catches many of these\n\nExample:\n  .card { color: red }   // OK\n  .card { color: red        // E0001: missing `}`\n\n",
+      "stderr": ""
+    },
+    {
+      "name": "list-modules",
+      "command": "/tmp/vass-audit/artifacts/linux/vass list modules",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "math\ncolor\nstring\nlist\nmap\nselector\nmeta\n",
+      "stderr": ""
+    },
+    {
+      "name": "list-math-functions",
+      "command": "/tmp/vass-audit/artifacts/linux/vass list functions math",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "abs\nacos\nasin\natan\natan2\nceil\nclamp\ncompatible\ncos\ndiv\nexp\nfloor\nhypot\nis-unitless\nlog\nmax\nmin\npercentage\npow\nrandom\nround\nsin\nsqrt\ntan\nunit\nunitless\n",
+      "stderr": ""
+    },
+    {
+      "name": "list-color-functions",
+      "command": "/tmp/vass-audit/artifacts/linux/vass list functions color",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "adjust\nalpha\nblue\nchange\nchannel\ncomplement\ngrayscale\ngreen\nhue\nie-hex-str\ninvert\nis-legacy\nis-missing\nis-powerless\nlightness\nmix\nopacity\nred\nsame\nsaturation\nscale\nspace\nto-gamut\nto-space\nhwb\n",
+      "stderr": ""
+    },
+    {
+      "name": "stats",
+      "command": "/tmp/vass-audit/artifacts/linux/vass stats /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "file:          /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss\nsyntax:        braces (.vcss)\nsource bytes:  79\noutput bytes:  86 expanded / 66 compressed\nrules:         2\nat-rules:      0\nselectors:     2\ndeclarations:  3\ncomments:      0\nraw passthrough: 0\ncompile time:  86.35µs\n",
+      "stderr": ""
+    },
+    {
+      "name": "init-default-indented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass init init-vass",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "Created project 'init-vass' at ./init-vass\n\nNext steps:\n  cd init-vass\n  vass compile\n",
+      "stderr": ""
+    },
+    {
+      "name": "init-generated-vass-build",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vass/src --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vass/dist",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vass/src/main.vass -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vass/dist/main.css (94 bytes)\nbuilt 1 stylesheet(s) into `/tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vass/dist`\n",
+      "stderr": ""
+    },
+    {
+      "name": "init-vcss",
+      "command": "/tmp/vass-audit/artifacts/linux/vass init --vcss init-vcss",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "Created project 'init-vcss' at ./init-vcss\n\nNext steps:\n  cd init-vcss\n  vass compile\n",
+      "stderr": ""
+    },
+    {
+      "name": "init-generated-vcss-build",
+      "command": "/tmp/vass-audit/artifacts/linux/vass build /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vcss/src --out-dir /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vcss/dist",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "built /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vcss/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vcss/dist/main.css (94 bytes)\nbuilt 1 stylesheet(s) into `/tmp/vass-audit/vass-linux-artifact-c027mjdr/init-vcss/dist`\n",
+      "stderr": ""
+    },
+    {
+      "name": "completions-bash",
+      "command": "/tmp/vass-audit/artifacts/linux/vass completions bash",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "_vass() {\n    local i cur prev opts cmd\n    COMPREPLY=()\n    if [[ \"${BASH_VERSINFO[0]}\" -ge 4 ]]; then\n        cur=\"$2\"\n    else\n        cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    fi\n    prev=\"$3\"\n    cmd=\"\"\n    opts=\"\"\n\n    for i in \"${COMP_WORDS[@]:0:COMP_CWORD}\"\n    do\n        case \"${cmd},${i}\" in\n            \",$1\")\n                cmd=\"vass\"\n                ;;\n            vass,build)\n                cmd=\"vass__subcmd__build\"\n                ;;\n            vass,check)\n                cmd=\"vass__subcmd__check\"\n                ;;\n            vass,compile)\n                cmd=\"vass__subcmd__compile\"\n                ;;\n            vass,completions)\n                cmd=\"vass__subcmd__completions\"\n                ;;\n            vass,doctor)\n                cmd=\"vass__subcmd__doctor\"\n                ;;\n            vass,exec)\n                cmd=\"vass__subcmd__exec\"\n                ;;\n            vass,explain)\n                cmd=\"vass__subcmd__explain\"\n                ;;\n            vass,fmt)\n                cmd=\"vass__subcmd__fmt\"\n                ;;\n            vass,help)\n                cmd=\"vass__subcmd__help\"\n                ;;\n            vass,init)\n                cmd=\"vass__subcmd__init\"\n                ;;\n            vass,lint)\n                cmd=\"vass__subcmd__lint\"\n                ;;\n            vass,list)\n                cmd=\"vass__subcmd__list\"\n                ;;\n            vass,lsp)\n                cmd=\"vass__subcmd__lsp\"\n                ;;\n            vass,plugin)\n                cmd=\"vass__subcmd__plugin\"\n                ;;\n            vass,repl)\n                cmd=\"vass__subcmd__repl\"\n                ;;\n            vass,run)\n                cmd=\"vass__subcmd__run\"\n                ;;\n            vass,stats)\n                cmd=\"vass__subcmd__stats\"\n                ;;\n            vass,version)\n                cmd=\"vass__subcmd__version\"\n                ;;\n            vass,watch)\n                cmd=\"vass__subcmd__watch\"\n                ;;\n            vass__subcmd__help,build)\n                cmd=\"vass__subcmd__help__subcmd__build\"\n                ;;\n            vass__subcmd__help,check)\n                cmd=\"vass__subcmd__help__subcmd__check\"\n                ;;\n            vass__subcmd__help,compile)\n                cmd=\"vass__subcmd__help__subcmd__compile\"\n                ;;\n            vass__subcmd__help,completions)\n                cmd=\"vass__subcmd__help__subcmd__completions\"\n                ;;\n            vass__subcmd__help,doctor)\n                cmd=\"vass__subcmd__help__subcmd__doctor\"\n                ;;\n            vass__subcmd__help,exec)\n                cmd=\"vass__subcmd__help__subcmd__exec\"\n                ;;\n            vass__subcmd__help,explain)\n                cmd=\"vass__subcmd__help__subcmd__explain\"\n                ;;\n            vass__subcmd__help,fmt)\n                cmd=\"vass__subcmd__help__subcmd__fmt\"\n                ;;\n            vass__subcmd__help,help)\n                cmd=\"vass__subcmd__help__subcmd__help\"\n                ;;\n            vass__subcmd__help,init)\n                cmd=\"vass__subcmd__help__subcmd__init\"\n                ;;\n            vass__subcmd__help,lint)\n                cmd=\"vass__subcmd__help__subcmd__lint\"\n                ;;\n            vass__subcmd__help,list)\n                cmd=\"vass__subcmd__help__subcmd__list\"\n                ;;\n            vass__subcmd__help,lsp)\n                cmd=\"vass__subcmd__help__subcmd__lsp\"\n                ;;\n            vass__subcmd__help,plugin)\n                cmd=\"vass__subcmd__help__subcmd__plugin\"\n                ;;\n            vass__subcmd__help,repl)\n                cmd=\"vass__subcmd__help__subcmd__repl\"\n                ;;\n            vass__subcmd__help,run)\n                cmd=\"vass__subcmd__help__subcmd__run\"\n                ;;\n            vass__subcmd__help,stats)\n                cmd=\"vass__subcmd__help__subcmd__stats\"\n                ;;\n            vass__subcmd__help,version)\n                cmd=\"vass__subcmd__help__subcmd__version\"\n                ;;\n            vass__subcmd__help,watch)\n                cmd=\"vass__subcmd__help__subcmd__watch\"\n                ;;\n            vass__subcmd__help__subcmd__plugin,install)\n                cmd=\"vass__subcmd__help__subcmd__plugin__subcmd__install\"\n                ;;\n            vass__subcmd__help__subcmd__plugin,list)\n                cmd=\"vass__subcmd__help__subcmd__plugin__subcmd__list\"\n                ;;\n            vass__subcmd__help__subcmd__plugin,remove)\n                cmd=\"vass__subcmd__help__subcmd__plugin__subcmd__remove\"\n                ;;\n            vass__subcmd__help__subcmd__plugin,update)\n                cmd=\"vass__subcmd__help__subcmd__plugin__subcmd__update\"\n                ;;\n            vass__subcmd__plugin,help)\n                cmd=\"vass__subcmd__plugin__subcmd__help\"\n                ;;\n            vass__subcmd__plugin,install)\n                cmd=\"vass__subcmd__plugin__subcmd__install\"\n                ;;\n            vass__subcmd__plugin,list)\n                cmd=\"vass__subcmd__plugin__subcmd__list\"\n                ;;\n            vass__subcmd__plugin,remove)\n                cmd=\"vass__subcmd__plugin__subcmd__remove\"\n                ;;\n            vass__subcmd__plugin,update)\n                cmd=\"vass__subcmd__plugin__subcmd__update\"\n                ;;\n            vass__subcmd__plugin__subcmd__help,help)\n                cmd=\"vass__subcmd__plugin__subcmd__help__subcmd__help\"\n                ;;\n            vass__subcmd__plugin__subcmd__help,install)\n                cmd=\"vass__subcmd__plugin__subcmd__help__subcmd__install\"\n                ;;\n            vass__subcmd__plugin__subcmd__help,list)\n                cmd=\"vass__subcmd__plugin__subcmd__help__subcmd__list\"\n                ;;\n            vass__subcmd__plugin__subcmd__help,remove)\n                cmd=\"vass__subcmd__plugin__subcmd__help__subcmd__remove\"\n                ;;\n            vass__subcmd__plugin__subcmd__help,update)\n                cmd=\"vass__subcmd__plugin__subcmd__help__subcmd__update\"\n                ;;\n            *)\n                ;;\n        esac\n    done\n\n    case \"${cmd}\" in\n        vass)\n            opts=\"-h -V --help --version compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__build)\n            opts=\"-o -h --out-dir --style --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --out-dir)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                -o)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                --style)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__check)\n            opts=\"-h --parse-only --format --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --format)\n                    COMPREPLY=($(compgen -W \"crisp simple\" -- \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__compile)\n            opts=\"-o -h --output --source-map --minify --style --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --output)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                -o)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                --style)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__completions)\n            opts=\"-h --help bash elvish fish powershell zsh\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__doctor)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__exec)\n            opts=\"-h --stdin --indented --style --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --style)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__explain)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__fmt)\n            opts=\"-w -h --write --check --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help)\n            opts=\"compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__build)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__check)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__compile)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__completions)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__doctor)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__exec)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__explain)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__fmt)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__help)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__init)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__lint)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__list)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__lsp)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__plugin)\n            opts=\"list install remove update\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__plugin__subcmd__install)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__plugin__subcmd__list)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__plugin__subcmd__remove)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__plugin__subcmd__update)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__repl)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__run)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__stats)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__version)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__help__subcmd__watch)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__init)\n            opts=\"-h --vcss --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__lint)\n            opts=\"-h --parse-only --format --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --format)\n                    COMPREPLY=($(compgen -W \"crisp simple\" -- \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__list)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__lsp)\n            opts=\"-h --transport --stdio --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --transport)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin)\n            opts=\"-h --help list install remove update help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__help)\n            opts=\"list install remove update help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__help__subcmd__help)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__help__subcmd__install)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__help__subcmd__list)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__help__subcmd__remove)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__help__subcmd__update)\n            opts=\"\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__install)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__list)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__remove)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__plugin__subcmd__update)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__repl)\n            opts=\"-f -h --file --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --file)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                -f)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__run)\n            opts=\"-o -h --output --source-map --minify --style --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --output)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                -o)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                --style)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__stats)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__version)\n            opts=\"-h --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n        vass__subcmd__watch)\n            opts=\"-o -h --output --poll-interval --help\"\n            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then\n                COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n                return 0\n            fi\n            case \"${prev}\" in\n                --output)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                -o)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                --poll-interval)\n                    COMPREPLY=($(compgen -f \"${cur}\"))\n                    return 0\n                    ;;\n                *)\n                    COMPREPLY=()\n                    ;;\n            esac\n            COMPREPLY=( $(compgen -W \"${opts}\" -- \"${cur}\") )\n            return 0\n            ;;\n    esac\n}\n\nif [[ \"${BASH_VERSINFO[0]}\" -eq 4 && \"${BASH_VERSINFO[1]}\" -ge 4 || \"${BASH_VERSINFO[0]}\" -gt 4 ]]; then\n    complete -F _vass -o nosort -o bashdefault -o default vass\nelse\n    complete -F _vass -o bashdefault -o default vass\nfi\n",
+      "stderr": ""
+    },
+    {
+      "name": "completions-elvish",
+      "command": "/tmp/vass-audit/artifacts/linux/vass completions elvish",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "\nuse builtin;\nuse str;\n\nset edit:completion:arg-completer[vass] = {|@words|\n    fn spaces {|n|\n        builtin:repeat $n ' ' | str:join ''\n    }\n    fn cand {|text desc|\n        edit:complex-candidate $text &display=$text' '(spaces (- 14 (wcswidth $text)))$desc\n    }\n    var command = 'vass'\n    for word $words[1..-1] {\n        if (str:has-prefix $word '-') {\n            break\n        }\n        set command = $command';'$word\n    }\n    var completions = [\n        &'vass'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n            cand -V 'Print version'\n            cand --version 'Print version'\n            cand compile 'Compile a VASS file to CSS'\n            cand run 'Compile a VASS file to CSS (alias of `compile`)'\n            cand build 'Build all stylesheets in a directory'\n            cand check 'Check files for errors without writing output'\n            cand lint 'Lint files for errors (alias of `check`)'\n            cand fmt 'Format VASS source files'\n            cand exec 'Evaluate inline VASS code'\n            cand explain 'Explain a diagnostic code (E0001..E0012)'\n            cand list 'List built-in modules, functions and variables'\n            cand stats 'Print compile statistics for a file'\n            cand watch 'Watch files for changes and recompile'\n            cand lsp 'Start the LSP server (stdio JSON-RPC)'\n            cand repl 'Start an interactive REPL'\n            cand init 'Initialize a new VASS project'\n            cand plugin 'Manage plugins'\n            cand doctor 'Diagnose the VASS installation'\n            cand completions 'Generate shell completions'\n            cand version 'Print detailed version information'\n            cand help 'Print this message or the help of the given subcommand(s)'\n        }\n        &'vass;compile'= {\n            cand -o 'Output CSS file (stdout if not specified)'\n            cand --output 'Output CSS file (stdout if not specified)'\n            cand --style 'Output style (expanded, compressed)'\n            cand --source-map 'Generate source map (not supported yet)'\n            cand --minify 'Minify output'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;run'= {\n            cand -o 'Output CSS file (stdout if not specified)'\n            cand --output 'Output CSS file (stdout if not specified)'\n            cand --style 'Output style (expanded, compressed)'\n            cand --source-map 'Generate source map (not supported yet)'\n            cand --minify 'Minify output'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;build'= {\n            cand -o 'Output directory for compiled CSS'\n            cand --out-dir 'Output directory for compiled CSS'\n            cand --style 'Output style (expanded, compressed)'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;check'= {\n            cand --format 'Output format (`crisp` or `simple`)'\n            cand --parse-only 'Only parse (syntax check), skip evaluation'\n            cand -h 'Print help (see more with ''--help'')'\n            cand --help 'Print help (see more with ''--help'')'\n        }\n        &'vass;lint'= {\n            cand --format 'Output format (`crisp` or `simple`)'\n            cand --parse-only 'Only parse (syntax check), skip evaluation'\n            cand -h 'Print help (see more with ''--help'')'\n            cand --help 'Print help (see more with ''--help'')'\n        }\n        &'vass;fmt'= {\n            cand -w 'Rewrite files in place instead of printing'\n            cand --write 'Rewrite files in place instead of printing'\n            cand --check 'Exit with 1 if files are not formatted (no output written)'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;exec'= {\n            cand --style 'Output style (expanded, compressed)'\n            cand --stdin 'Read code from stdin'\n            cand --indented 'Treat the code as indented syntax (`.vass` form)'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;explain'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;list'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;stats'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;watch'= {\n            cand -o 'Output CSS file (default: input path with a .css extension)'\n            cand --output 'Output CSS file (default: input path with a .css extension)'\n            cand --poll-interval 'Polling interval in milliseconds'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;lsp'= {\n            cand --transport 'Transport to use (only `stdio` is supported)'\n            cand --stdio 'Shorthand for `--transport stdio`'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;repl'= {\n            cand -f 'Initial file to load'\n            cand --file 'Initial file to load'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;init'= {\n            cand --vcss 'Use VCSS-style syntax (.vcss) instead of indented (.vass)'\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;plugin'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n            cand list 'List installed plugins (not yet implemented)'\n            cand install 'Install a plugin (not yet implemented)'\n            cand remove 'Remove a plugin (not yet implemented)'\n            cand update 'Update plugins (not yet implemented)'\n            cand help 'Print this message or the help of the given subcommand(s)'\n        }\n        &'vass;plugin;list'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;plugin;install'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;plugin;remove'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;plugin;update'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;plugin;help'= {\n            cand list 'List installed plugins (not yet implemented)'\n            cand install 'Install a plugin (not yet implemented)'\n            cand remove 'Remove a plugin (not yet implemented)'\n            cand update 'Update plugins (not yet implemented)'\n            cand help 'Print this message or the help of the given subcommand(s)'\n        }\n        &'vass;plugin;help;list'= {\n        }\n        &'vass;plugin;help;install'= {\n        }\n        &'vass;plugin;help;remove'= {\n        }\n        &'vass;plugin;help;update'= {\n        }\n        &'vass;plugin;help;help'= {\n        }\n        &'vass;doctor'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;completions'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;version'= {\n            cand -h 'Print help'\n            cand --help 'Print help'\n        }\n        &'vass;help'= {\n            cand compile 'Compile a VASS file to CSS'\n            cand run 'Compile a VASS file to CSS (alias of `compile`)'\n            cand build 'Build all stylesheets in a directory'\n            cand check 'Check files for errors without writing output'\n            cand lint 'Lint files for errors (alias of `check`)'\n            cand fmt 'Format VASS source files'\n            cand exec 'Evaluate inline VASS code'\n            cand explain 'Explain a diagnostic code (E0001..E0012)'\n            cand list 'List built-in modules, functions and variables'\n            cand stats 'Print compile statistics for a file'\n            cand watch 'Watch files for changes and recompile'\n            cand lsp 'Start the LSP server (stdio JSON-RPC)'\n            cand repl 'Start an interactive REPL'\n            cand init 'Initialize a new VASS project'\n            cand plugin 'Manage plugins'\n            cand doctor 'Diagnose the VASS installation'\n            cand completions 'Generate shell completions'\n            cand version 'Print detailed version information'\n            cand help 'Print this message or the help of the given subcommand(s)'\n        }\n        &'vass;help;compile'= {\n        }\n        &'vass;help;run'= {\n        }\n        &'vass;help;build'= {\n        }\n        &'vass;help;check'= {\n        }\n        &'vass;help;lint'= {\n        }\n        &'vass;help;fmt'= {\n        }\n        &'vass;help;exec'= {\n        }\n        &'vass;help;explain'= {\n        }\n        &'vass;help;list'= {\n        }\n        &'vass;help;stats'= {\n        }\n        &'vass;help;watch'= {\n        }\n        &'vass;help;lsp'= {\n        }\n        &'vass;help;repl'= {\n        }\n        &'vass;help;init'= {\n        }\n        &'vass;help;plugin'= {\n            cand list 'List installed plugins (not yet implemented)'\n            cand install 'Install a plugin (not yet implemented)'\n            cand remove 'Remove a plugin (not yet implemented)'\n            cand update 'Update plugins (not yet implemented)'\n        }\n        &'vass;help;plugin;list'= {\n        }\n        &'vass;help;plugin;install'= {\n        }\n        &'vass;help;plugin;remove'= {\n        }\n        &'vass;help;plugin;update'= {\n        }\n        &'vass;help;doctor'= {\n        }\n        &'vass;help;completions'= {\n        }\n        &'vass;help;version'= {\n        }\n        &'vass;help;help'= {\n        }\n    ]\n    $completions[$command]\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "completions-fish",
+      "command": "/tmp/vass-audit/artifacts/linux/vass completions fish",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "# Print an optspec for argparse to handle cmd's options that are independent of any subcommand.\nfunction __fish_vass_global_optspecs\n    string join \\n h/help V/version\nend\n\nfunction __fish_vass_needs_command\n    # Figure out if the current invocation already has a command.\n    set -l cmd (commandline -opc)\n    set -e cmd[1]\n    argparse -s (__fish_vass_global_optspecs) -- $cmd 2>/dev/null\n    or return\n    if set -q argv[1]\n        # Also print the command, so this can be used to figure out what it is.\n        echo $argv[1]\n        return 1\n    end\n    return 0\nend\n\nfunction __fish_vass_using_subcommand\n    set -l cmd (__fish_vass_needs_command)\n    test -z \"$cmd\"\n    and return 1\n    contains -- $cmd[1] $argv\nend\n\ncomplete -c vass -n \"__fish_vass_needs_command\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_needs_command\" -s V -l version -d 'Print version'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"compile\" -d 'Compile a VASS file to CSS'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"run\" -d 'Compile a VASS file to CSS (alias of `compile`)'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"build\" -d 'Build all stylesheets in a directory'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"check\" -d 'Check files for errors without writing output'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"lint\" -d 'Lint files for errors (alias of `check`)'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"fmt\" -d 'Format VASS source files'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"exec\" -d 'Evaluate inline VASS code'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"explain\" -d 'Explain a diagnostic code (E0001..E0012)'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"list\" -d 'List built-in modules, functions and variables'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"stats\" -d 'Print compile statistics for a file'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"watch\" -d 'Watch files for changes and recompile'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"lsp\" -d 'Start the LSP server (stdio JSON-RPC)'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"repl\" -d 'Start an interactive REPL'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"init\" -d 'Initialize a new VASS project'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"plugin\" -d 'Manage plugins'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"doctor\" -d 'Diagnose the VASS installation'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"completions\" -d 'Generate shell completions'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"version\" -d 'Print detailed version information'\ncomplete -c vass -n \"__fish_vass_needs_command\" -f -a \"help\" -d 'Print this message or the help of the given subcommand(s)'\ncomplete -c vass -n \"__fish_vass_using_subcommand compile\" -s o -l output -d 'Output CSS file (stdout if not specified)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand compile\" -l style -d 'Output style (expanded, compressed)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand compile\" -l source-map -d 'Generate source map (not supported yet)'\ncomplete -c vass -n \"__fish_vass_using_subcommand compile\" -l minify -d 'Minify output'\ncomplete -c vass -n \"__fish_vass_using_subcommand compile\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand run\" -s o -l output -d 'Output CSS file (stdout if not specified)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand run\" -l style -d 'Output style (expanded, compressed)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand run\" -l source-map -d 'Generate source map (not supported yet)'\ncomplete -c vass -n \"__fish_vass_using_subcommand run\" -l minify -d 'Minify output'\ncomplete -c vass -n \"__fish_vass_using_subcommand run\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand build\" -s o -l out-dir -d 'Output directory for compiled CSS' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand build\" -l style -d 'Output style (expanded, compressed)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand build\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand check\" -l format -d 'Output format (`crisp` or `simple`)' -r -f -a \"crisp\\t'ESLint-crisp blocks (default)'\nsimple\\t'Legacy `OK`/`ERROR` one-liners'\"\ncomplete -c vass -n \"__fish_vass_using_subcommand check\" -l parse-only -d 'Only parse (syntax check), skip evaluation'\ncomplete -c vass -n \"__fish_vass_using_subcommand check\" -s h -l help -d 'Print help (see more with \\'--help\\')'\ncomplete -c vass -n \"__fish_vass_using_subcommand lint\" -l format -d 'Output format (`crisp` or `simple`)' -r -f -a \"crisp\\t'ESLint-crisp blocks (default)'\nsimple\\t'Legacy `OK`/`ERROR` one-liners'\"\ncomplete -c vass -n \"__fish_vass_using_subcommand lint\" -l parse-only -d 'Only parse (syntax check), skip evaluation'\ncomplete -c vass -n \"__fish_vass_using_subcommand lint\" -s h -l help -d 'Print help (see more with \\'--help\\')'\ncomplete -c vass -n \"__fish_vass_using_subcommand fmt\" -s w -l write -d 'Rewrite files in place instead of printing'\ncomplete -c vass -n \"__fish_vass_using_subcommand fmt\" -l check -d 'Exit with 1 if files are not formatted (no output written)'\ncomplete -c vass -n \"__fish_vass_using_subcommand fmt\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand exec\" -l style -d 'Output style (expanded, compressed)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand exec\" -l stdin -d 'Read code from stdin'\ncomplete -c vass -n \"__fish_vass_using_subcommand exec\" -l indented -d 'Treat the code as indented syntax (`.vass` form)'\ncomplete -c vass -n \"__fish_vass_using_subcommand exec\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand explain\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand list\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand stats\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand watch\" -s o -l output -d 'Output CSS file (default: input path with a .css extension)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand watch\" -l poll-interval -d 'Polling interval in milliseconds' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand watch\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand lsp\" -l transport -d 'Transport to use (only `stdio` is supported)' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand lsp\" -l stdio -d 'Shorthand for `--transport stdio`'\ncomplete -c vass -n \"__fish_vass_using_subcommand lsp\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand repl\" -s f -l file -d 'Initial file to load' -r\ncomplete -c vass -n \"__fish_vass_using_subcommand repl\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand init\" -l vcss -d 'Use VCSS-style syntax (.vcss) instead of indented (.vass)'\ncomplete -c vass -n \"__fish_vass_using_subcommand init\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and not __fish_seen_subcommand_from list install remove update help\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and not __fish_seen_subcommand_from list install remove update help\" -f -a \"list\" -d 'List installed plugins (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and not __fish_seen_subcommand_from list install remove update help\" -f -a \"install\" -d 'Install a plugin (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and not __fish_seen_subcommand_from list install remove update help\" -f -a \"remove\" -d 'Remove a plugin (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and not __fish_seen_subcommand_from list install remove update help\" -f -a \"update\" -d 'Update plugins (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and not __fish_seen_subcommand_from list install remove update help\" -f -a \"help\" -d 'Print this message or the help of the given subcommand(s)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from list\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from install\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from remove\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from update\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from help\" -f -a \"list\" -d 'List installed plugins (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from help\" -f -a \"install\" -d 'Install a plugin (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from help\" -f -a \"remove\" -d 'Remove a plugin (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from help\" -f -a \"update\" -d 'Update plugins (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand plugin; and __fish_seen_subcommand_from help\" -f -a \"help\" -d 'Print this message or the help of the given subcommand(s)'\ncomplete -c vass -n \"__fish_vass_using_subcommand doctor\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand completions\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand version\" -s h -l help -d 'Print help'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"compile\" -d 'Compile a VASS file to CSS'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"run\" -d 'Compile a VASS file to CSS (alias of `compile`)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"build\" -d 'Build all stylesheets in a directory'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"check\" -d 'Check files for errors without writing output'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"lint\" -d 'Lint files for errors (alias of `check`)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"fmt\" -d 'Format VASS source files'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"exec\" -d 'Evaluate inline VASS code'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"explain\" -d 'Explain a diagnostic code (E0001..E0012)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"list\" -d 'List built-in modules, functions and variables'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"stats\" -d 'Print compile statistics for a file'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"watch\" -d 'Watch files for changes and recompile'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"lsp\" -d 'Start the LSP server (stdio JSON-RPC)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"repl\" -d 'Start an interactive REPL'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"init\" -d 'Initialize a new VASS project'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"plugin\" -d 'Manage plugins'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"doctor\" -d 'Diagnose the VASS installation'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"completions\" -d 'Generate shell completions'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"version\" -d 'Print detailed version information'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and not __fish_seen_subcommand_from compile run build check lint fmt exec explain list stats watch lsp repl init plugin doctor completions version help\" -f -a \"help\" -d 'Print this message or the help of the given subcommand(s)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and __fish_seen_subcommand_from plugin\" -f -a \"list\" -d 'List installed plugins (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and __fish_seen_subcommand_from plugin\" -f -a \"install\" -d 'Install a plugin (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and __fish_seen_subcommand_from plugin\" -f -a \"remove\" -d 'Remove a plugin (not yet implemented)'\ncomplete -c vass -n \"__fish_vass_using_subcommand help; and __fish_seen_subcommand_from plugin\" -f -a \"update\" -d 'Update plugins (not yet implemented)'\n",
+      "stderr": ""
+    },
+    {
+      "name": "completions-powershell",
+      "command": "/tmp/vass-audit/artifacts/linux/vass completions powershell",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "\nusing namespace System.Management.Automation\nusing namespace System.Management.Automation.Language\n\nRegister-ArgumentCompleter -Native -CommandName 'vass' -ScriptBlock {\n    param($wordToComplete, $commandAst, $cursorPosition)\n\n    $commandElements = $commandAst.CommandElements\n    $command = @(\n        'vass'\n        for ($i = 1; $i -lt $commandElements.Count; $i++) {\n            $element = $commandElements[$i]\n            if ($element -isnot [StringConstantExpressionAst] -or\n                $element.StringConstantType -ne [StringConstantType]::BareWord -or\n                $element.Value.StartsWith('-') -or\n                $element.Value -eq $wordToComplete) {\n                break\n        }\n        $element.Value\n    }) -join ';'\n\n    $completions = @(switch ($command) {\n        'vass' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('-V', '-V ', [CompletionResultType]::ParameterName, 'Print version')\n            [CompletionResult]::new('--version', '--version', [CompletionResultType]::ParameterName, 'Print version')\n            [CompletionResult]::new('compile', 'compile', [CompletionResultType]::ParameterValue, 'Compile a VASS file to CSS')\n            [CompletionResult]::new('run', 'run', [CompletionResultType]::ParameterValue, 'Compile a VASS file to CSS (alias of `compile`)')\n            [CompletionResult]::new('build', 'build', [CompletionResultType]::ParameterValue, 'Build all stylesheets in a directory')\n            [CompletionResult]::new('check', 'check', [CompletionResultType]::ParameterValue, 'Check files for errors without writing output')\n            [CompletionResult]::new('lint', 'lint', [CompletionResultType]::ParameterValue, 'Lint files for errors (alias of `check`)')\n            [CompletionResult]::new('fmt', 'fmt', [CompletionResultType]::ParameterValue, 'Format VASS source files')\n            [CompletionResult]::new('exec', 'exec', [CompletionResultType]::ParameterValue, 'Evaluate inline VASS code')\n            [CompletionResult]::new('explain', 'explain', [CompletionResultType]::ParameterValue, 'Explain a diagnostic code (E0001..E0012)')\n            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List built-in modules, functions and variables')\n            [CompletionResult]::new('stats', 'stats', [CompletionResultType]::ParameterValue, 'Print compile statistics for a file')\n            [CompletionResult]::new('watch', 'watch', [CompletionResultType]::ParameterValue, 'Watch files for changes and recompile')\n            [CompletionResult]::new('lsp', 'lsp', [CompletionResultType]::ParameterValue, 'Start the LSP server (stdio JSON-RPC)')\n            [CompletionResult]::new('repl', 'repl', [CompletionResultType]::ParameterValue, 'Start an interactive REPL')\n            [CompletionResult]::new('init', 'init', [CompletionResultType]::ParameterValue, 'Initialize a new VASS project')\n            [CompletionResult]::new('plugin', 'plugin', [CompletionResultType]::ParameterValue, 'Manage plugins')\n            [CompletionResult]::new('doctor', 'doctor', [CompletionResultType]::ParameterValue, 'Diagnose the VASS installation')\n            [CompletionResult]::new('completions', 'completions', [CompletionResultType]::ParameterValue, 'Generate shell completions')\n            [CompletionResult]::new('version', 'version', [CompletionResultType]::ParameterValue, 'Print detailed version information')\n            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')\n            break\n        }\n        'vass;compile' {\n            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Output CSS file (stdout if not specified)')\n            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Output CSS file (stdout if not specified)')\n            [CompletionResult]::new('--style', '--style', [CompletionResultType]::ParameterName, 'Output style (expanded, compressed)')\n            [CompletionResult]::new('--source-map', '--source-map', [CompletionResultType]::ParameterName, 'Generate source map (not supported yet)')\n            [CompletionResult]::new('--minify', '--minify', [CompletionResultType]::ParameterName, 'Minify output')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;run' {\n            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Output CSS file (stdout if not specified)')\n            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Output CSS file (stdout if not specified)')\n            [CompletionResult]::new('--style', '--style', [CompletionResultType]::ParameterName, 'Output style (expanded, compressed)')\n            [CompletionResult]::new('--source-map', '--source-map', [CompletionResultType]::ParameterName, 'Generate source map (not supported yet)')\n            [CompletionResult]::new('--minify', '--minify', [CompletionResultType]::ParameterName, 'Minify output')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;build' {\n            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Output directory for compiled CSS')\n            [CompletionResult]::new('--out-dir', '--out-dir', [CompletionResultType]::ParameterName, 'Output directory for compiled CSS')\n            [CompletionResult]::new('--style', '--style', [CompletionResultType]::ParameterName, 'Output style (expanded, compressed)')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;check' {\n            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterName, 'Output format (`crisp` or `simple`)')\n            [CompletionResult]::new('--parse-only', '--parse-only', [CompletionResultType]::ParameterName, 'Only parse (syntax check), skip evaluation')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')\n            break\n        }\n        'vass;lint' {\n            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterName, 'Output format (`crisp` or `simple`)')\n            [CompletionResult]::new('--parse-only', '--parse-only', [CompletionResultType]::ParameterName, 'Only parse (syntax check), skip evaluation')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')\n            break\n        }\n        'vass;fmt' {\n            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Rewrite files in place instead of printing')\n            [CompletionResult]::new('--write', '--write', [CompletionResultType]::ParameterName, 'Rewrite files in place instead of printing')\n            [CompletionResult]::new('--check', '--check', [CompletionResultType]::ParameterName, 'Exit with 1 if files are not formatted (no output written)')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;exec' {\n            [CompletionResult]::new('--style', '--style', [CompletionResultType]::ParameterName, 'Output style (expanded, compressed)')\n            [CompletionResult]::new('--stdin', '--stdin', [CompletionResultType]::ParameterName, 'Read code from stdin')\n            [CompletionResult]::new('--indented', '--indented', [CompletionResultType]::ParameterName, 'Treat the code as indented syntax (`.vass` form)')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;explain' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;list' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;stats' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;watch' {\n            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Output CSS file (default: input path with a .css extension)')\n            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Output CSS file (default: input path with a .css extension)')\n            [CompletionResult]::new('--poll-interval', '--poll-interval', [CompletionResultType]::ParameterName, 'Polling interval in milliseconds')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;lsp' {\n            [CompletionResult]::new('--transport', '--transport', [CompletionResultType]::ParameterName, 'Transport to use (only `stdio` is supported)')\n            [CompletionResult]::new('--stdio', '--stdio', [CompletionResultType]::ParameterName, 'Shorthand for `--transport stdio`')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;repl' {\n            [CompletionResult]::new('-f', '-f', [CompletionResultType]::ParameterName, 'Initial file to load')\n            [CompletionResult]::new('--file', '--file', [CompletionResultType]::ParameterName, 'Initial file to load')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;init' {\n            [CompletionResult]::new('--vcss', '--vcss', [CompletionResultType]::ParameterName, 'Use VCSS-style syntax (.vcss) instead of indented (.vass)')\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;plugin' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List installed plugins (not yet implemented)')\n            [CompletionResult]::new('install', 'install', [CompletionResultType]::ParameterValue, 'Install a plugin (not yet implemented)')\n            [CompletionResult]::new('remove', 'remove', [CompletionResultType]::ParameterValue, 'Remove a plugin (not yet implemented)')\n            [CompletionResult]::new('update', 'update', [CompletionResultType]::ParameterValue, 'Update plugins (not yet implemented)')\n            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')\n            break\n        }\n        'vass;plugin;list' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;plugin;install' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;plugin;remove' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;plugin;update' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;plugin;help' {\n            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List installed plugins (not yet implemented)')\n            [CompletionResult]::new('install', 'install', [CompletionResultType]::ParameterValue, 'Install a plugin (not yet implemented)')\n            [CompletionResult]::new('remove', 'remove', [CompletionResultType]::ParameterValue, 'Remove a plugin (not yet implemented)')\n            [CompletionResult]::new('update', 'update', [CompletionResultType]::ParameterValue, 'Update plugins (not yet implemented)')\n            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')\n            break\n        }\n        'vass;plugin;help;list' {\n            break\n        }\n        'vass;plugin;help;install' {\n            break\n        }\n        'vass;plugin;help;remove' {\n            break\n        }\n        'vass;plugin;help;update' {\n            break\n        }\n        'vass;plugin;help;help' {\n            break\n        }\n        'vass;doctor' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;completions' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;version' {\n            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')\n            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')\n            break\n        }\n        'vass;help' {\n            [CompletionResult]::new('compile', 'compile', [CompletionResultType]::ParameterValue, 'Compile a VASS file to CSS')\n            [CompletionResult]::new('run', 'run', [CompletionResultType]::ParameterValue, 'Compile a VASS file to CSS (alias of `compile`)')\n            [CompletionResult]::new('build', 'build', [CompletionResultType]::ParameterValue, 'Build all stylesheets in a directory')\n            [CompletionResult]::new('check', 'check', [CompletionResultType]::ParameterValue, 'Check files for errors without writing output')\n            [CompletionResult]::new('lint', 'lint', [CompletionResultType]::ParameterValue, 'Lint files for errors (alias of `check`)')\n            [CompletionResult]::new('fmt', 'fmt', [CompletionResultType]::ParameterValue, 'Format VASS source files')\n            [CompletionResult]::new('exec', 'exec', [CompletionResultType]::ParameterValue, 'Evaluate inline VASS code')\n            [CompletionResult]::new('explain', 'explain', [CompletionResultType]::ParameterValue, 'Explain a diagnostic code (E0001..E0012)')\n            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List built-in modules, functions and variables')\n            [CompletionResult]::new('stats', 'stats', [CompletionResultType]::ParameterValue, 'Print compile statistics for a file')\n            [CompletionResult]::new('watch', 'watch', [CompletionResultType]::ParameterValue, 'Watch files for changes and recompile')\n            [CompletionResult]::new('lsp', 'lsp', [CompletionResultType]::ParameterValue, 'Start the LSP server (stdio JSON-RPC)')\n            [CompletionResult]::new('repl', 'repl', [CompletionResultType]::ParameterValue, 'Start an interactive REPL')\n            [CompletionResult]::new('init', 'init', [CompletionResultType]::ParameterValue, 'Initialize a new VASS project')\n            [CompletionResult]::new('plugin', 'plugin', [CompletionResultType]::ParameterValue, 'Manage plugins')\n            [CompletionResult]::new('doctor', 'doctor', [CompletionResultType]::ParameterValue, 'Diagnose the VASS installation')\n            [CompletionResult]::new('completions', 'completions', [CompletionResultType]::ParameterValue, 'Generate shell completions')\n            [CompletionResult]::new('version', 'version', [CompletionResultType]::ParameterValue, 'Print detailed version information')\n            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')\n            break\n        }\n        'vass;help;compile' {\n            break\n        }\n        'vass;help;run' {\n            break\n        }\n        'vass;help;build' {\n            break\n        }\n        'vass;help;check' {\n            break\n        }\n        'vass;help;lint' {\n            break\n        }\n        'vass;help;fmt' {\n            break\n        }\n        'vass;help;exec' {\n            break\n        }\n        'vass;help;explain' {\n            break\n        }\n        'vass;help;list' {\n            break\n        }\n        'vass;help;stats' {\n            break\n        }\n        'vass;help;watch' {\n            break\n        }\n        'vass;help;lsp' {\n            break\n        }\n        'vass;help;repl' {\n            break\n        }\n        'vass;help;init' {\n            break\n        }\n        'vass;help;plugin' {\n            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List installed plugins (not yet implemented)')\n            [CompletionResult]::new('install', 'install', [CompletionResultType]::ParameterValue, 'Install a plugin (not yet implemented)')\n            [CompletionResult]::new('remove', 'remove', [CompletionResultType]::ParameterValue, 'Remove a plugin (not yet implemented)')\n            [CompletionResult]::new('update', 'update', [CompletionResultType]::ParameterValue, 'Update plugins (not yet implemented)')\n            break\n        }\n        'vass;help;plugin;list' {\n            break\n        }\n        'vass;help;plugin;install' {\n            break\n        }\n        'vass;help;plugin;remove' {\n            break\n        }\n        'vass;help;plugin;update' {\n            break\n        }\n        'vass;help;doctor' {\n            break\n        }\n        'vass;help;completions' {\n            break\n        }\n        'vass;help;version' {\n            break\n        }\n        'vass;help;help' {\n            break\n        }\n    })\n\n    $completions.Where{ $_.CompletionText -like \"$wordToComplete*\" } |\n        Sort-Object -Property ListItemText\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "completions-zsh",
+      "command": "/tmp/vass-audit/artifacts/linux/vass completions zsh",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "#compdef vass\n\nautoload -U is-at-least\n\n_vass() {\n    typeset -A opt_args\n    typeset -a _arguments_options\n    local ret=1\n\n    if is-at-least 5.2; then\n        _arguments_options=(-s -S -C)\n    else\n        _arguments_options=(-s -C)\n    fi\n\n    local context curcontext=\"$curcontext\" state line\n    _arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n'-V[Print version]' \\\n'--version[Print version]' \\\n\":: :_vass_commands\" \\\n\"*::: :->vass\" \\\n&& ret=0\n    case $state in\n    (vass)\n        words=($line[1] \"${words[@]}\")\n        (( CURRENT += 1 ))\n        curcontext=\"${curcontext%:*:*}:vass-command-$line[1]:\"\n        case $line[1] in\n            (compile)\n_arguments \"${_arguments_options[@]}\" : \\\n'-o+[Output CSS file (stdout if not specified)]:OUTPUT:_default' \\\n'--output=[Output CSS file (stdout if not specified)]:OUTPUT:_default' \\\n'--style=[Output style (expanded, compressed)]:STYLE:_default' \\\n'--source-map[Generate source map (not supported yet)]' \\\n'--minify[Minify output]' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':input -- Input VASS file:_default' \\\n&& ret=0\n;;\n(run)\n_arguments \"${_arguments_options[@]}\" : \\\n'-o+[Output CSS file (stdout if not specified)]:OUTPUT:_default' \\\n'--output=[Output CSS file (stdout if not specified)]:OUTPUT:_default' \\\n'--style=[Output style (expanded, compressed)]:STYLE:_default' \\\n'--source-map[Generate source map (not supported yet)]' \\\n'--minify[Minify output]' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':input -- Input VASS file:_default' \\\n&& ret=0\n;;\n(build)\n_arguments \"${_arguments_options[@]}\" : \\\n'-o+[Output directory for compiled CSS]:OUT:_default' \\\n'--out-dir=[Output directory for compiled CSS]:OUT:_default' \\\n'--style=[Output style (expanded, compressed)]:STYLE:_default' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n'::dir -- Source directory containing .vass/.vcss files:_default' \\\n&& ret=0\n;;\n(check)\n_arguments \"${_arguments_options[@]}\" : \\\n'--format=[Output format (\\`crisp\\` or \\`simple\\`)]:FORMAT:((crisp\\:\"ESLint-crisp blocks (default)\"\nsimple\\:\"Legacy \\`OK\\`/\\`ERROR\\` one-liners\"))' \\\n'--parse-only[Only parse (syntax check), skip evaluation]' \\\n'-h[Print help (see more with '\\''--help'\\'')]' \\\n'--help[Print help (see more with '\\''--help'\\'')]' \\\n'*::files -- Input files or directories (directories are walked recursively):_default' \\\n&& ret=0\n;;\n(lint)\n_arguments \"${_arguments_options[@]}\" : \\\n'--format=[Output format (\\`crisp\\` or \\`simple\\`)]:FORMAT:((crisp\\:\"ESLint-crisp blocks (default)\"\nsimple\\:\"Legacy \\`OK\\`/\\`ERROR\\` one-liners\"))' \\\n'--parse-only[Only parse (syntax check), skip evaluation]' \\\n'-h[Print help (see more with '\\''--help'\\'')]' \\\n'--help[Print help (see more with '\\''--help'\\'')]' \\\n'*::files -- Input files or directories (directories are walked recursively):_default' \\\n&& ret=0\n;;\n(fmt)\n_arguments \"${_arguments_options[@]}\" : \\\n'-w[Rewrite files in place instead of printing]' \\\n'--write[Rewrite files in place instead of printing]' \\\n'(-w --write)--check[Exit with 1 if files are not formatted (no output written)]' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n'*::files -- Input files (use `-` to read stdin):_default' \\\n&& ret=0\n;;\n(exec)\n_arguments \"${_arguments_options[@]}\" : \\\n'--style=[Output style (expanded, compressed)]:STYLE:_default' \\\n'--stdin[Read code from stdin]' \\\n'--indented[Treat the code as indented syntax (\\`.vass\\` form)]' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n'::code -- VASS code to evaluate, or `-` to read from stdin:_default' \\\n&& ret=0\n;;\n(explain)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n'::code -- Diagnostic code to explain, e.g. `E0008` (or `vass explain` to list all):_default' \\\n&& ret=0\n;;\n(list)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n'::what -- What to list\\: modules | functions | globals | variables:_default' \\\n'::module -- Module name (for `functions` / `variables`); omit for all modules:_default' \\\n&& ret=0\n;;\n(stats)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':input -- Input VASS file:_default' \\\n&& ret=0\n;;\n(watch)\n_arguments \"${_arguments_options[@]}\" : \\\n'-o+[Output CSS file (default\\: input path with a .css extension)]:OUTPUT:_default' \\\n'--output=[Output CSS file (default\\: input path with a .css extension)]:OUTPUT:_default' \\\n'--poll-interval=[Polling interval in milliseconds]:POLL_INTERVAL:_default' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':input -- Input VASS file to watch:_default' \\\n&& ret=0\n;;\n(lsp)\n_arguments \"${_arguments_options[@]}\" : \\\n'--transport=[Transport to use (only \\`stdio\\` is supported)]:TRANSPORT:_default' \\\n'--stdio[Shorthand for \\`--transport stdio\\`]' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n&& ret=0\n;;\n(repl)\n_arguments \"${_arguments_options[@]}\" : \\\n'-f+[Initial file to load]:FILE:_default' \\\n'--file=[Initial file to load]:FILE:_default' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n&& ret=0\n;;\n(init)\n_arguments \"${_arguments_options[@]}\" : \\\n'--vcss[Use VCSS-style syntax (.vcss) instead of indented (.vass)]' \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':name -- Project name:_default' \\\n&& ret=0\n;;\n(plugin)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n\":: :_vass__subcmd__plugin_commands\" \\\n\"*::: :->plugin\" \\\n&& ret=0\n\n    case $state in\n    (plugin)\n        words=($line[1] \"${words[@]}\")\n        (( CURRENT += 1 ))\n        curcontext=\"${curcontext%:*:*}:vass-plugin-command-$line[1]:\"\n        case $line[1] in\n            (list)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n&& ret=0\n;;\n(install)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':name:_default' \\\n&& ret=0\n;;\n(remove)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':name:_default' \\\n&& ret=0\n;;\n(update)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n&& ret=0\n;;\n(help)\n_arguments \"${_arguments_options[@]}\" : \\\n\":: :_vass__subcmd__plugin__subcmd__help_commands\" \\\n\"*::: :->help\" \\\n&& ret=0\n\n    case $state in\n    (help)\n        words=($line[1] \"${words[@]}\")\n        (( CURRENT += 1 ))\n        curcontext=\"${curcontext%:*:*}:vass-plugin-help-command-$line[1]:\"\n        case $line[1] in\n            (list)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(install)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(remove)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(update)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(help)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n        esac\n    ;;\nesac\n;;\n        esac\n    ;;\nesac\n;;\n(doctor)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n&& ret=0\n;;\n(completions)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n':shell -- Shell to generate completions for:(bash elvish fish powershell zsh)' \\\n&& ret=0\n;;\n(version)\n_arguments \"${_arguments_options[@]}\" : \\\n'-h[Print help]' \\\n'--help[Print help]' \\\n&& ret=0\n;;\n(help)\n_arguments \"${_arguments_options[@]}\" : \\\n\":: :_vass__subcmd__help_commands\" \\\n\"*::: :->help\" \\\n&& ret=0\n\n    case $state in\n    (help)\n        words=($line[1] \"${words[@]}\")\n        (( CURRENT += 1 ))\n        curcontext=\"${curcontext%:*:*}:vass-help-command-$line[1]:\"\n        case $line[1] in\n            (compile)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(run)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(build)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(check)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(lint)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(fmt)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(exec)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(explain)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(list)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(stats)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(watch)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(lsp)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(repl)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(init)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(plugin)\n_arguments \"${_arguments_options[@]}\" : \\\n\":: :_vass__subcmd__help__subcmd__plugin_commands\" \\\n\"*::: :->plugin\" \\\n&& ret=0\n\n    case $state in\n    (plugin)\n        words=($line[1] \"${words[@]}\")\n        (( CURRENT += 1 ))\n        curcontext=\"${curcontext%:*:*}:vass-help-plugin-command-$line[1]:\"\n        case $line[1] in\n            (list)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(install)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(remove)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(update)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n        esac\n    ;;\nesac\n;;\n(doctor)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(completions)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(version)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n(help)\n_arguments \"${_arguments_options[@]}\" : \\\n&& ret=0\n;;\n        esac\n    ;;\nesac\n;;\n        esac\n    ;;\nesac\n}\n\n(( $+functions[_vass_commands] )) ||\n_vass_commands() {\n    local commands; commands=(\n'compile:Compile a VASS file to CSS' \\\n'run:Compile a VASS file to CSS (alias of \\`compile\\`)' \\\n'build:Build all stylesheets in a directory' \\\n'check:Check files for errors without writing output' \\\n'lint:Lint files for errors (alias of \\`check\\`)' \\\n'fmt:Format VASS source files' \\\n'exec:Evaluate inline VASS code' \\\n'explain:Explain a diagnostic code (E0001..E0012)' \\\n'list:List built-in modules, functions and variables' \\\n'stats:Print compile statistics for a file' \\\n'watch:Watch files for changes and recompile' \\\n'lsp:Start the LSP server (stdio JSON-RPC)' \\\n'repl:Start an interactive REPL' \\\n'init:Initialize a new VASS project' \\\n'plugin:Manage plugins' \\\n'doctor:Diagnose the VASS installation' \\\n'completions:Generate shell completions' \\\n'version:Print detailed version information' \\\n'help:Print this message or the help of the given subcommand(s)' \\\n    )\n    _describe -t commands 'vass commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__build_commands] )) ||\n_vass__subcmd__build_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass build commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__check_commands] )) ||\n_vass__subcmd__check_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass check commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__compile_commands] )) ||\n_vass__subcmd__compile_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass compile commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__completions_commands] )) ||\n_vass__subcmd__completions_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass completions commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__doctor_commands] )) ||\n_vass__subcmd__doctor_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass doctor commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__exec_commands] )) ||\n_vass__subcmd__exec_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass exec commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__explain_commands] )) ||\n_vass__subcmd__explain_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass explain commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__fmt_commands] )) ||\n_vass__subcmd__fmt_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass fmt commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help_commands] )) ||\n_vass__subcmd__help_commands() {\n    local commands; commands=(\n'compile:Compile a VASS file to CSS' \\\n'run:Compile a VASS file to CSS (alias of \\`compile\\`)' \\\n'build:Build all stylesheets in a directory' \\\n'check:Check files for errors without writing output' \\\n'lint:Lint files for errors (alias of \\`check\\`)' \\\n'fmt:Format VASS source files' \\\n'exec:Evaluate inline VASS code' \\\n'explain:Explain a diagnostic code (E0001..E0012)' \\\n'list:List built-in modules, functions and variables' \\\n'stats:Print compile statistics for a file' \\\n'watch:Watch files for changes and recompile' \\\n'lsp:Start the LSP server (stdio JSON-RPC)' \\\n'repl:Start an interactive REPL' \\\n'init:Initialize a new VASS project' \\\n'plugin:Manage plugins' \\\n'doctor:Diagnose the VASS installation' \\\n'completions:Generate shell completions' \\\n'version:Print detailed version information' \\\n'help:Print this message or the help of the given subcommand(s)' \\\n    )\n    _describe -t commands 'vass help commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__build_commands] )) ||\n_vass__subcmd__help__subcmd__build_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help build commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__check_commands] )) ||\n_vass__subcmd__help__subcmd__check_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help check commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__compile_commands] )) ||\n_vass__subcmd__help__subcmd__compile_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help compile commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__completions_commands] )) ||\n_vass__subcmd__help__subcmd__completions_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help completions commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__doctor_commands] )) ||\n_vass__subcmd__help__subcmd__doctor_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help doctor commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__exec_commands] )) ||\n_vass__subcmd__help__subcmd__exec_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help exec commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__explain_commands] )) ||\n_vass__subcmd__help__subcmd__explain_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help explain commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__fmt_commands] )) ||\n_vass__subcmd__help__subcmd__fmt_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help fmt commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__help_commands] )) ||\n_vass__subcmd__help__subcmd__help_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help help commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__init_commands] )) ||\n_vass__subcmd__help__subcmd__init_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help init commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__lint_commands] )) ||\n_vass__subcmd__help__subcmd__lint_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help lint commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__list_commands] )) ||\n_vass__subcmd__help__subcmd__list_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help list commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__lsp_commands] )) ||\n_vass__subcmd__help__subcmd__lsp_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help lsp commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__plugin_commands] )) ||\n_vass__subcmd__help__subcmd__plugin_commands() {\n    local commands; commands=(\n'list:List installed plugins (not yet implemented)' \\\n'install:Install a plugin (not yet implemented)' \\\n'remove:Remove a plugin (not yet implemented)' \\\n'update:Update plugins (not yet implemented)' \\\n    )\n    _describe -t commands 'vass help plugin commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__plugin__subcmd__install_commands] )) ||\n_vass__subcmd__help__subcmd__plugin__subcmd__install_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help plugin install commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__plugin__subcmd__list_commands] )) ||\n_vass__subcmd__help__subcmd__plugin__subcmd__list_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help plugin list commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__plugin__subcmd__remove_commands] )) ||\n_vass__subcmd__help__subcmd__plugin__subcmd__remove_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help plugin remove commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__plugin__subcmd__update_commands] )) ||\n_vass__subcmd__help__subcmd__plugin__subcmd__update_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help plugin update commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__repl_commands] )) ||\n_vass__subcmd__help__subcmd__repl_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help repl commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__run_commands] )) ||\n_vass__subcmd__help__subcmd__run_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help run commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__stats_commands] )) ||\n_vass__subcmd__help__subcmd__stats_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help stats commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__version_commands] )) ||\n_vass__subcmd__help__subcmd__version_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help version commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__help__subcmd__watch_commands] )) ||\n_vass__subcmd__help__subcmd__watch_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass help watch commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__init_commands] )) ||\n_vass__subcmd__init_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass init commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__lint_commands] )) ||\n_vass__subcmd__lint_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass lint commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__list_commands] )) ||\n_vass__subcmd__list_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass list commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__lsp_commands] )) ||\n_vass__subcmd__lsp_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass lsp commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin_commands] )) ||\n_vass__subcmd__plugin_commands() {\n    local commands; commands=(\n'list:List installed plugins (not yet implemented)' \\\n'install:Install a plugin (not yet implemented)' \\\n'remove:Remove a plugin (not yet implemented)' \\\n'update:Update plugins (not yet implemented)' \\\n'help:Print this message or the help of the given subcommand(s)' \\\n    )\n    _describe -t commands 'vass plugin commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__help_commands] )) ||\n_vass__subcmd__plugin__subcmd__help_commands() {\n    local commands; commands=(\n'list:List installed plugins (not yet implemented)' \\\n'install:Install a plugin (not yet implemented)' \\\n'remove:Remove a plugin (not yet implemented)' \\\n'update:Update plugins (not yet implemented)' \\\n'help:Print this message or the help of the given subcommand(s)' \\\n    )\n    _describe -t commands 'vass plugin help commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__help__subcmd__help_commands] )) ||\n_vass__subcmd__plugin__subcmd__help__subcmd__help_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin help help commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__help__subcmd__install_commands] )) ||\n_vass__subcmd__plugin__subcmd__help__subcmd__install_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin help install commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__help__subcmd__list_commands] )) ||\n_vass__subcmd__plugin__subcmd__help__subcmd__list_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin help list commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__help__subcmd__remove_commands] )) ||\n_vass__subcmd__plugin__subcmd__help__subcmd__remove_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin help remove commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__help__subcmd__update_commands] )) ||\n_vass__subcmd__plugin__subcmd__help__subcmd__update_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin help update commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__install_commands] )) ||\n_vass__subcmd__plugin__subcmd__install_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin install commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__list_commands] )) ||\n_vass__subcmd__plugin__subcmd__list_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin list commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__remove_commands] )) ||\n_vass__subcmd__plugin__subcmd__remove_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin remove commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__plugin__subcmd__update_commands] )) ||\n_vass__subcmd__plugin__subcmd__update_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass plugin update commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__repl_commands] )) ||\n_vass__subcmd__repl_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass repl commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__run_commands] )) ||\n_vass__subcmd__run_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass run commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__stats_commands] )) ||\n_vass__subcmd__stats_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass stats commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__version_commands] )) ||\n_vass__subcmd__version_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass version commands' commands \"$@\"\n}\n(( $+functions[_vass__subcmd__watch_commands] )) ||\n_vass__subcmd__watch_commands() {\n    local commands; commands=()\n    _describe -t commands 'vass watch commands' commands \"$@\"\n}\n\nif [ \"$funcstack[1]\" = \"_vass\" ]; then\n    _vass \"$@\"\nelse\n    compdef _vass vass\nfi\n",
+      "stderr": ""
+    },
+    {
+      "name": "repl-reports-unimplemented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass repl",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "the REPL is not implemented yet\n"
+    },
+    {
+      "name": "repl-piped-input",
+      "command": "/tmp/vass-audit/artifacts/linux/vass repl",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "the REPL is not implemented yet\n"
+    },
+    {
+      "name": "plugin-list-reports-unimplemented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass plugin list",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "plugin management is not implemented yet\n"
+    },
+    {
+      "name": "plugin-install-reports-unimplemented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass plugin install sample-plugin",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "plugin management is not implemented yet\n"
+    },
+    {
+      "name": "plugin-remove-reports-unimplemented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass plugin remove sample-plugin",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "plugin management is not implemented yet\n"
+    },
+    {
+      "name": "plugin-update-reports-unimplemented",
+      "command": "/tmp/vass-audit/artifacts/linux/vass plugin update",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "NOT_IMPLEMENTED",
+      "stdout": "",
+      "stderr": "plugin management is not implemented yet\n"
+    },
+    {
+      "name": "watch-initial-two-changes-clean-shutdown",
+      "command": "/tmp/vass-audit/artifacts/linux/vass watch /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.vcss -o /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.css --poll-interval 50",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "Watching /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.css  (Ctrl+C to stop)\n[19:06:53] initial compile OK: /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.css (25 bytes, 0 ms)\n[19:06:53] recompiled OK: /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.css (26 bytes, 0 ms)\n[19:06:53] recompiled OK: /tmp/vass-audit/vass-linux-artifact-c027mjdr/watch.css (27 bytes, 0 ms)\n\nStopping watch mode...\n",
+      "stderr": ""
+    },
+    {
+      "name": "lsp-jsonrpc-initialize-open-change-diagnostics-completion-hover-shutdown-exit",
+      "command": "/tmp/vass-audit/artifacts/linux/vass lsp [JSON-RPC framed stdin]",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "Content-Length: 409\r\n\r\n{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"codeActionProvider\":true,\"completionProvider\":{\"resolveProvider\":false,\"triggerCharacters\":[\"$\",\".\",\"@\",\"-\"]},\"definitionProvider\":true,\"documentFormattingProvider\":true,\"documentSymbolProvider\":true,\"hoverProvider\":true,\"positionEncoding\":\"utf-16\",\"textDocumentSync\":{\"change\":1,\"openClose\":true}},\"serverInfo\":{\"name\":\"vass-lsp-server\",\"version\":\"1.0.0\"}}}Content-Length: 128\r\n\r\n{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"diagnostics\":[],\"uri\":\"file:///tmp/vass-lsp-probe.vcss\"}}Content-Length: 297\r\n\r\n{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"diagnostics\":[{\"code\":\"E0001\",\"message\":\"Expected `:` in property declaration.\",\"range\":{\"end\":{\"character\":4,\"line\":3},\"start\":{\"character\":0,\"line\":3}},\"severity\":1,\"source\":\"vass\"}],\"uri\":\"file:///tmp/vass-lsp-probe.vcss\"}}Content-Length: 3242\r\n\r\n{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":{\"isIncomplete\":false,\"items\":[{\"detail\":\"math.ceil($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Round up\"},\"kind\":3,\"label\":\"ceil\"},{\"detail\":\"math.floor($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Round down\"},\"kind\":3,\"label\":\"floor\"},{\"detail\":\"math.round($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Round to nearest\"},\"kind\":3,\"label\":\"round\"},{\"detail\":\"math.abs($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Absolute value\"},\"kind\":3,\"label\":\"abs\"},{\"detail\":\"math.max($numbers...)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Largest value\"},\"kind\":3,\"label\":\"max\"},{\"detail\":\"math.min($numbers...)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Smallest value\"},\"kind\":3,\"label\":\"min\"},{\"detail\":\"math.hypot($numbers...)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Euclidean norm\"},\"kind\":3,\"label\":\"hypot\"},{\"detail\":\"math.log($number, $base)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Logarithm\"},\"kind\":3,\"label\":\"log\"},{\"detail\":\"math.pow($base, $exponent)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Exponentiation\"},\"kind\":3,\"label\":\"pow\"},{\"detail\":\"math.sqrt($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Square root\"},\"kind\":3,\"label\":\"sqrt\"},{\"detail\":\"math.cos($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Cosine\"},\"kind\":3,\"label\":\"cos\"},{\"detail\":\"math.sin($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Sine\"},\"kind\":3,\"label\":\"sin\"},{\"detail\":\"math.tan($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Tangent\"},\"kind\":3,\"label\":\"tan\"},{\"detail\":\"math.acos($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Inverse cosine\"},\"kind\":3,\"label\":\"acos\"},{\"detail\":\"math.asin($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Inverse sine\"},\"kind\":3,\"label\":\"asin\"},{\"detail\":\"math.atan($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Inverse tangent\"},\"kind\":3,\"label\":\"atan\"},{\"detail\":\"math.atan2($y, $x)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Two-argument arctangent\"},\"kind\":3,\"label\":\"atan2\"},{\"detail\":\"math.exp($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"e raised to a power\"},\"kind\":3,\"label\":\"exp\"},{\"detail\":\"math.percentage($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Convert to a percentage\"},\"kind\":3,\"label\":\"percentage\"},{\"detail\":\"math.random($limit)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Random number\"},\"kind\":3,\"label\":\"random\"},{\"detail\":\"math.unit($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Unit of a number\"},\"kind\":3,\"label\":\"unit\"},{\"detail\":\"math.unitless($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Whether a number has no unit\"},\"kind\":3,\"label\":\"unitless\"},{\"detail\":\"math.compatible($number1, $number2)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Whether two numbers can be added\"},\"kind\":3,\"label\":\"compatible\"},{\"detail\":\"math.is-unitless($number)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Whether a number has no unit\"},\"kind\":3,\"label\":\"is-unitless\"},{\"detail\":\"math.clamp($min, $number, $max)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Clamp a number into a range\"},\"kind\":3,\"label\":\"clamp\"},{\"detail\":\"math.div($number1, $number2)\",\"documentation\":{\"kind\":\"markdown\",\"value\":\"Division\"},\"kind\":3,\"label\":\"div\"}]}}Content-Length: 134\r\n\r\n{\"id\":3,\"jsonrpc\":\"2.0\",\"result\":{\"contents\":{\"kind\":\"markdown\",\"value\":\"```vass\\n$accent: red\\n```\\n*variable* declared at line 1\"}}}Content-Length: 38\r\n\r\n{\"id\":4,\"jsonrpc\":\"2.0\",\"result\":null}",
+      "stderr": "",
+      "parsed_messages": [
+        {
+          "id": 1,
+          "jsonrpc": "2.0",
+          "result": {
+            "capabilities": {
+              "codeActionProvider": true,
+              "completionProvider": {
+                "resolveProvider": false,
+                "triggerCharacters": [
+                  "$",
+                  ".",
+                  "@",
+                  "-"
+                ]
+              },
+              "definitionProvider": true,
+              "documentFormattingProvider": true,
+              "documentSymbolProvider": true,
+              "hoverProvider": true,
+              "positionEncoding": "utf-16",
+              "textDocumentSync": {
+                "change": 1,
+                "openClose": true
+              }
+            },
+            "serverInfo": {
+              "name": "vass-lsp-server",
+              "version": "1.0.0"
+            }
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "textDocument/publishDiagnostics",
+          "params": {
+            "diagnostics": [],
+            "uri": "file:///tmp/vass-lsp-probe.vcss"
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "textDocument/publishDiagnostics",
+          "params": {
+            "diagnostics": [
+              {
+                "code": "E0001",
+                "message": "Expected `:` in property declaration.",
+                "range": {
+                  "end": {
+                    "character": 4,
+                    "line": 3
+                  },
+                  "start": {
+                    "character": 0,
+                    "line": 3
+                  }
+                },
+                "severity": 1,
+                "source": "vass"
+              }
+            ],
+            "uri": "file:///tmp/vass-lsp-probe.vcss"
+          }
+        },
+        {
+          "id": 2,
+          "jsonrpc": "2.0",
+          "result": {
+            "isIncomplete": false,
+            "items": [
+              {
+                "detail": "math.ceil($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Round up"
+                },
+                "kind": 3,
+                "label": "ceil"
+              },
+              {
+                "detail": "math.floor($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Round down"
+                },
+                "kind": 3,
+                "label": "floor"
+              },
+              {
+                "detail": "math.round($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Round to nearest"
+                },
+                "kind": 3,
+                "label": "round"
+              },
+              {
+                "detail": "math.abs($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Absolute value"
+                },
+                "kind": 3,
+                "label": "abs"
+              },
+              {
+                "detail": "math.max($numbers...)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Largest value"
+                },
+                "kind": 3,
+                "label": "max"
+              },
+              {
+                "detail": "math.min($numbers...)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Smallest value"
+                },
+                "kind": 3,
+                "label": "min"
+              },
+              {
+                "detail": "math.hypot($numbers...)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Euclidean norm"
+                },
+                "kind": 3,
+                "label": "hypot"
+              },
+              {
+                "detail": "math.log($number, $base)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Logarithm"
+                },
+                "kind": 3,
+                "label": "log"
+              },
+              {
+                "detail": "math.pow($base, $exponent)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Exponentiation"
+                },
+                "kind": 3,
+                "label": "pow"
+              },
+              {
+                "detail": "math.sqrt($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Square root"
+                },
+                "kind": 3,
+                "label": "sqrt"
+              },
+              {
+                "detail": "math.cos($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Cosine"
+                },
+                "kind": 3,
+                "label": "cos"
+              },
+              {
+                "detail": "math.sin($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Sine"
+                },
+                "kind": 3,
+                "label": "sin"
+              },
+              {
+                "detail": "math.tan($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Tangent"
+                },
+                "kind": 3,
+                "label": "tan"
+              },
+              {
+                "detail": "math.acos($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Inverse cosine"
+                },
+                "kind": 3,
+                "label": "acos"
+              },
+              {
+                "detail": "math.asin($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Inverse sine"
+                },
+                "kind": 3,
+                "label": "asin"
+              },
+              {
+                "detail": "math.atan($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Inverse tangent"
+                },
+                "kind": 3,
+                "label": "atan"
+              },
+              {
+                "detail": "math.atan2($y, $x)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Two-argument arctangent"
+                },
+                "kind": 3,
+                "label": "atan2"
+              },
+              {
+                "detail": "math.exp($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "e raised to a power"
+                },
+                "kind": 3,
+                "label": "exp"
+              },
+              {
+                "detail": "math.percentage($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Convert to a percentage"
+                },
+                "kind": 3,
+                "label": "percentage"
+              },
+              {
+                "detail": "math.random($limit)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Random number"
+                },
+                "kind": 3,
+                "label": "random"
+              },
+              {
+                "detail": "math.unit($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Unit of a number"
+                },
+                "kind": 3,
+                "label": "unit"
+              },
+              {
+                "detail": "math.unitless($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Whether a number has no unit"
+                },
+                "kind": 3,
+                "label": "unitless"
+              },
+              {
+                "detail": "math.compatible($number1, $number2)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Whether two numbers can be added"
+                },
+                "kind": 3,
+                "label": "compatible"
+              },
+              {
+                "detail": "math.is-unitless($number)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Whether a number has no unit"
+                },
+                "kind": 3,
+                "label": "is-unitless"
+              },
+              {
+                "detail": "math.clamp($min, $number, $max)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Clamp a number into a range"
+                },
+                "kind": 3,
+                "label": "clamp"
+              },
+              {
+                "detail": "math.div($number1, $number2)",
+                "documentation": {
+                  "kind": "markdown",
+                  "value": "Division"
+                },
+                "kind": 3,
+                "label": "div"
+              }
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "jsonrpc": "2.0",
+          "result": {
+            "contents": {
+              "kind": "markdown",
+              "value": "```vass\n$accent: red\n```\n*variable* declared at line 1"
+            }
+          }
+        },
+        {
+          "id": 4,
+          "jsonrpc": "2.0",
+          "result": null
+        }
+      ]
+    },
+    {
+      "name": "lsp-standalone-version",
+      "command": "/tmp/vass-audit/artifacts/linux/vass-lsp-server --version",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "status": "PASS",
+      "stdout": "vass-lsp-server 1.0.0\n",
+      "stderr": ""
+    },
+    {
+      "name": "lsp-unsupported-transport",
+      "command": "/tmp/vass-audit/artifacts/linux/vass lsp --transport tcp",
+      "cwd": "/tmp/vass-audit/vass-linux-artifact-c027mjdr",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "status": "PASS",
+      "stdout": "",
+      "stderr": "unsupported transport `tcp` (only `stdio` is supported; `--stdio` is accepted as a shorthand)\n"
+    }
+  ]
+}

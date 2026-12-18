@@ -1,0 +1,91 @@
+uname -a
+Linux codespaces-a674bc 6.8.0-1073-azure #82~22.04.1-Ubuntu SMP Tue Oct 27 22:13:07 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+uname -m
+x86_64
+
+/etc/os-release
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+
+file ./vass
+./vass: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=2669b7e44e16bddf84f47d7741a70aa1105baf42, stripped
+
+ldd ./vass
+	linux-vdso.so.1 (0x00007ffe79ffb000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x000074590a286000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x0000745909f17000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000745909d04000)
+	/lib64/ld-linux-x86-64.so.2 (0x000074590a2bd000)
+
+file ./vass-lsp-server
+./vass-lsp-server: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=806bcf0d6d363acd6d183f4acba831754f53a844, stripped
+
+ldd ./vass-lsp-server
+	linux-vdso.so.1 (0x00007fffaff70000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x000078a9228f1000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x000078a922808000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x000078a9225f5000)
+	/lib64/ld-linux-x86-64.so.2 (0x000078a922a9e000)
+
+./vass --version
+vass 1.0.0
+
+./vass version
+vass 1.0.0
+platform: linux/x86_64
+profile:  release
+modules:  math, color, string, list, map, selector, meta
+
+./vass doctor
+OK    version: VASS 1.0.0 (linux)
+OK    syntax detection (.vass indented)
+OK    syntax detection (.vcss braces)
+OK    parse indented source
+OK    parse braces source
+OK    evaluate + builtin library
+OK    built-in modules
+OK    formatter
+OK    vass on PATH: /tmp/vass-audit/artifacts/linux/vass
+all checks passed
+
+./vass --help
+VASS CSS preprocessor CLI
+
+Usage: vass <COMMAND>
+
+Commands:
+  compile      Compile a VASS file to CSS
+  run          Compile a VASS file to CSS (alias of `compile`)
+  build        Build all stylesheets in a directory
+  check        Check files for errors without writing output
+  lint         Lint files for errors (alias of `check`)
+  fmt          Format VASS source files
+  exec         Evaluate inline VASS code
+  explain      Explain a diagnostic code (E0001..E0012)
+  list         List built-in modules, functions and variables
+  stats        Print compile statistics for a file
+  watch        Watch files for changes and recompile
+  lsp          Start the LSP server (stdio JSON-RPC)
+  repl         Start an interactive REPL
+  init         Initialize a new VASS project
+  plugin       Manage plugins
+  doctor       Diagnose the VASS installation
+  completions  Generate shell completions
+  version      Print detailed version information
+  help         Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

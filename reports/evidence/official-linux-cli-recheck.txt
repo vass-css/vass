@@ -1,0 +1,27 @@
+compile-vcss-expanded-file: PASS (exit=0)
+  stdout='compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.css (86 bytes)\n'
+  stderr=''
+compile-vcss-compressed: PASS (exit=0)
+  stdout='compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.min.css (66 bytes)\n'
+  stderr=''
+compile-vcss-minify: PASS (exit=0)
+  stdout='compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/main.minified.css (66 bytes)\n'
+  stderr=''
+run-alias: PASS (exit=0)
+  stdout='compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/main.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/run.css (86 bytes)\n'
+  stderr=''
+compile-indented-vass: PASS (exit=0)
+  stdout='compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/indented.vass -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/indented.css (28 bytes)\n'
+  stderr=''
+compile-unicode: PASS (exit=0)
+  stdout='compiled /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/unicode.vcss -> /tmp/vass-audit/vass-linux-artifact-c027mjdr/out/unicode.css (56 bytes)\n'
+  stderr=''
+check-recursive-directory-intentional-invalids: PASS (exit=1)
+  stdout='────────────────────────────────────────────────────────\n[1/2]  /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-brace.vcss 🔥 1 error 🔥\n────────────────────────────────────────────────────────\n\n   1: body { color: red;\n           ↑\n           └─ ✖ Unclosed `{` - this block is never closed (expected a `}`). [ E0014 ]\n\n────────────────────────────────────────────────────────\n[2/2]  /tmp/vass-audit/vass-linux-artifact-c027mjdr/src/invalid-paren.vcss 🔥 1 error 🔥\n────────────────────────────────────────────────────────\n\n   1: body { color: var(--surface; }\n                       ↑\n                       └─ ✖ Unclosed `(` - this block is never closed (expected a `)`). [ E0014 ]\n   = note: not closed before this `}`\n\n────────────────────────────────────────────────────────\n✖ 2 errors  2 of 6 file(s) failed\n  run `vass explain <CODE>` for any code above\n'
+  stderr=''
+check-parse-only-valid: PASS (exit=0)
+  stdout='✔ 1 file(s) checked — no problems found\n'
+  stderr=''
+exec-invalid: PASS (exit=1)
+  stdout=''
+  stderr='Expected `}` to close block.\n'
