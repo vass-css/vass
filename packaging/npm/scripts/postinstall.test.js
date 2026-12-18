@@ -44,7 +44,7 @@ test("detects glibc and musl without guessing when runtime details are unavailab
     "gnu",
   );
   assert.equal(detectLinuxLibc({ getReport: () => ({ header: {} }) }), "musl");
-  assert.throws(() => detectLinuxLibc(undefined), /Could not detect the Linux libc runtime/);
+  assert.throws(() => detectLinuxLibc(null), /Could not detect the Linux libc runtime/);
   assert.throws(
     () => detectLinuxLibc({ getReport: () => { throw new Error("report disabled"); } }),
     /Could not detect the Linux libc runtime/,
