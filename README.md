@@ -452,76 +452,283 @@ vass/
 └── README.md
 ```
 
-## 🧭 Project Status & Development Roadmap
+## 📊 Project Status & Development Progress
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PROJECT-IN_PROGRESS-0EA5E9?style=for-the-badge&logo=github&logoColor=white" alt="Project in progress">
+  <img src="https://img.shields.io/badge/PRODUCTION-NOT_READY-EF4444?style=for-the-badge&logo=stop&logoColor=white" alt="Not production ready">
+  <img src="https://img.shields.io/badge/VERSION-1.0.0-6366F1?style=for-the-badge" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/LAST_AUDIT-2026--12--18-64748B?style=for-the-badge" alt="Last audited December 18, 2026">
+</p>
+
+<p align="center">
+  <strong>Evidence-driven development · Transparent verification · No unsupported completion claims</strong>
+</p>
 
 > [!IMPORTANT]
-> **VASS is under active development and is not production-ready.** This dashboard describes the current `main` branch and the verification evidence recorded for it. Work available only in an unmerged pull request is not counted as completed on `main`.
+> **VASS is actively developed but is NOT production-ready.** This dashboard describes audited revision `502ad32` (December 18, 2026). Implementation status and verification status are tracked separately. A command appearing in help, source code, or a test does not, by itself, prove that the feature works.
+>
+> Work available only in an unmerged pull request is not counted as completed functionality in this audit.
 
-### 📊 Development Status
+### ⚡ Project Health at a Glance
 
-| Area | Status | Current Evidence & Remaining Work |
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <strong>🐧 Linux Artifact</strong><br>
+      <img src="https://img.shields.io/badge/10%2F10-VERIFIED-16A34A?style=flat-square" alt="Linux artifact verification"><br>
+      <sub>Artifact verification criteria</sub>
+    </td>
+    <td align="center" width="25%">
+      <strong>⌨️ Linux CLI</strong><br>
+      <img src="https://img.shields.io/badge/18%2F18-EXERCISED-16A34A?style=flat-square" alt="Linux CLI groups exercised"><br>
+      <sub>All command groups exercised</sub>
+    </td>
+    <td align="center" width="25%">
+      <strong>🪟 Windows CLI</strong><br>
+      <img src="https://img.shields.io/badge/8%2F18-PARTIAL-F59E0B?style=flat-square" alt="Windows CLI groups with evidence"><br>
+      <sub>User-provided manual evidence</sub>
+    </td>
+    <td align="center" width="25%">
+      <strong>🍎 CI Platform Builds</strong><br>
+      <img src="https://img.shields.io/badge/2%2F4-PARTIAL-F59E0B?style=flat-square" alt="Two of four platform builds passed"><br>
+      <sub>Two macOS jobs cancelled</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>📈 Line Coverage</strong><br>
+      <img src="https://img.shields.io/badge/78.11%25-9344%2F11963-16A34A?style=flat-square" alt="Line coverage 78.11%">
+    </td>
+    <td align="center">
+      <strong>🌿 Branch Coverage</strong><br>
+      <img src="https://img.shields.io/badge/59.19%25-2261%2F3820-0D9488?style=flat-square" alt="Branch coverage 59.19%">
+    </td>
+    <td align="center">
+      <strong>🗺️ Source Map</strong><br>
+      <img src="https://img.shields.io/badge/0%2F22-NOT_IMPLEMENTED-EF4444?style=flat-square" alt="Source map acceptance not implemented">
+    </td>
+    <td align="center">
+      <strong>📦 Public Releases</strong><br>
+      <img src="https://img.shields.io/badge/0-PUBLISHED-EF4444?style=flat-square" alt="No public release published">
+    </td>
+  </tr>
+</table>
+
+**Overall assessment:** 🔄 `IN PROGRESS` · 🔴 `NOT PRODUCTION READY`
+
+---
+
+### 🖥️ Platform Verification
+
+Platform results apply only to the exact artifact, executable, and test scenarios identified below.
+
+| Platform | Artifact & Evidence | Smoke Tests | Functional Tests | Assessment |
+|---|---|---|---|---|
+| 🐧 **Ubuntu 24.04.5 x64** | Official workflow artifact from audited revision; archive and executable hashes verified | ✅ PASS | 55 cases across 18 CLI groups: 47 pass, 1 expected diagnostic, 7 explicitly unsupported, 0 unexpected failures | 🟢 **Verified for tested scope** |
+| 🪟 **Windows 10 Pro x64** | User-provided manual evidence; executable commit and hash not independently verified | ✅ PASS | 8 of 18 CLI command groups exercised | 🟡 **Partially verified** |
+| 🍎 **macOS x64** | CI build job cancelled | ⏸️ Not run | Unverified | 🟠 **Blocked in this run** |
+| 🍎 **macOS ARM64** | CI build job cancelled | ⏸️ Not run | Unverified | 🟠 **Blocked in this run** |
+| 🐧 **Linux musl** | No verified musl artifact or runtime evidence | Unverified | Unverified | ⚪ **Unverified** |
+
+> [!NOTE]
+> Windows results are user-provided manual evidence. They have not been independently reproduced, and the tested executable has not been matched to the official Linux artifact's audited commit.
+
+---
+
+### 🧩 Implementation Status
+
+| Area | Status | Implementation & Verification Evidence |
 |---|---|---|
-| **Core compiler & language** | ✅ Implemented | Parser, evaluator, transpiler, and CSS output are implemented. The documented workspace, all-feature, MSRV, and release-build checks have passed. |
-| **CLI & developer tooling** | 🟡 Partial | Core compile, build, check, lint, format, and watch workflows are available. Some command paths remain unsupported, and the complete initialization workflow still needs end-to-end validation. |
-| **Language Server (LSP)** | 🟡 Partial | The server implementation and standalone protocol startup/shutdown checks are present. Full editor-side behavior is not yet verified. |
-| **VS Code extension** | 🟡 Partial | Extension source, language definitions, and metadata are present. A full VS Code extension-host run against the language server remains to be verified on `main`. |
-| **WebAssembly (WASM)** | 🟡 Partial | The `wasm32-unknown-unknown` build and Node.js runtime smoke tests are documented as passing. Browser runtime behavior remains unverified on `main`. |
-| **Project initialization (`vass init`)** | 🟡 Partial | The command exists. Generated project configuration, scaffold quality, and the complete first-run workflow need further validation. |
-| **Source Map v3** | ❌ Not implemented | The current `main` branch does not generate source maps; `--source-map` is explicitly reported as unsupported. An implementation is proposed in [PR #7](https://github.com/vass-css/vass/pull/7), but is not merged. |
-| **Interactive REPL** | ❌ Not implemented | The current `main` branch returns a clear unsupported-feature result. REPL work in [PR #7](https://github.com/vass-css/vass/pull/7) is not part of `main`. |
-| **Plugin execution** | ❌ Not implemented | Plugin execution and management are not supported functionality in the current VASS 1.x branch. |
-| **Cross-platform builds** | 🟡 Partial | An earlier CI run built Linux x64, Windows x64, macOS x64, and macOS ARM64 targets. In the latest reviewed run, Linux and Windows passed while both macOS jobs were cancelled; repeat macOS verification is needed. |
-| **Package publication** | ❌ Not published | No verified public crates.io or npm package is currently available. Package build/metadata checks do not establish a published package. |
-| **GitHub Release downloads** | ❌ Not published | No published GitHub Release is available. GitHub Actions artifacts are not release downloads. |
+| **Core compiler & language** | ✅ Implemented | Parser, evaluator, transpiler, and CSS output. Language fixtures and integration tests cover both supported syntaxes. |
+| **CLI & developer tooling** | 🟡 Partial | Compile, build, check, lint, formatter, statistics, and watch commands are implemented. Linux functional probes passed; Windows evidence is incomplete. |
+| **Watch mode** | ✅ Verified for tested scenarios | Initial compilation, source changes, output updates, and clean shutdown were exercised on Linux and Windows. |
+| **Language Server (LSP)** | 🟡 Partial | Initialize, document synchronization, diagnostics, completion, hover, and shutdown paths were exercised on Linux. Further protocol features and full editor integration remain open. |
+| **Project initialization** | 🟡 Partial | Both syntax templates can be generated. The generated next-step command and configuration contain defects requiring correction. |
+| **WebAssembly & embedded integration** | 🟡 Partial | WASM compilation and Node.js smoke evidence are available. Browser runtime and complete embedded/editor integration remain unverified. |
+| **VS Code extension** | 🟡 Partial | Extension source and metadata exist. A complete extension-host session against the real language server has not been verified in this audit. |
+| **Source Map v3** | ❌ Not implemented | The source-map module returns `None`; the compile command rejects `--source-map` on the audited revision. |
+| **Interactive REPL** | ❌ Not implemented | The command returns an explicit unsupported-feature error. |
+| **Plugin management** | ❌ Not implemented | All four plugin actions return explicit errors. Plugin execution is not supported in the audited version. |
+| **Performance benchmarks** | ❌ Incomplete | The benchmark package has no timed benchmark functions or current performance baseline. |
+| **Package publication** | ❌ Not published | No verified public crates.io or npm package is available. |
+| **GitHub Releases** | ❌ Not published | No published release downloads are available. |
 
-### 🧪 Quality & Verification Snapshot
+---
 
-| Check | Documented Result |
+### ⌨️ Linux CLI Verification Matrix
+
+The following results come from the downloaded official Linux artifact for the audited revision, not from a locally rebuilt substitute.
+
+| CLI Command | Linux Official Artifact | Windows Manual Evidence |
+|---|---|---|
+| `compile` | ✅ Both syntaxes, output styles, minify, stdout/file, invalid input | ✅ Normal, compressed, minified |
+| `run` | ✅ Output matched compile | ⚪ Unverified |
+| `build` | ✅ Nested inputs, duplicate basenames, overwrite, partial failure | ✅ PASS |
+| `check` | ✅ Valid/invalid input, recursive scan, diagnostics | ✅ PASS |
+| `lint` | ✅ Alias behavior | ⚪ Unverified |
+| `fmt` | ✅ Print, check, write, idempotency | ⚪ Unverified |
+| `exec` | ✅ Inline source, built-in math, invalid input | ⚪ Unverified |
+| `explain` | ✅ PASS | ⚪ Unverified |
+| `list` | ✅ Modules and functions | ⚪ Unverified |
+| `stats` | ✅ PASS | ✅ PASS |
+| `watch` | ✅ Compilation, source changes, output updates, shutdown | ✅ Initial compile and 3 recompilations |
+| `lsp` | ✅ JSON-RPC lifecycle, diagnostics, completion, hover | ✅ Startup, initialize, shutdown |
+| `init` | 🟡 Both templates generated and built; scaffold defects remain | ⚪ Unverified |
+| `repl` | ❌ Explicit unsupported-feature error | ⚪ Unverified |
+| `plugin` | ❌ All four actions return exit code 1 | ⚪ Unverified |
+| `doctor` | ✅ PASS | ✅ PASS |
+| `completions` | ✅ Bash, Elvish, Fish, PowerShell, Zsh | ⚪ Unverified |
+| `version` | ✅ Version, platform, and release profile | ⚪ Unverified |
+
+Additional smoke tests:
+- ✅ Global `--help` on both reported builds.
+- ✅ Standalone `vass-lsp-server --version` on Linux and Windows.
+
+**Interpretation:** 18/18 command groups exercised does not mean all 18 commands are fully implemented. The Linux functional suite recorded 47 successful results, one expected diagnostic, seven explicitly unsupported outcomes, and zero unexpected failures.
+
+---
+
+### 📈 Verification Progress
+
+These are independent measurements, not an overall project-completion score.
+
+#### Artifact & Platform Validation
+
+| Verification Metric | Progress | Result |
+|---|---|---:|
+| 🐧 Official Linux artifact criteria | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 | **10/10 · 100%** |
+| ⌨️ Linux CLI command groups exercised | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 | **18/18 · 100%** |
+| 🪟 Windows CLI groups with evidence | 🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ | **8/18 · 44%** |
+| 🍎 CI platform build jobs successful | 🟩🟩🟨🟨 | **2/4 · 50%** |
+
+#### Test Coverage
+
+| Coverage Metric | Progress | Result |
+|---|---|---:|
+| Stable line coverage | 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ | **9,344 / 11,963 · 78.11%** |
+| Nightly branch coverage | 🟩🟩🟩🟩🟩🟨⬜⬜⬜⬜ | **2,261 / 3,820 · 59.19%** |
+
+#### Feature Acceptance
+
+| Feature | Verification Progress | Status |
+|---|---|---|
+| Source Map v3 acceptance criteria | ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ | **0/22 verified · Not implemented** |
+
+<sub>Coverage is measured independently for lines and branches. Coverage does not prove feature completeness or production correctness.</sub>
+
+---
+
+### ✅ Completed Validation Checklist
+
+- [x] Linux workflow artifact provenance matched to the audited commit.
+- [x] Downloaded archive SHA-256 matched the GitHub API checksum.
+- [x] ZIP integrity, x86-64 ELF architecture, and runtime dependencies checked.
+- [x] Linux version, help, doctor, and standalone LSP version tested.
+- [x] Linux functional CLI suite exercised all 18 command groups.
+- [x] Linux compile, build, check, formatting, watch, and LSP behaviors exercised.
+- [x] Windows manual compilation, build, check, stats, watch, and LSP evidence supplied.
+- [x] CI Check, Test, Documentation, both coverage jobs, Linux build, and Windows build passed in the audited run.
+
+### ⏳ Remaining Verification Checklist
+
+- [ ] Independently verify the Windows executable's commit and hash.
+- [ ] Complete macOS x64 and ARM64 validation.
+- [ ] Verify Linux musl and minimum-glibc compatibility.
+- [ ] Validate remaining LSP features and a real VS Code extension-host session.
+- [ ] Implement and independently validate Source Map v3.
+- [ ] Fix and test the project-init next-step and configuration behavior.
+- [ ] Add timed benchmark workloads and repeatable performance baselines.
+
+---
+
+### 🔍 Linux Artifact Provenance
+
+| Property | Verified Value |
 |---|---|
-| Local verification script | ✅ `./scripts/verify.sh` passed (201.16 seconds) |
-| Workspace tests | ✅ `cargo test --workspace --locked` and all-feature tests passed |
-| Declared MSRV | ✅ Rust 1.99.0 workspace check and test evidence passed |
-| Line coverage | **78.11%** — 9,344 / 11,963 lines |
-| Branch coverage | **59.19%** — 2,261 / 3,820 branches |
-| Latest main CI | ⚠️ **Overall failure** — Linux and Windows build jobs passed; macOS x64 and ARM64 jobs were cancelled |
-| Security audit | ✅ Latest reviewed main security-audit workflow passed |
-| Documentation workflow | ✅ Latest reviewed main documentation workflow passed |
+| Artifact | `vass-x86_64-unknown-linux-gnu` |
+| Artifact ID | `17256276788` |
+| Artifact size | `1,795,068 bytes` |
+| Audited revision | `502ad32e49e3803de4f22e40ea2af4c80bfd6d5d` |
+| Target / profile | `x86_64-unknown-linux-gnu` / Release |
+| Runtime environment | Ubuntu 24.04.5 LTS · x86_64 |
+| Archive SHA-256 | `761281c893d2b21826ec74da09962491015aa3eb4d59101aa86589f4f434a93b` |
+| `vass` SHA-256 | `a964c9872abdead8e0ee2a42af83372a1e625cdc61e7043b714dbedf46c75bb1` |
+| `vass-lsp-server` SHA-256 | `79a484643f98734b20cd6e0cf01326ce20d1c597ac278a290fc041d72beba2df` |
 
-The latest reviewed main CI result is [run #50363106073](https://github.com/vass-css/vass/actions/runs/50363106073). Its overall conclusion is failure because the two macOS matrix jobs were cancelled. The earlier [run #50339059060](https://github.com/vass-css/vass/actions/runs/50339059060) completed all four release-target builds; a previous successful run does not replace verification of the latest commit.
+**Verified artifact properties:**
+- Archive passed `unzip -t`.
+- Independently downloaded archive checksum matched the GitHub API checksum.
+- Both binaries are dynamically linked x86-64 ELF executables.
+- `libgcc_s.so.1`, `libm.so.6`, and `libc.so.6` resolved on the recorded Ubuntu system.
 
-Coverage values are reported independently. They are not a combined quality score and do not establish feature completeness or production correctness.
+> [!WARNING]
+> This evidence does not establish Linux musl support, minimum glibc compatibility, or compatibility with every Linux distribution. This is a GitHub Actions artifact, not a published GitHub Release asset.
 
-### 🗺️ Development Roadmap
+---
 
-| Priority | Milestone | Current State / Exit Criteria |
+### ⚙️ Dependency & Performance Status
+
+| Area | Current Evidence | Remaining Work |
 |---|---|---|
-| **P0** | Complete production-readiness remediation | [PR #7](https://github.com/vass-css/vass/pull/7) is open and unmerged. Review its complete diff and require all relevant CI jobs to pass before merging. |
-| **P0** | Deliver Source Map v3 | Proposed in PR #7. Verify generated sidecar files, mapping correctness, CSS references, edge cases, and documented mapping limitations before treating it as complete. |
-| **P0** | Deliver the interactive REPL | Proposed in PR #7. Verify braced and indented input, multiline handling, session commands, errors, and clean exit behavior. |
-| **P1** | Verify VS Code runtime integration | Complete extension-host tests for activation, language registration, real diagnostics, and formatting; confirm the tests pass on the reviewed commit. |
-| **P1** | Verify browser-based WASM runtime | Run browser tests in addition to the existing Node.js smoke tests and record the tested browser/runtime matrix. |
-| **P1** | Restore current macOS CI evidence | Re-run macOS x64 and ARM64 jobs and retain successful logs and artifacts for the current commit. |
-| **P1** | Complete initialization and CLI edge-case testing | Validate generated projects from a clean directory and test unsupported commands, malformed input, filesystem errors, and watch-mode recovery. |
-| **P1** | Improve and maintain test coverage | Add tests for uncovered critical paths and monitor line and branch coverage separately; do not use coverage as a substitute for functional tests. |
-| **P2** | Complete package and release automation | Configure required publication credentials, validate tag/version behavior, and verify registry installation only after an actual publication. |
-| **P2** | Publish verified release artifacts | Publish platform archives with checksums and provenance, then test clean installation and upgrade paths from the published assets. |
+| Cargo lockfile | `Cargo.lock` is present; audited CI used `--locked` | Keep dependency resolution reproducible |
+| Security audit | Security workflow runs `cargo audit` separately | No dependency-audit result for this exact revision is asserted here |
+| Benchmark package | Contains shared stylesheet input but no timed benchmark functions | Add real Criterion workloads and performance baselines |
+| Benchmark workflow | Runs `cargo bench --package vass-bench --no-run` | Execute timed benchmarks and record reproducible results |
 
-**Plugin scope:** Plugin execution is not currently part of the supported VASS 1.x feature set. Do not treat the plugin prototype or an unmerged change as a supported plugin system.
+---
+
+### 🚦 CI & Workflow Evidence
+
+**Audited GitHub Actions run:** [50363106073](https://github.com/vass-css/vass/actions/runs/50363106073)
+
+| Workflow Job | Result |
+|---|---|
+| Check | ✅ PASS |
+| Test | ✅ PASS |
+| Documentation | ✅ PASS |
+| Stable Line Coverage | ✅ PASS |
+| Nightly Branch Coverage | ✅ PASS |
+| Linux x64 Build | ✅ PASS |
+| Windows x64 Build | ✅ PASS |
+| macOS x64 Build | ⏸️ CANCELLED |
+| macOS ARM64 Build | ⏸️ CANCELLED |
+| **Overall CI** | 🔴 **FAILURE** |
+
+The two macOS cancellations mean the overall workflow is not successful, even though the other listed jobs passed.
+
+---
+
+### 🗺️ Prioritized Development Roadmap
+
+| Priority | Milestone | Exit Criteria |
+|---|---|---|
+| 🔴 **P0** | Fix project initialization | Generated next-step command works; configuration does not enable unsupported options; configuration behavior is tested. |
+| 🔴 **P0** | Restore complete platform evidence | Successful current-revision macOS x64 and ARM64 builds; Windows binary provenance established. |
+| 🟠 **P1** | Implement Source Map v3 | All 22 acceptance requirements implemented and independently tested, including both source syntaxes and output modes. |
+| 🟠 **P1** | Complete LSP and editor integration | Definition, document symbols, formatting, synchronization edge cases, and real VS Code runtime tests verified. |
+| 🟠 **P1** | Complete WebAssembly browser verification | Browser runtime tests pass in a documented browser matrix. |
+| 🟡 **P2** | Improve cross-platform reliability | Repeatable Linux, Windows, and macOS filesystem, Unicode, path, and watch-mode tests. |
+| 🟡 **P2** | Add performance benchmarks | Timed benchmark cases, reproducible baselines, and regression tracking. |
+| 🔵 **P3** | Complete release readiness | Verified package publication, release archives, checksums, provenance, and clean-install verification. |
 
 ### 🏷️ Status Legend
 
-- ✅ **Implemented / verified** — Available on `main` with documented verification evidence.
-- 🟡 **Partial** — Implemented in part, or complete runtime verification is still outstanding.
-- 🔄 **In progress** — Work is present in an open pull request but is not yet merged into `main`.
-- ⬜ **Pending** — Planned work that has not been completed.
-- ❌ **Not implemented / not published** — Not available in the current branch or not publicly released.
+- ✅ **PASS / VERIFIED** — Successfully tested within the stated scope.
+- 🟢 **IMPLEMENTED** — Implementation exists; its verification scope is stated separately.
+- 🟡 **PARTIAL** — Implemented or tested in part; more evidence is required.
+- 🔄 **IN PROGRESS** — Active development; not yet complete.
+- ⏸️ **BLOCKED / CANCELLED** — Verification did not run or could not complete.
+- ⚪ **UNVERIFIED** — No sufficient evidence is available.
+- ❌ **NOT IMPLEMENTED** — Functionality is not available in the audited revision.
+- 📦 **NOT PUBLISHED** — No verified public distribution is available.
 
-> [!NOTE]
-> P0, P1, and P2 indicate recommended work order, not committed delivery dates. No aggregate completion percentage is shown because the project has no defined, auditable denominator for one.
+---
 
-**Production Readiness: 🔴 NOT READY**
-
-See the [Production Readiness Evidence](docs/development/production-readiness.md) for detailed verification records, limitations, and release blockers.
+<p align="center">
+  <strong>VASS — Build with confidence, verify with evidence.</strong><br>
+  <sub>Production readiness is earned through implementation, repeatable tests, and verified releases—not status labels.</sub>
+</p>
 
 ## 🤝 Contributing
 
