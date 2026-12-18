@@ -4205,6 +4205,9 @@ fn cartesian(parents: &[String], k: usize) -> Vec<Vec<String>> {
 fn collect_tree_selectors(nodes: &[CssNode], out: &mut Vec<String>) {
   for n in nodes {
     match n {
+      CssNode::SourceMapped { node, .. } => {
+        collect_tree_selectors(std::slice::from_ref(node.as_ref()), out);
+      }
       CssNode::Rule { selector, .. } => out.push(selector.clone()),
       CssNode::AtRule { nodes: sub, .. } => collect_tree_selectors(sub, out),
       _ => {}
@@ -4390,16 +4393,21 @@ fn apply_extends(
 
 fn rewrite_extends(nodes: &mut Vec<CssNode>, extenders: &HashMap<String, Vec<String>>) {
   for node in nodes.iter_mut() {
-    match node {
-      CssNode::Rule { selector, .. } => {
-        let extended = extend_selector_list(selector, extenders);
-        *selector = strip_placeholder_complexes(&extended);
-      }
-      CssNode::AtRule { nodes: sub, .. } => rewrite_extends(sub, extenders),
-      _ => {}
-    }
+    rewrite_extend_node(node, extenders);
   }
   drop_placeholders(nodes);
+}
+
+fn rewrite_extend_node(node: &mut CssNode, extenders: &HashMap<String, Vec<String>>) {
+  match node {
+    CssNode::SourceMapped { node, .. } => rewrite_extend_node(node, extenders),
+    CssNode::Rule { selector, .. } => {
+      let extended = extend_selector_list(selector, extenders);
+      *selector = strip_placeholder_complexes(&extended);
+    }
+    CssNode::AtRule { nodes: sub, .. } => rewrite_extends(sub, extenders),
+    CssNode::Comment(..) | CssNode::Raw(..) => {}
+  }
 }
 
 /// Remove complexes made only of `%placeholder` selectors from a list
@@ -4515,27 +4523,41 @@ fn extend_simple(compound: &str, target: &str, extender: &str) -> Option<String>
 /// Remove rules whose selectors are only placeholders
 fn drop_placeholders(nodes: &mut Vec<CssNode>) {
   for node in nodes.iter_mut() {
-    if let CssNode::AtRule { nodes: sub, .. } = node {
-      drop_placeholders(sub);
+    match node {
+      CssNode::SourceMapped { node, .. } => drop_placeholders_in_node(node),
+      CssNode::AtRule { nodes: sub, .. } => drop_placeholders(sub),
+      CssNode::Rule { .. } | CssNode::Comment(..) | CssNode::Raw(..) => {}
     }
   }
-  nodes.retain(|node| match node {
+  nodes.retain(|node| !is_placeholder_rule(node));
+}
+
+fn drop_placeholders_in_node(node: &mut CssNode) {
+  match node {
+    CssNode::SourceMapped { node, .. } => drop_placeholders_in_node(node),
+    CssNode::AtRule { nodes: sub, .. } => drop_placeholders(sub),
+    CssNode::Rule { .. } | CssNode::Comment(..) | CssNode::Raw(..) => {}
+  }
+}
+
+fn is_placeholder_rule(node: &CssNode) -> bool {
+  match node {
+    CssNode::SourceMapped { node, .. } => is_placeholder_rule(node),
     CssNode::Rule { selector, .. } => {
       let complexes: Vec<&str> = selector
         .split(',')
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .collect();
-      if complexes.is_empty() {
-        return false;
-      }
-      !complexes.iter().all(|c| {
-        c.split_whitespace()
-          .all(|compound| compound.starts_with('%'))
-      })
+      !complexes.is_empty()
+        && complexes.iter().all(|complex| {
+          complex
+            .split_whitespace()
+            .all(|compound| compound.starts_with('%'))
+        })
     }
-    _ => true,
-  });
+    CssNode::AtRule { .. } | CssNode::Comment(..) | CssNode::Raw(..) => false,
+  }
 }
 
 /// Closest candidate by Levenshtein distance (case-insensitive) — powers
