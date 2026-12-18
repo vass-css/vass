@@ -36,7 +36,6 @@ vass-evaluator = { path = "crates/vass-evaluator" }
 vass-transpiler = { path = "crates/vass-transpiler" }
 vass-embedded = { path = "crates/vass-embedded" }
 vass-io = { path = "crates/vass-io" }
-vass-plugins = { path = "crates/vass-plugins" }
 vass-lsp = { path = "crates/vass-lsp" }
 vass-wasm = { path = "crates/vass-wasm" }
 vass-linter = { path = "crates/vass-linter" }
