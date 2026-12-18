@@ -15,7 +15,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: never
-  MAX_REGRESSION_PERCENT: "50"
+  MAX_REGRESSION_PERCENT: "25"
 
 jobs:
   regression:
