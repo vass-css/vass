@@ -889,7 +889,6 @@ dependencies = [
  "vass-io",
  "vass-lsp",
  "vass-parser",
- "vass-plugins",
  "vass-transpiler",
 ]
 
