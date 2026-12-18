@@ -395,10 +395,10 @@ impl Server {
     if let Some(doc) = self.documents.get_mut(&uri) {
       // LSP document versions must move forward. Ignore delayed or duplicate
       // notifications so stale editor state cannot replace newer content.
-      if let (Some(incoming), Some(current)) = (version, doc._version) {
-        if incoming <= current {
-          return Ok(());
-        }
+      if let (Some(incoming), Some(current)) = (version, doc._version)
+        && incoming <= current
+      {
+        return Ok(());
       }
       doc.text = text.to_string();
       doc._version = version;
