@@ -483,11 +483,11 @@ mod source_map_tests {
     assert_eq!(
       sources.len(),
       3,
-      "all three contributing files must be listed"
+      "all three contributing files must be listed: {sources:?}"
     );
-    assert!(sources.iter().any(|s| s == "../src/_tokens.vcss"));
-    assert!(sources.iter().any(|s| s == "../src/legacy.vcss"));
-    assert!(sources.iter().any(|s| s == "../src/main.vcss"));
+    assert!(sources.iter().any(|s| s == "../../src/_tokens.vcss"));
+    assert!(sources.iter().any(|s| s == "../../src/legacy.vcss"));
+    assert!(sources.iter().any(|s| s == "../../src/main.vcss"));
     assert_eq!(map["sourcesContent"].as_array().unwrap().len(), 3);
     assert!(css.contains(".token"));
     assert!(css.contains(".legacy"));
