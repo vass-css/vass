@@ -538,8 +538,8 @@ mod tests {
       "/* 😀 */ .card { color: red; }",
     );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    // "/* 😀 */ " occupies 8 UTF-16 code units, not 10 UTF-8 bytes.
-    assert!(value["mappings"].as_str().unwrap().starts_with("QAAQ"));
+    // "/* 😀 */ " occupies 9 UTF-16 code units, not 11 UTF-8 bytes.
+    assert!(value["mappings"].as_str().unwrap().starts_with("SAAS"));
   }
 
   #[test]
