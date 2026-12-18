@@ -196,7 +196,9 @@ fn relative_source_name(input: &Path, output: &Path) -> anyhow::Result<String> {
   let input_components: Vec<_> = input.components().collect();
   let output_components: Vec<_> = output_parent.components().collect();
   if input_components.first() != output_components.first() {
-    return Ok(path_url_component(&input.to_string_lossy().replace('\\', "/")));
+    return Ok(path_url_component(
+      &input.to_string_lossy().replace('\\', "/"),
+    ));
   }
 
   let common = input_components
@@ -217,9 +219,14 @@ fn relative_source_name(input: &Path, output: &Path) -> anyhow::Result<String> {
   }
 
   if relative.as_os_str().is_empty() {
-    anyhow::bail!("could not derive a relative source path for '{}'", input.display());
+    anyhow::bail!(
+      "could not derive a relative source path for '{}'",
+      input.display()
+    );
   }
-  Ok(path_url_component(&relative.to_string_lossy().replace('\\', "/")))
+  Ok(path_url_component(
+    &relative.to_string_lossy().replace('\\', "/"),
+  ))
 }
 
 fn unique_sibling_path(target: &Path, role: &str) -> PathBuf {
@@ -235,7 +242,11 @@ fn unique_sibling_path(target: &Path, role: &str) -> PathBuf {
 fn stage_output(target: &Path, role: &str, contents: &[u8]) -> anyhow::Result<PathBuf> {
   for _ in 0..128 {
     let candidate = unique_sibling_path(target, role);
-    match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+    match OpenOptions::new()
+      .write(true)
+      .create_new(true)
+      .open(&candidate)
+    {
       Ok(mut file) => {
         if let Err(error) = file.write_all(contents).and_then(|_| file.sync_all()) {
           drop(file);
@@ -248,7 +259,10 @@ fn stage_output(target: &Path, role: &str, contents: &[u8]) -> anyhow::Result<Pa
       Err(error) => return Err(error.into()),
     }
   }
-  anyhow::bail!("could not reserve a temporary output beside '{}'", target.display())
+  anyhow::bail!(
+    "could not reserve a temporary output beside '{}'",
+    target.display()
+  )
 }
 
 fn backup_existing(target: &Path, role: &str) -> anyhow::Result<Option<PathBuf>> {
@@ -372,7 +386,11 @@ mod source_map_tests {
   #[test]
   fn source_map_source_path_is_relative_to_the_css_directory() {
     let temp = tempdir().unwrap();
-    let input = temp.path().join("src").join("components").join("button.vcss");
+    let input = temp
+      .path()
+      .join("src")
+      .join("components")
+      .join("button.vcss");
     let output = temp.path().join("dist").join("css").join("button.css");
     std::fs::create_dir_all(input.parent().unwrap()).unwrap();
     std::fs::write(&input, ".button { color: red; }").unwrap();
@@ -389,10 +407,7 @@ mod source_map_tests {
       "../src/my%20file-%20%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE.vass"
     );
     let output = Path::new("dist/main.css");
-    assert_eq!(
-      source_map_path(output),
-      PathBuf::from("dist/main.css.map")
-    );
+    assert_eq!(source_map_path(output), PathBuf::from("dist/main.css.map"));
   }
 
   #[test]
