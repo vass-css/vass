@@ -24,6 +24,10 @@ pub struct Args {
   /// Output style (expanded, compressed)
   #[arg(long, default_value = "expanded")]
   pub style: String,
+
+  /// Generate a Source Map v3 sidecar for every built stylesheet
+  #[arg(long)]
+  pub source_map: bool,
 }
 
 /// Run the build command
@@ -47,7 +51,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     let rel = entry.strip_prefix(&src).unwrap_or(entry.as_path());
     let out = PathBuf::from(&args.out_dir).join(rel).with_extension("css");
 
-    match bass_compile(entry, &out, style) {
+    match bass_compile(entry, &out, style, args.source_map) {
       Ok(bytes) => {
         println!(
           "built {} -> {} ({bytes} bytes)",
@@ -99,7 +103,16 @@ fn is_entry_stylesheet(p: &Path) -> bool {
   )
 }
 
-fn bass_compile(input: &Path, output: &Path, style: OutputStyle) -> anyhow::Result<usize> {
+fn bass_compile(
+  input: &Path,
+  output: &Path,
+  style: OutputStyle,
+  source_map: bool,
+) -> anyhow::Result<usize> {
+  if source_map {
+    return super::compile::compile_file_with_source_map(input, output, style);
+  }
+
   let source = vass_io::read_to_string(input).map_err(|e| anyhow::anyhow!("{}", e))?;
   let syntax = vass_parser::detect_syntax(input);
   // Same rustc-style diagnostic blocks as `vass compile` (snippet + caret
@@ -166,6 +179,7 @@ mod tests {
       dir: ".nonexistent_dir_for_test".to_string(),
       out_dir: "dist".to_string(),
       style: "expanded".to_string(),
+      source_map: false,
     })
     .await;
     assert!(result.is_err());
@@ -180,12 +194,41 @@ mod tests {
       dir: dir.to_string_lossy().to_string(),
       out_dir: "dist".to_string(),
       style: "expanded".to_string(),
+      source_map: false,
     })
     .await;
     assert!(result.is_err());
     let msg = result.unwrap_err().to_string();
     assert!(msg.contains("no entry stylesheets"), "got: {msg}");
     std::fs::remove_dir_all(&dir).ok();
+  }
+
+  #[tokio::test]
+  async fn build_generates_relative_source_maps_for_nested_entries() {
+    let temp = tempfile::tempdir().unwrap();
+    let input_dir = temp.path().join("src");
+    let entry_dir = input_dir.join("components");
+    let output_dir = temp.path().join("dist");
+    std::fs::create_dir_all(&entry_dir).unwrap();
+    std::fs::write(entry_dir.join("button.vcss"), ".button { color: red; }").unwrap();
+
+    run(Args {
+      dir: input_dir.to_string_lossy().to_string(),
+      out_dir: output_dir.to_string_lossy().to_string(),
+      style: "expanded".to_string(),
+      source_map: true,
+    })
+    .await
+    .unwrap();
+
+    let css_path = output_dir.join("components/button.css");
+    let map_path = output_dir.join("components/button.css.map");
+    let css = std::fs::read_to_string(css_path).unwrap();
+    let map: serde_json::Value =
+      serde_json::from_str(&std::fs::read_to_string(map_path).unwrap()).unwrap();
+    assert!(css.contains("sourceMappingURL=button.css.map"));
+    assert_eq!(map["sources"][0], "../../src/components/button.vcss");
+    assert!(!map["mappings"].as_str().unwrap().is_empty());
   }
 
   #[tokio::test]
@@ -197,6 +240,7 @@ mod tests {
       dir: dir.to_string_lossy().to_string(),
       out_dir: "dist".to_string(),
       style: "expanded".to_string(),
+      source_map: false,
     })
     .await;
     assert!(result.is_err());
