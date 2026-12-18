@@ -155,6 +155,57 @@ jobs:
       - name: Build documentation
         run: cargo doc --workspace --no-deps --locked
 
+
+  wasm-browser:
+    name: WASM Browser Runtime
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust and WebAssembly target
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked
+
+      - name: Run browser runtime tests
+        run: wasm-pack test --headless --chrome crates/vass-wasm
+
+  coverage-policy:
+    name: Coverage Threshold Policy
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test LCOV threshold enforcement
+        run: |
+          report="$RUNNER_TEMP/coverage-policy-test.lcov"
+          cat > "$report" <<'LCOV'
+          TN:
+          SF:src/sample.rs
+          DA:1,3
+          DA:2,0
+          DA:3,7
+          BRDA:1,0,0,1
+          BRDA:2,0,1,0
+          end_of_record
+          LCOV
+          VASS_MIN_LINE_COVERAGE=66 bash scripts/check-coverage.sh line "$report"
+          VASS_MIN_BRANCH_COVERAGE=50 bash scripts/check-coverage.sh branch "$report"
+          if VASS_MIN_LINE_COVERAGE=67 bash scripts/check-coverage.sh line "$report"; then
+            echo "Coverage threshold test failed: an insufficient line report passed."
+            exit 1
+          fi
+          if VASS_MIN_BRANCH_COVERAGE=51 bash scripts/check-coverage.sh branch "$report"; then
+            echo "Coverage threshold test failed: an insufficient branch report passed."
+            exit 1
+          fi
+
   coverage-line:
     name: Stable Line Coverage
     runs-on: ubuntu-latest
