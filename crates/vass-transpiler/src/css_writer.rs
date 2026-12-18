@@ -26,7 +26,8 @@ pub fn write_expanded(sheet: &CssStylesheet) -> String {
   // Nodes are written WITHOUT a trailing line break so a trailing root
   // comment can join the previous line (`} /* top2 */`)
   let mut pending_break = false;
-  for node in &sheet.nodes {
+  for wrapped_node in &sheet.nodes {
+    let node = unwrapped_node(wrapped_node);
     match node {
       CssNode::Comment(text, line) if prev_end_line == Some(*line) && !out.is_empty() => {
         // Trailing root comment: joins the previous node's line
@@ -68,6 +69,7 @@ pub fn write_expanded(sheet: &CssStylesheet) -> String {
 /// The source line a root node ends on (for top-level comment placement)
 fn node_end_line(node: &CssNode) -> Option<u32> {
   match node {
+    CssNode::SourceMapped { node, .. } => node_end_line(node),
     CssNode::Rule { close_line, .. } | CssNode::AtRule { close_line, .. } => Some(*close_line),
     CssNode::Comment(text, line) => Some(comment_end_line(text, *line)),
     CssNode::Raw(_, line) => Some(*line),
@@ -79,9 +81,26 @@ fn comment_end_line(text: &str, line: u32) -> u32 {
   line + text.matches('\n').count() as u32
 }
 
+/// Remove source metadata wrappers for serializer logic.
+fn unwrapped_node(mut node: &CssNode) -> &CssNode {
+  while let CssNode::SourceMapped { node: inner, .. } = node {
+    node = inner;
+  }
+  node
+}
+
+/// Remove source metadata wrappers for a CSS child.
+fn unwrapped_child(mut child: &CssChild) -> &CssChild {
+  while let CssChild::SourceMapped { child: inner, .. } = child {
+    child = inner;
+  }
+  child
+}
+
 /// The source-statement group of a structural node (comments/raw: none)
 fn node_group(node: &CssNode) -> Option<u32> {
   match node {
+    CssNode::SourceMapped { node, .. } => node_group(node),
     CssNode::Rule { group, .. } | CssNode::AtRule { group, .. } => Some(*group),
     _ => None,
   }
@@ -114,7 +133,7 @@ fn write_children(children: &[CssChild], depth: usize, open_line: u32, out: &mut
   let mut last_line = Some(open_line);
   let mut pending_break = true; // a line break is owed after `{` by default
   for child in children {
-    match child {
+    match unwrapped_child(child) {
       CssChild::Decl(d, end_line) => {
         if pending_break {
           out.push('\n');
@@ -152,15 +171,17 @@ fn write_children(children: &[CssChild], depth: usize, open_line: u32, out: &mut
 /// Whether a block keeps the single-line form `sel { /* c */ }`: exactly one
 /// child, an inline-positioned single-line comment
 fn is_single_line_comment_block(children: &[CssChild], open_line: u32) -> bool {
-  match children {
-    [CssChild::Comment(text, line)] => *line == open_line && !text.contains('\n'),
-    _ => false,
-  }
+  children.len() == 1
+    && match unwrapped_child(&children[0]) {
+      CssChild::Comment(text, line) => *line == open_line && !text.contains('\n'),
+      _ => false,
+    }
 }
 
 /// Write one node WITHOUT a trailing line break (the caller owns breaks)
 fn write_node(node: &CssNode, depth: usize, out: &mut String) {
   match node {
+    CssNode::SourceMapped { node, .. } => write_node(node, depth, out),
     CssNode::Rule {
       selector,
       children,
@@ -170,7 +191,7 @@ fn write_node(node: &CssNode, depth: usize, out: &mut String) {
     } => {
       indent(depth, out);
       if is_single_line_comment_block(children, *open_line)
-        && let [CssChild::Comment(text, _)] = &children[..]
+        && let CssChild::Comment(text, _) = unwrapped_child(&children[0])
       {
         out.push_str(selector);
         out.push_str(" { ");
@@ -230,7 +251,10 @@ fn write_children_compressed(children: &[CssChild], trailing: bool, out: &mut St
   let decls: Vec<&CssDecl> = children
     .iter()
     .filter_map(|c| match c {
-      CssChild::Decl(d, _) => Some(d),
+      child => match unwrapped_child(child) {
+        CssChild::Decl(d, _) => Some(d),
+        _ => None,
+      },
       _ => None,
     })
     .collect();
@@ -248,6 +272,7 @@ fn write_children_compressed(children: &[CssChild], trailing: bool, out: &mut St
 
 fn write_node_compressed(node: &CssNode, out: &mut String) {
   match node {
+    CssNode::SourceMapped { node, .. } => write_node_compressed(node, out),
     CssNode::Rule {
       selector,
       children,
