@@ -199,7 +199,10 @@ mod tests {
     use std::sync::Arc;
     use vass_core::ast::css::CssSourceFile;
 
-    let source = Arc::new(CssSourceFile::new("src/module.vcss", ".module { color: red; }"));
+    let source = Arc::new(CssSourceFile::new(
+      "src/module.vcss",
+      ".module { color: red; }",
+    ));
     let node = CssNode::Rule {
       selector: ".module".to_string(),
       children: vec![CssChild::decl("color", "red").with_source(source.clone())],
