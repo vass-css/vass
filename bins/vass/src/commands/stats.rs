@@ -32,6 +32,9 @@ impl Stats {
   fn visit_nodes(&mut self, nodes: &[CssNode]) {
     for node in nodes {
       match node {
+        CssNode::SourceMapped { node, .. } => {
+          self.visit_nodes(std::slice::from_ref(node.as_ref()));
+        }
         CssNode::Rule {
           selector, children, ..
         } => {
@@ -55,6 +58,9 @@ impl Stats {
   fn visit_children(&mut self, children: &[CssChild]) {
     for child in children {
       match child {
+        CssChild::SourceMapped { child, .. } => {
+          self.visit_children(std::slice::from_ref(child.as_ref()));
+        }
         CssChild::Decl(..) => self.declarations += 1,
         CssChild::Comment(..) => self.comments += 1,
       }
