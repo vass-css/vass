@@ -225,6 +225,7 @@ The `vass` executable exposes the following command groups:
 | `list` | List built-in modules and members | `vass list --help` |
 | `stats` | Print compilation statistics | `vass stats main.vass` |
 | `watch` | Watch a file and recompile changes | `vass watch main.vass --output main.css` |
+| `repl` | Start an interactive stylesheet session | `vass repl` |
 | `lsp` | Start the language server over stdio | `vass lsp --stdio` |
 | `init` | Initialize a new project | `vass init --help` |
 | `doctor` | Diagnose the VASS installation | `vass doctor` |
@@ -266,7 +267,7 @@ vass watch main.vass --output dist/main.css
 Run `vass --help` or `vass <command> --help` to see the options supported by your build.
 
 > [!WARNING]
-> **Not implemented:** `--source-map` currently returns an unsupported-feature error. The interactive `repl` and plugin-management command paths are also not implemented; the presence of a command name does not mean the feature is available.
+> **Source maps:** `--source-map` writes a Source Map v3 sidecar next to the CSS output. Mappings are line-level because the current syntax tree does not preserve source columns. The interactive `repl` is available. Plugin execution is intentionally outside the supported VASS 1.x scope; no plugin command is exposed.
 
 ## 🖥️ Editor Experience
 
@@ -463,9 +464,9 @@ This project is actively developed. The following summary reflects the repositor
 | LSP implementation | Present; full editor runtime verification remains open |
 | VS Code extension | Source and metadata present; runtime verification remains open |
 | WebAssembly | Build and Node.js smoke-test evidence documented; browser runtime remains unverified |
-| Source-map generation | Not implemented |
-| Interactive REPL | Not implemented |
-| Plugin execution | Not implemented |
+| Source-map generation | Implemented: Source Map v3 with line-level mappings; column mappings require richer AST spans |
+| Interactive REPL | Implemented: persistent session source with braced and indented input modes |
+| Plugin execution | Out of scope for VASS 1.x; the misleading CLI commands were removed and the reserved crate is internal only |
 | crates.io / npm publication | Not currently published |
 | GitHub Release downloads | No published release currently available |
 
