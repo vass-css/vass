@@ -23,11 +23,12 @@ fn run_repl(args: &[&str], input: &str) -> std::process::Output {
 
 #[test]
 fn braced_repl_compiles_a_multiline_block() {
-  let output = run_repl(
-    &[],
-    ".card {\n  color: red;\n}\n:quit\n",
+  let output = run_repl(&[], ".card {\n  color: red;\n}\n:quit\n");
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
   );
-  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
   let stdout = String::from_utf8_lossy(&output.stdout);
   assert!(stdout.contains(".card {"), "{stdout}");
   assert!(stdout.contains("color: red;"), "{stdout}");
@@ -39,7 +40,11 @@ fn repl_keeps_variables_between_submissions() {
     &[],
     "$brand: rebeccapurple;\n.card { color: $brand; }\n:quit\n",
   );
-  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
   let stdout = String::from_utf8_lossy(&output.stdout);
   assert!(stdout.contains("color: rebeccapurple;"), "{stdout}");
 }
@@ -62,7 +67,11 @@ fn repl_continues_after_a_parse_error() {
     &[],
     ".broken { color: ; }\n.good { color: green; }\n:quit\n",
   );
-  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stdout));
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stdout)
+  );
   let stderr = String::from_utf8_lossy(&output.stderr);
   let stdout = String::from_utf8_lossy(&output.stdout);
   assert!(!stderr.is_empty(), "expected a diagnostic on stderr");
