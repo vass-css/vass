@@ -107,6 +107,39 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --locked
 
+  source-map-consumer:
+    name: Independent Source Map Consumer
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Install independent Source Map consumer
+        run: npm install --prefix "$RUNNER_TEMP/source-map-consumer" --no-save --package-lock=false source-map-js@1.3.0
+
+      - name: Compile nested Unicode fixture with Source Map
+        shell: bash
+        run: |
+          css="target/source-map-consumer-check/dist/components/button styles.css"
+          mkdir -p "$(dirname "$css")"
+          cargo run --locked -p vass -- compile \
+            "tests/fixtures/source-map-consumer/src/components/button styles.vass" \
+            --output "$css" --source-map
+          NODE_PATH="$RUNNER_TEMP/source-map-consumer/node_modules" \
+            node scripts/verify-source-map-consumer.cjs \
+              "$css.map" "$css" \
+              "tests/fixtures/source-map-consumer/src/components/button styles.vass"
+
   build:
     name: Build
     runs-on: ${{ matrix.os }}
