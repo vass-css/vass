@@ -103,14 +103,29 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
   let mut last = FileStamp::of(&input).expect("input exists, checked above");
 
+  // CTRL+C remains supported everywhere. Windows also listens for
+  // CTRL+BREAK so callers that use a dedicated process group can stop
+  // this watcher without sending a console-wide CTRL+C event.
+  #[cfg(windows)]
+  let mut ctrl_break = tokio::signal::windows::ctrl_break()?;
+
   loop {
-    // Wait for either the next poll tick or Ctrl+C.
+    #[cfg(windows)]
+    let shutdown_signal = async {
+      tokio::select! {
+        _ = tokio::signal::ctrl_c() => {},
+        _ = ctrl_break.recv() => {},
+      }
+    };
+    #[cfg(not(windows))]
+    let shutdown_signal = tokio::signal::ctrl_c();
+
     tokio::select! {
-        _ = tokio::time::sleep(tick) => {}
-        _ = tokio::signal::ctrl_c() => {
-            println!("\nStopping watch mode...");
-            return Ok(());
-        }
+      _ = tokio::time::sleep(tick) => {}
+      _ = shutdown_signal => {
+        println!("\nStopping watch mode...");
+        return Ok(());
+      }
     }
 
     let Some(now) = FileStamp::of(&input) else {
