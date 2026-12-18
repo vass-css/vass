@@ -61,20 +61,25 @@ fn file_consumer_resolves_relative_imports_from_the_entry_file() {
   let tokens = project.join("tokens.vcss");
   let entry = project.join("main.vcss");
 
-  fs::write(&tokens, ".token { color: red; }\n")
-    .expect("import fixture must be written");
-  fs::write(
-    &entry,
-    "@import \"tokens.vcss\";\n.main { color: blue; }\n",
-  )
-  .expect("entry fixture must be written");
+  fs::write(&tokens, ".token { color: red; }\n").expect("import fixture must be written");
+  fs::write(&entry, "@import \"tokens.vcss\";\n.main { color: blue; }\n")
+    .expect("entry fixture must be written");
 
   let css = compile_file(&entry, &CompileOptions::default())
     .expect("entry should compile and resolve its relative import");
-  assert!(css.contains(".token"), "imported rule must be emitted: {css}");
-  assert!(css.contains("color: red"), "imported declaration must be emitted: {css}");
+  assert!(
+    css.contains(".token"),
+    "imported rule must be emitted: {css}"
+  );
+  assert!(
+    css.contains("color: red"),
+    "imported declaration must be emitted: {css}"
+  );
   assert!(css.contains(".main"), "entry rule must be emitted: {css}");
-  assert!(css.contains("color: blue"), "entry declaration must be emitted: {css}");
+  assert!(
+    css.contains("color: blue"),
+    "entry declaration must be emitted: {css}"
+  );
 
   fs::remove_dir_all(project).expect("temporary project should be removable");
 }
