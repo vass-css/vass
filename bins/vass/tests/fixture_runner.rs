@@ -388,20 +388,55 @@ fn parse_spec(path: &Path, env: &HashMap<String, String>) -> Result<ParsedSpec, 
   Ok((setup, pres, blocks))
 }
 
+fn shell_path(path: &Path) -> String {
+  let value = path.to_string_lossy().replace('\\', "/");
+  #[cfg(windows)]
+  {
+    let bytes = value.as_bytes();
+    if bytes.len() >= 3 && bytes[1] == b':' && bytes[2] == b'/' {
+      return format!("/{}/{}", (bytes[0] as char).to_ascii_lowercase(), &value[3..]);
+    }
+  }
+  value
+}
+
+fn shell_quote(value: &str) -> String {
+  format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn shell_binary() -> String {
+  shell_quote(&shell_path(&bass_bin()))
+}
+
+fn shell_command() -> Command {
+  #[cfg(windows)]
+  {
+    let git_bash = PathBuf::from(r"C:\Program Files\Git\bin\bash.exe");
+    if git_bash.is_file() {
+      return Command::new(git_bash);
+    }
+    return Command::new("bash.exe");
+  }
+  #[cfg(not(windows))]
+  {
+    shell_command()
+  }
+}
+
 fn run_blocks_fixture(rel: &str, _kind: &str) -> (Status, Option<String>) {
   let base = Path::new(ROOT).join(rel);
   let dir = base.parent().unwrap_or(Path::new("")).to_path_buf();
   let mut env: HashMap<String, String> = HashMap::new();
-  env.insert("vass".to_string(), bass_bin().to_string_lossy().to_string());
-  env.insert("tests".to_string(), ROOT.to_string());
-  env.insert("dir".to_string(), dir.to_string_lossy().to_string());
+  env.insert("vass".to_string(), shell_binary());
+  env.insert("tests".to_string(), shell_quote(&shell_path(Path::new(ROOT))));
+  env.insert("dir".to_string(), shell_quote(&shell_path(&dir)));
   env.insert("tmp".to_string(), String::new());
 
   let tmp = tempfile::Builder::new()
     .prefix("vass-test-")
     .tempdir()
     .expect("failed to create temp dir");
-  env.insert("tmp".to_string(), tmp.path().to_string_lossy().to_string());
+  env.insert("tmp".to_string(), shell_quote(&shell_path(tmp.path())));
 
   let (setup, pres, blocks) = match parse_spec(&base, &env) {
     Ok(v) => v,
@@ -423,7 +458,7 @@ fn run_blocks_fixture(rel: &str, _kind: &str) -> (Status, Option<String>) {
   }
 
   for cmd in &pres {
-    let p = Command::new("bash")
+    let p = shell_command()
       .arg("-c")
       .arg(cmd)
       .current_dir(tmp.path())
@@ -460,9 +495,9 @@ fn run_blocks_fixture(rel: &str, _kind: &str) -> (Status, Option<String>) {
     let raw = if blk.bass_args {
       raw
     } else if raw == "vass" {
-      bass_bin().to_string_lossy().to_string()
+      shell_binary()
     } else if let Some(rest) = raw.strip_prefix("vass ") {
-      format!("{} {}", bass_bin().to_string_lossy(), rest)
+      format!("{} {}", shell_binary(), rest)
     } else {
       // Many fixtures invoke Vass subcommands directly (e.g. `exec ...`,
       // `fmt ...`) without a leading `vass` token. Rewrite those to use
@@ -474,7 +509,7 @@ fn run_blocks_fixture(rel: &str, _kind: &str) -> (Status, Option<String>) {
         "doctor", "explain", "list", "stats", "version", "help",
       ];
       if subcommands.contains(&cmd) {
-        format!("{} {}", bass_bin().to_string_lossy(), raw)
+        format!("{} {}", shell_binary(), raw)
       } else {
         raw
       }
@@ -499,7 +534,7 @@ fn run_blocks_fixture(rel: &str, _kind: &str) -> (Status, Option<String>) {
         .stderr(Stdio::piped());
       c
     } else {
-      let mut c = Command::new("bash");
+      let mut c = shell_command();
       c.arg("-c")
         .arg(&raw)
         .current_dir(tmp.path())
