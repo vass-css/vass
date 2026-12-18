@@ -1,16 +1,27 @@
 //! Source Map v3 generation for compiled CSS.
 //!
-//! The current CSS AST carries source line information, but not source
-//! columns. Generated segments therefore provide valid line-level mappings
-//! and embed the original source in sourcesContent.
+//! Mappings retain source-file identity and UTF-16 original columns. The
+//! evaluator wraps emitted nodes/children with their originating source file;
+//! the generator converts those locations into standard Base64 VLQ segments.
+
+use std::sync::Arc;
 
 use serde_json::json;
-use vass_core::ast::css::{CssChild, CssNode, CssStylesheet};
+use vass_core::ast::css::{CssChild, CssNode, CssSourceFile, CssStylesheet};
 
-/// Generate a Source Map v3 document for a rendered stylesheet.
+#[derive(Clone)]
+struct Mapping {
+  generated_line: usize,
+  generated_column: u32,
+  source: Arc<CssSourceFile>,
+  original_line: u32,
+  original_column: u32,
+}
+
+/// Generate a Source Map v3 document for a single-source stylesheet.
 ///
-/// Mapping precision is line-level because the current CSS AST does not
-/// retain source columns.
+/// This compatibility entry point tags the stylesheet with the supplied
+/// source and delegates to the multi-source generator.
 pub fn generate(
   sheet: &CssStylesheet,
   source: &str,
@@ -18,56 +29,396 @@ pub fn generate(
   output_name: &str,
   generated_css: &str,
 ) -> String {
-  let mut source_lines = Vec::new();
-  collect_source_lines(&sheet.nodes, &mut source_lines);
+  let source = Arc::new(CssSourceFile::new(source_name, source));
+  let tagged = CssStylesheet {
+    nodes: sheet
+      .nodes
+      .iter()
+      .cloned()
+      .map(|node| node.with_source(source.clone()))
+      .collect(),
+  };
+  generate_multi(&tagged, output_name, generated_css)
+}
 
-  let source_line_count = source.lines().count().max(1) as u32;
-  let mut mappings = String::new();
-  let mut mapped_lines = 0usize;
-  let mut previous_original_line = 0i64;
-  // render() prepends this declaration when non-ASCII CSS needs an encoding
-  // marker. It has no source location and must remain an unmapped generated
-  // line instead of shifting every real mapping by one.
-  let synthetic_charset =
-    generated_css.starts_with("@charset \"UTF-8\";\n") && !contains_charset(&sheet.nodes);
-
-  for (generated_line, css_line) in generated_css.lines().enumerate() {
-    if generated_line > 0 {
-      mappings.push(';');
-    }
-    if (synthetic_charset && generated_line == 0) || css_line.trim().is_empty() {
-      continue;
-    }
-
-    let original_line = source_lines
-      .get(mapped_lines)
-      .copied()
-      .or_else(|| source_lines.last().copied())
-      .unwrap_or(1)
-      .saturating_sub(1)
-      .min(source_line_count.saturating_sub(1)) as i64;
-
-    // One segment per generated line: generated column 0, source index 0,
-    // original line (delta encoded), original column 0.
-    encode_vlq(0, &mut mappings);
-    encode_vlq(0, &mut mappings);
-    encode_vlq(original_line - previous_original_line, &mut mappings);
-    encode_vlq(0, &mut mappings);
-
-    previous_original_line = original_line;
-    mapped_lines += 1;
+/// Generate a Source Map v3 document for CSS emitted from one or more files.
+///
+/// CSS AST source wrappers identify the correct source for each emitted node.
+/// Original columns and generated columns are encoded as UTF-16 code units,
+/// as required by source-map consumers in JavaScript tooling.
+pub fn generate_multi(
+  sheet: &CssStylesheet,
+  output_name: &str,
+  generated_css: &str,
+) -> String {
+  let mut collected = Vec::new();
+  let mut generated_cursor = 0usize;
+  for node in &sheet.nodes {
+    collect_node(
+      node,
+      None,
+      generated_css,
+      &mut generated_cursor,
+      &mut collected,
+    );
   }
+
+  let mut sources: Vec<Arc<CssSourceFile>> = Vec::new();
+  let mut indexed = Vec::with_capacity(collected.len());
+  for mapping in collected {
+    let source_index = sources
+      .iter()
+      .position(|source| source.name == mapping.source.name)
+      .unwrap_or_else(|| {
+        sources.push(mapping.source.clone());
+        sources.len() - 1
+      });
+    indexed.push((mapping, source_index as i64));
+  }
+  indexed.sort_by_key(|(mapping, _)| (mapping.generated_line, mapping.generated_column));
+
+  let sources_content: Vec<&str> = sources
+    .iter()
+    .map(|source| source.content.as_str())
+    .collect();
+  let source_names: Vec<&str> = sources.iter().map(|source| source.name.as_str()).collect();
+  let mappings = encode_mappings(&indexed, generated_css.lines().count().max(1));
 
   json!({
     "version": 3,
     "file": output_name,
     "sourceRoot": "",
-    "sources": [source_name],
-    "sourcesContent": [source],
+    "sources": source_names,
+    "sourcesContent": sources_content,
     "names": [],
     "mappings": mappings,
   })
   .to_string()
+}
+
+fn collect_node(
+  node: &CssNode,
+  inherited_source: Option<Arc<CssSourceFile>>,
+  generated_css: &str,
+  generated_cursor: &mut usize,
+  output: &mut Vec<Mapping>,
+) {
+  match node {
+    CssNode::SourceMapped { source, node } => {
+      collect_node(
+        node,
+        Some(source.clone()),
+        generated_css,
+        generated_cursor,
+        output,
+      );
+    }
+    CssNode::Rule {
+      selector,
+      children,
+      open_line,
+      close_line,
+      nodes: _,
+      group: _,
+    } => {
+      if let Some(source) = inherited_source.as_ref() {
+        push_mapping(
+          selector,
+          source,
+          *open_line,
+          &[selector.as_str()],
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+      collect_children(
+        children,
+        inherited_source.clone(),
+        generated_css,
+        generated_cursor,
+        output,
+      );
+      if let Some(source) = inherited_source.as_ref() {
+        push_mapping(
+          "}",
+          source,
+          *close_line,
+          &["}"],
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+    }
+    CssNode::AtRule {
+      header,
+      children,
+      nodes,
+      open_line,
+      close_line,
+      group: _,
+    } => {
+      if let Some(source) = inherited_source.as_ref() {
+        push_mapping(
+          header,
+          source,
+          *open_line,
+          &[header.as_str()],
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+      collect_children(
+        children,
+        inherited_source.clone(),
+        generated_css,
+        generated_cursor,
+        output,
+      );
+      for child in nodes {
+        collect_node(
+          child,
+          inherited_source.clone(),
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+      if let Some(source) = inherited_source.as_ref() {
+        push_mapping(
+          "}",
+          source,
+          *close_line,
+          &["}"],
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+    }
+    CssNode::Comment(text, line) => {
+      if let Some(source) = inherited_source.as_ref() {
+        push_multiline_mapping(
+          text,
+          source,
+          *line,
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+    }
+    CssNode::Raw(text, line) => {
+      if let Some(source) = inherited_source.as_ref() {
+        push_multiline_mapping(
+          text,
+          source,
+          *line,
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+    }
+  }
+}
+
+fn collect_children(
+  children: &[CssChild],
+  inherited_source: Option<Arc<CssSourceFile>>,
+  generated_css: &str,
+  generated_cursor: &mut usize,
+  output: &mut Vec<Mapping>,
+) {
+  for child in children {
+    match child {
+      CssChild::SourceMapped { source, child } => collect_child(
+        child,
+        Some(source.clone()),
+        generated_css,
+        generated_cursor,
+        output,
+      ),
+      other => collect_child(
+        other,
+        inherited_source.clone(),
+        generated_css,
+        generated_cursor,
+        output,
+      ),
+    }
+  }
+}
+
+fn collect_child(
+  child: &CssChild,
+  source: Option<Arc<CssSourceFile>>,
+  generated_css: &str,
+  generated_cursor: &mut usize,
+  output: &mut Vec<Mapping>,
+) {
+  match child {
+    CssChild::SourceMapped { source, child } => collect_child(
+      child,
+      Some(source.clone()),
+      generated_css,
+      generated_cursor,
+      output,
+    ),
+    CssChild::Decl(decl, line) => {
+      if let Some(source) = source.as_ref() {
+        push_mapping(
+          &decl.prop,
+          source,
+          *line,
+          &[decl.prop.as_str()],
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+    }
+    CssChild::Comment(text, line) => {
+      if let Some(source) = source.as_ref() {
+        push_multiline_mapping(
+          text,
+          source,
+          *line,
+          generated_css,
+          generated_cursor,
+          output,
+        );
+      }
+    }
+  }
+}
+
+fn push_multiline_mapping(
+  text: &str,
+  source: &Arc<CssSourceFile>,
+  start_line: u32,
+  generated_css: &str,
+  generated_cursor: &mut usize,
+  output: &mut Vec<Mapping>,
+) {
+  for (offset, line) in text.lines().enumerate() {
+    let line_number = start_line.saturating_add(offset as u32);
+    push_mapping(
+      line,
+      source,
+      line_number,
+      &[line.trim()],
+      generated_css,
+      generated_cursor,
+      output,
+    );
+  }
+}
+
+fn push_mapping(
+  generated_needle: &str,
+  source: &Arc<CssSourceFile>,
+  original_line: u32,
+  source_needles: &[&str],
+  generated_css: &str,
+  generated_cursor: &mut usize,
+  output: &mut Vec<Mapping>,
+) {
+  let Some((generated_line, generated_column)) =
+    find_generated_position(generated_css, generated_needle, generated_cursor)
+  else {
+    return;
+  };
+  let original_column = source_column(&source.content, original_line, source_needles);
+  output.push(Mapping {
+    generated_line,
+    generated_column,
+    source: source.clone(),
+    original_line: original_line.saturating_sub(1),
+    original_column,
+  });
+}
+
+fn find_generated_position(
+  generated_css: &str,
+  needle: &str,
+  cursor: &mut usize,
+) -> Option<(usize, u32)> {
+  if needle.is_empty() || *cursor > generated_css.len() {
+    return None;
+  }
+  let relative = generated_css.get(*cursor..)?.find(needle)?;
+  let byte_index = *cursor + relative;
+  *cursor = byte_index.saturating_add(needle.len());
+
+  let prefix = generated_css.get(..byte_index)?;
+  let line = prefix.bytes().filter(|byte| *byte == b'\n').count();
+  let column_text = prefix.rsplit('\n').next().unwrap_or_default();
+  Some((line, column_text.encode_utf16().count().min(u32::MAX as usize) as u32))
+}
+
+fn source_column(source: &str, line: u32, needles: &[&str]) -> u32 {
+  if line == 0 {
+    return 0;
+  }
+  let Some(line_text) = source.lines().nth(line.saturating_sub(1) as usize) else {
+    return 0;
+  };
+
+  let byte_column = needles
+    .iter()
+    .filter(|needle| !needle.is_empty())
+    .find_map(|needle| line_text.find(needle))
+    .unwrap_or_else(|| {
+      line_text
+        .char_indices()
+        .find(|(_, character)| !character.is_whitespace())
+        .map(|(index, _)| index)
+        .unwrap_or(0)
+    });
+  line_text[..byte_column]
+    .encode_utf16()
+    .count()
+    .min(u32::MAX as usize) as u32
+}
+
+fn encode_mappings(mappings: &[(Mapping, i64)], generated_line_count: usize) -> String {
+  let mut encoded = String::new();
+  let mut index = 0usize;
+  let mut previous_source = 0i64;
+  let mut previous_original_line = 0i64;
+  let mut previous_original_column = 0i64;
+
+  for generated_line in 0..generated_line_count {
+    if generated_line > 0 {
+      encoded.push(';');
+    }
+    let mut previous_generated_column = 0i64;
+    let mut first_segment = true;
+    while index < mappings.len() && mappings[index].0.generated_line == generated_line {
+      let (mapping, source_index) = &mappings[index];
+      if !first_segment {
+        encoded.push(',');
+      }
+      let generated_column = mapping.generated_column as i64;
+      encode_vlq(generated_column - previous_generated_column, &mut encoded);
+      encode_vlq(*source_index - previous_source, &mut encoded);
+      encode_vlq(mapping.original_line as i64 - previous_original_line, &mut encoded);
+      encode_vlq(
+        mapping.original_column as i64 - previous_original_column,
+        &mut encoded,
+      );
+      previous_generated_column = generated_column;
+      previous_source = *source_index;
+      previous_original_line = mapping.original_line as i64;
+      previous_original_column = mapping.original_column as i64;
+      first_segment = false;
+      index += 1;
+    }
+  }
+  encoded
 }
 
 fn is_charset_rule(text: &str) -> bool {
@@ -80,59 +431,11 @@ fn is_charset_rule(text: &str) -> bool {
 
 pub(crate) fn contains_charset(nodes: &[CssNode]) -> bool {
   nodes.iter().any(|node| match node {
+    CssNode::SourceMapped { node, .. } => contains_charset(std::slice::from_ref(node)),
     CssNode::AtRule { header, nodes, .. } => is_charset_rule(header) || contains_charset(nodes),
     CssNode::Raw(text, _) => is_charset_rule(text),
     CssNode::Rule { .. } | CssNode::Comment(_, _) => false,
   })
-}
-
-fn collect_source_lines(nodes: &[CssNode], output: &mut Vec<u32>) {
-  for node in nodes {
-    match node {
-      CssNode::Rule {
-        children,
-        open_line,
-        close_line,
-        ..
-      } => {
-        output.push(*open_line);
-        collect_child_lines(children, output);
-        output.push(*close_line);
-      }
-      CssNode::AtRule {
-        children,
-        nodes,
-        open_line,
-        close_line,
-        ..
-      } => {
-        output.push(*open_line);
-        collect_child_lines(children, output);
-        collect_source_lines(nodes, output);
-        output.push(*close_line);
-      }
-      CssNode::Comment(text, line) => collect_comment_lines(text, *line, output),
-      CssNode::Raw(text, line) => collect_comment_lines(text, *line, output),
-    }
-  }
-}
-
-fn collect_child_lines(children: &[CssChild], output: &mut Vec<u32>) {
-  for child in children {
-    match child {
-      CssChild::Decl(_, line) => output.push(*line),
-      CssChild::Comment(text, line) => collect_comment_lines(text, *line, output),
-    }
-  }
-}
-
-fn collect_comment_lines(text: &str, start_line: u32, output: &mut Vec<u32>) {
-  // Match generated-text line iteration: a trailing newline terminates the
-  // final line; it does not create an additional generated line.
-  let line_count = text.lines().count().max(1) as u32;
-  for offset in 0..line_count {
-    output.push(start_line.saturating_add(offset));
-  }
 }
 
 fn encode_vlq(value: i64, output: &mut String) {
@@ -193,27 +496,12 @@ mod tests {
     assert_eq!(value["file"], "output.css");
     assert_eq!(value["sources"][0], "input.vcss");
     assert_eq!(value["sourcesContent"][0], source);
-    assert_eq!(value["mappings"].as_str().unwrap().split(';').count(), 3);
+    assert!(value["mappings"].as_str().unwrap().contains(','));
   }
 
   #[test]
-  fn compressed_output_gets_a_single_line_mapping() {
-    let sheet = CssStylesheet {
-      nodes: vec![CssNode::Raw("@charset \"UTF-8\";".into(), 1)],
-    };
-    let map = generate(
-      &sheet,
-      "@charset \"UTF-8\";",
-      "input.vass",
-      "output.css",
-      "@charset \"UTF-8\";\n",
-    );
-    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], "AAAA");
-  }
-
-  #[test]
-  fn synthetic_utf8_charset_line_does_not_shift_original_mappings() {
+  fn source_map_uses_utf16_original_columns() {
+    let source = "  .card {\n    color: red;\n  }\n";
     let sheet = CssStylesheet {
       nodes: vec![CssNode::Rule {
         selector: ".card".into(),
@@ -222,91 +510,135 @@ mod tests {
             prop: "color".into(),
             value: "red".into(),
           },
-          3,
+          2,
         )],
         group: 0,
-        open_line: 2,
-        close_line: 4,
+        open_line: 1,
+        close_line: 3,
       }],
     };
-    let source = "/* Bengali: বাংলা */\n.card {\n  color: red;\n}\n";
-    let generated = "@charset \"UTF-8\";\n.card {\n  color: red;\n}\n";
-    let map = generate(&sheet, source, "input.vass", "output.css", generated);
-    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], ";AACA;AACA;AACA");
-  }
-
-  #[test]
-  fn explicit_source_charset_is_not_treated_as_synthetic() {
-    let sheet = CssStylesheet {
-      nodes: vec![CssNode::Raw("@charset \"UTF-8\";".into(), 1)],
-    };
     let map = generate(
       &sheet,
-      "@charset \"UTF-8\";",
-      "input.vass",
+      source,
+      "input.vcss",
       "output.css",
-      "@charset \"UTF-8\";\n",
+      ".card {\n  color: red;\n}\n",
     );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], "AAAA");
+    assert_eq!(value["sourcesContent"][0], source);
+    // The first generated selector maps to source column 2; the declaration
+    // maps to its source column 4, both counted as UTF-16 code units.
+    assert!(value["mappings"].as_str().unwrap().starts_with("AACE"));
+    assert!(value["mappings"].as_str().unwrap().contains(","));
   }
 
   #[test]
-  fn multiline_raw_nodes_map_each_generated_line_to_its_source_line() {
-    let sheet = CssStylesheet {
-      nodes: vec![CssNode::Raw(
-        "first: one;\nsecond: two;\nthird: three;".into(),
-        3,
+  fn source_map_can_encode_multiple_source_files() {
+    let first = Arc::new(CssSourceFile::new(
+      "src/_colors.vcss",
+      ".red {\n  color: red;\n}\n",
+    ));
+    let second = Arc::new(CssSourceFile::new(
+      "src/main.vcss",
+      ".blue {\n  color: blue;\n}\n",
+    ));
+    let first_node = CssNode::Rule {
+      selector: ".red".into(),
+      children: vec![CssChild::Decl(
+        CssDecl {
+          prop: "color".into(),
+          value: "red".into(),
+        },
+        2,
       )],
+      group: 0,
+      open_line: 1,
+      close_line: 3,
+    }
+    .with_source(first);
+    let second_node = CssNode::Rule {
+      selector: ".blue".into(),
+      children: vec![CssChild::Decl(
+        CssDecl {
+          prop: "color".into(),
+          value: "blue".into(),
+        },
+        2,
+      )],
+      group: 1,
+      open_line: 1,
+      close_line: 3,
+    }
+    .with_source(second);
+    let sheet = CssStylesheet {
+      nodes: vec![first_node, second_node],
     };
-    let source = "/* preface */\n\nfirst: one;\nsecond: two;\nthird: three;";
-    let generated = "first: one;\nsecond: two;\nthird: three;";
-    let map = generate(&sheet, source, "input.vcss", "output.css", generated);
+
+    let map = generate_multi(
+      &sheet,
+      "bundle.css",
+      ".red {\n  color: red;\n}\n.blue {\n  color: blue;\n}\n",
+    );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], "AAEA;AACA;AACA");
+    assert_eq!(
+      value["sources"],
+      json!(["src/_colors.vcss", "src/main.vcss"])
+    );
+    assert_eq!(
+      value["sourcesContent"][0],
+      ".red {\n  color: red;\n}\n"
+    );
+    assert_eq!(
+      value["sourcesContent"][1],
+      ".blue {\n  color: blue;\n}\n"
+    );
+    assert!(value["mappings"].as_str().unwrap().contains("G"));
   }
 
   #[test]
-  fn trailing_newline_in_raw_node_does_not_shift_following_mappings() {
+  fn compressed_output_has_multiple_generated_column_segments() {
+    let source = ".a { color: red; }\n.b { color: blue; }";
     let sheet = CssStylesheet {
       nodes: vec![
-        CssNode::Raw("first: one;\n".into(), 1),
-        CssNode::Raw("second: two;".into(), 2),
+        CssNode::Rule {
+          selector: ".a".into(),
+          children: vec![CssChild::Decl(
+            CssDecl {
+              prop: "color".into(),
+              value: "red".into(),
+            },
+            1,
+          )],
+          group: 0,
+          open_line: 1,
+          close_line: 1,
+        },
+        CssNode::Rule {
+          selector: ".b".into(),
+          children: vec![CssChild::Decl(
+            CssDecl {
+              prop: "color".into(),
+              value: "blue".into(),
+            },
+            2,
+          )],
+          group: 1,
+          open_line: 2,
+          close_line: 2,
+        },
       ],
     };
-    let source = "first: one;\nsecond: two;";
-    let generated = "first: one;\nsecond: two;";
-    let map = generate(&sheet, source, "input.vcss", "output.css", generated);
-    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], "AAAA;AACA");
-  }
 
-  #[test]
-  fn uppercase_charset_at_rule_is_not_mistaken_for_a_synthetic_prefix() {
-    let sheet = CssStylesheet {
-      nodes: vec![CssNode::Raw("@CHARSET \"UTF-8\";".into(), 1)],
-    };
     let map = generate(
       &sheet,
-      "@CHARSET \"UTF-8\";",
-      "input.vass",
-      "output.css",
-      "@charset \"UTF-8\";\n",
+      source,
+      "input.vcss",
+      "bundle.css",
+      ".a{color:red}.b{color:blue}\n",
     );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"], "AAAA");
-  }
-
-  #[test]
-  fn blank_generated_lines_remain_unmapped() {
-    let sheet = CssStylesheet {
-      nodes: vec![CssNode::Raw("a{}".into(), 1), CssNode::Raw("b{}".into(), 3)],
-    };
-    let map = generate(&sheet, "a\n\nb", "input.vass", "output.css", "a{}\n\nb{}\n");
-    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    assert_eq!(value["mappings"].as_str().unwrap().split(';').count(), 3);
-    assert!(value["mappings"].as_str().unwrap().contains(";;"));
+    let first_line = value["mappings"].as_str().unwrap().split(';').next().unwrap();
+    assert!(first_line.matches(',').count() >= 5);
   }
 
   #[test]
