@@ -70,12 +70,20 @@ pub fn generate(
   .to_string()
 }
 
+fn is_charset_rule(text: &str) -> bool {
+  text
+    .trim_start()
+    .split(|character: char| character.is_whitespace() || character == ';')
+    .next()
+    .is_some_and(|name| name.eq_ignore_ascii_case("@charset"))
+}
+
 fn contains_charset(nodes: &[CssNode]) -> bool {
   nodes.iter().any(|node| match node {
     CssNode::AtRule { header, nodes, .. } => {
-      header.trim_start().starts_with("@charset") || contains_charset(nodes)
+      is_charset_rule(header) || contains_charset(nodes)
     }
-    CssNode::Raw(text, _) => text.trim_start().starts_with("@charset"),
+    CssNode::Raw(text, _) => is_charset_rule(text),
     CssNode::Rule { .. } | CssNode::Comment(_, _) => false,
   })
 }
@@ -121,7 +129,9 @@ fn collect_child_lines(children: &[CssChild], output: &mut Vec<u32>) {
 }
 
 fn collect_comment_lines(text: &str, start_line: u32, output: &mut Vec<u32>) {
-  let line_count = text.matches('\n').count() as u32 + 1;
+  // Match generated-text line iteration: a trailing newline terminates the
+  // final line; it does not create an additional generated line.
+  let line_count = text.lines().count().max(1) as u32;
   for offset in 0..line_count {
     output.push(start_line.saturating_add(offset));
   }
@@ -251,6 +261,37 @@ mod tests {
     let map = generate(&sheet, source, "input.vcss", "output.css", generated);
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
     assert_eq!(value["mappings"], "AAEA;AACA;AACA");
+  }
+
+  #[test]
+  fn trailing_newline_in_raw_node_does_not_shift_following_mappings() {
+    let sheet = CssStylesheet {
+      nodes: vec![
+        CssNode::Raw("first: one;\n".into(), 1),
+        CssNode::Raw("second: two;".into(), 2),
+      ],
+    };
+    let source = "first: one;\nsecond: two;";
+    let generated = "first: one;\nsecond: two;";
+    let map = generate(&sheet, source, "input.vcss", "output.css", generated);
+    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+    assert_eq!(value["mappings"], "AAAA;AACA");
+  }
+
+  #[test]
+  fn uppercase_charset_at_rule_is_not_mistaken_for_a_synthetic_prefix() {
+    let sheet = CssStylesheet {
+      nodes: vec![CssNode::Raw("@CHARSET \"UTF-8\";".into(), 1)],
+    };
+    let map = generate(
+      &sheet,
+      "@CHARSET \"UTF-8\";",
+      "input.vass",
+      "output.css",
+      "@charset \"UTF-8\";\n",
+    );
+    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+    assert_eq!(value["mappings"], "AAAA");
   }
 
   #[test]
