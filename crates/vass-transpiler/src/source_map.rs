@@ -38,7 +38,12 @@ pub fn generate(
       .map(|node| node.with_source(source.clone()))
       .collect(),
   };
-  generate_multi(&tagged, output_name, generated_css)
+  generate_multi_with_sources(
+    &tagged,
+    std::slice::from_ref(&source),
+    output_name,
+    generated_css,
+  )
 }
 
 /// Generate a Source Map v3 document for CSS emitted from one or more files.
@@ -47,6 +52,23 @@ pub fn generate(
 /// Original columns and generated columns are encoded as UTF-16 code units,
 /// as required by source-map consumers in JavaScript tooling.
 pub fn generate_multi(sheet: &CssStylesheet, output_name: &str, generated_css: &str) -> String {
+  generate_multi_with_sources(sheet, &[], output_name, generated_css)
+}
+
+/// Generate a multi-source map while retaining source files even when they
+/// emit no CSS (for example, an empty entry stylesheet).
+pub fn generate_multi_with_sources(
+  sheet: &CssStylesheet,
+  additional_sources: &[Arc<CssSourceFile>],
+  output_name: &str,
+  generated_css: &str,
+) -> String {
+  let mut sources: Vec<Arc<CssSourceFile>> = Vec::new();
+  for source in additional_sources {
+    register_source(&mut sources, source.clone());
+  }
+  collect_source_files(&sheet.nodes, &mut sources);
+
   let mut collected = Vec::new();
   let mut generated_cursor = 0usize;
   for node in &sheet.nodes {
@@ -59,14 +81,13 @@ pub fn generate_multi(sheet: &CssStylesheet, output_name: &str, generated_css: &
     );
   }
 
-  let mut sources: Vec<Arc<CssSourceFile>> = Vec::new();
   let mut indexed = Vec::with_capacity(collected.len());
   for mapping in collected {
     let source_index = sources
       .iter()
       .position(|source| source.name == mapping.source.name)
       .unwrap_or_else(|| {
-        sources.push(mapping.source.clone());
+        register_source(&mut sources, mapping.source.clone());
         sources.len() - 1
       });
     indexed.push((mapping, source_index as i64));
@@ -90,6 +111,53 @@ pub fn generate_multi(sheet: &CssStylesheet, output_name: &str, generated_css: &
     "mappings": mappings,
   })
   .to_string()
+}
+
+fn register_source(sources: &mut Vec<Arc<CssSourceFile>>, source: Arc<CssSourceFile>) {
+  if !sources.iter().any(|existing| existing.name == source.name) {
+    sources.push(source);
+  }
+}
+
+fn collect_source_files(nodes: &[CssNode], sources: &mut Vec<Arc<CssSourceFile>>) {
+  for node in nodes {
+    match node {
+      CssNode::SourceMapped { source, node } => {
+        register_source(sources, source.clone());
+        collect_source_files_in_node(node, sources);
+      }
+      CssNode::Rule { children, .. } => collect_child_source_files(children, sources),
+      CssNode::AtRule { children, nodes, .. } => {
+        collect_child_source_files(children, sources);
+        collect_source_files(nodes, sources);
+      }
+      CssNode::Comment(..) | CssNode::Raw(..) => {}
+    }
+  }
+}
+
+fn collect_source_files_in_node(node: &CssNode, sources: &mut Vec<Arc<CssSourceFile>>) {
+  match node {
+    CssNode::SourceMapped { source, node } => {
+      register_source(sources, source.clone());
+      collect_source_files_in_node(node, sources);
+    }
+    CssNode::Rule { children, .. } => collect_child_source_files(children, sources),
+    CssNode::AtRule { children, nodes, .. } => {
+      collect_child_source_files(children, sources);
+      collect_source_files(nodes, sources);
+    }
+    CssNode::Comment(..) | CssNode::Raw(..) => {}
+  }
+}
+
+fn collect_child_source_files(children: &[CssChild], sources: &mut Vec<Arc<CssSourceFile>>) {
+  for child in children {
+    if let CssChild::SourceMapped { source, child } = child {
+      register_source(sources, source.clone());
+      collect_child_source_files(std::slice::from_ref(child.as_ref()), sources);
+    }
+  }
 }
 
 fn collect_node(
