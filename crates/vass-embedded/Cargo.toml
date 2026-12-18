@@ -5,17 +5,16 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Embedded protocol for VASS CSS preprocessor"
-keywords = ["css", "preprocessor", "embedded", "protocol"]
+description = "Embeddable VASS CSS compiler API"
+keywords = ["css", "preprocessor", "embedded", "compiler"]
 categories = ["web-programming"]
 
 [dependencies]
 vass-core.workspace = true
+vass-parser.workspace = true
 vass-evaluator.workspace = true
-vass-io.workspace = true
+vass-transpiler.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
-serde.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true
