@@ -513,6 +513,36 @@ mod tests {
   }
 
   #[test]
+  fn generated_and_original_columns_count_emoji_as_two_utf16_units() {
+    let source = "/* 😀 */ .card { color: red; }";
+    let sheet = CssStylesheet {
+      nodes: vec![CssNode::Rule {
+        selector: ".card".into(),
+        children: vec![CssChild::Decl(
+          CssDecl {
+            prop: "color".into(),
+            value: "red".into(),
+          },
+          1,
+        )],
+        group: 0,
+        open_line: 1,
+        close_line: 1,
+      }],
+    };
+    let map = generate(
+      &sheet,
+      source,
+      "input.vcss",
+      "output.css",
+      "/* 😀 */ .card { color: red; }",
+    );
+    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+    // "/* 😀 */ " occupies 8 UTF-16 code units, not 10 UTF-8 bytes.
+    assert!(value["mappings"].as_str().unwrap().starts_with("QAAQ"));
+  }
+
+  #[test]
   fn source_map_can_encode_multiple_source_files() {
     let first = Arc::new(CssSourceFile::new(
       "src/_colors.vcss",
