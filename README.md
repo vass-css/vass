@@ -33,7 +33,7 @@
 ---
 
 > [!IMPORTANT]
-> **VASS is under active development and is not production-ready yet.** It is not a drop-in replacement for Sass. Source maps are generated as Source Map v3 sidecars with line-level mappings, and an interactive REPL is implemented. Plugin execution is intentionally outside the supported VASS 1.x scope. There are currently no published crates.io/npm packages or GitHub Releases. Build the CLI from source and read the [production-readiness report](docs/development/production-readiness.md) before adopting VASS in a production workflow.
+> **VASS is under active development and is not production-ready yet.** It is not a drop-in replacement for Sass. Source maps currently provide single-source, line-level mappings only; the REPL is implemented for the documented/tested flows. Plugin execution is intentionally outside the supported VASS 1.x scope. No verified GitHub Release or public npm publication is available for the current remediation PR. Build from source and read the [production-readiness report](docs/development/production-readiness.md) before adopting VASS in a production workflow.
 
 ## 🌌 What is VASS?
 
@@ -60,7 +60,7 @@ The repository includes a command-line compiler, language-server implementation,
 </p>
 
 > [!IMPORTANT]
-> **VASS is actively developed but is NOT production-ready.** This dashboard includes remediation evidence for PR [#7](https://github.com/vass-css/vass/pull/7), commit [`d9f5331`](https://github.com/vass-css/vass/commit/d9f53318b5fb1ccfc7b3610eaa1b8da261de944b), verified by [CI run 50400319346](https://github.com/vass-css/vass/actions/runs/50400319346). That PR is still unmerged; its evidence must not be presented as a main-branch release.
+> **VASS is actively developed but is NOT production-ready.** This dashboard tracks PR [#7](https://github.com/vass-css/vass/pull/7), exact head [`3799acd`](https://github.com/vass-css/vass/commit/3799acd0e487b863bc571ed7ce72ee60548e722c), and [CI run 50405673891](https://github.com/vass-css/vass/actions/runs/50405673891). At the latest recorded observation, 15 CI jobs passed and the macOS ARM64 build remained queued; the overall CI workflow was not complete. PR #7 is unmerged, and its evidence is not evidence for `main` or a published release.
 >
 > The older Linux CLI artifact audit below is separately identified as historical evidence. A command appearing in help, source code, or a test does not by itself prove complete feature support.
 
