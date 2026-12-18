@@ -407,7 +407,12 @@ fn symbol_lsp_kind(k: SymbolKind) -> u32 {
 /// trailing newline. CRLF terminators are excluded from the returned text.
 pub fn line_text_at(source: &str, line: u32) -> Option<&str> {
   let raw_line = source.split('\n').nth(line as usize)?;
-  Some(raw_line.strip_suffix('\r').unwrap_or(raw_line))
+  let raw_line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+  if line == 0 {
+    Some(raw_line.strip_prefix('\u{feff}').unwrap_or(raw_line))
+  } else {
+    Some(raw_line)
+  }
 }
 
 /// Convert an LSP UTF-16 code-unit column into a UTF-8 byte offset.
@@ -616,6 +621,11 @@ mod tests {
     assert_eq!(selector["selectionRange"]["start"]["character"], 0);
     assert_eq!(selector["selectionRange"]["end"]["character"], 7);
     assert_eq!(selector["range"]["end"]["character"], 23);
+  }
+
+  #[test]
+  fn line_text_at_ignores_a_leading_utf8_bom() {
+    assert_eq!(line_text_at("\u{feff}😀 $accent;\n", 0), Some("😀 $accent;"));
   }
 
   #[test]
