@@ -65,20 +65,16 @@ impl Default for CompileOptions {
 /// The function runs the same parser, evaluator, module loader, and CSS
 /// renderer as the CLI. When `options.entry` is set, relative module
 /// references are resolved from that entry path.
-pub fn compile_string(
-  source: &str,
-  syntax: Syntax,
-  options: &CompileOptions,
-) -> Result<String> {
-  let sheet = vass_parser::parse(source, syntax)
-    .map_err(|error| Error::Parse(error.to_string()))?;
+pub fn compile_string(source: &str, syntax: Syntax, options: &CompileOptions) -> Result<String> {
+  let sheet =
+    vass_parser::parse(source, syntax).map_err(|error| Error::Parse(error.to_string()))?;
   let eval_options = EvalOptions {
     entry: options.entry.clone(),
     load_paths: options.load_paths.clone(),
     loader: None,
   };
-  let css = evaluate_with(&sheet, eval_options)
-    .map_err(|error| Error::Evaluation(error.to_string()))?;
+  let css =
+    evaluate_with(&sheet, eval_options).map_err(|error| Error::Evaluation(error.to_string()))?;
   Ok(render(&css, options.style))
 }
 
