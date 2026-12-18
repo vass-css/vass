@@ -127,7 +127,9 @@ fn collect_source_files(nodes: &[CssNode], sources: &mut Vec<Arc<CssSourceFile>>
         collect_source_files_in_node(node, sources);
       }
       CssNode::Rule { children, .. } => collect_child_source_files(children, sources),
-      CssNode::AtRule { children, nodes, .. } => {
+      CssNode::AtRule {
+        children, nodes, ..
+      } => {
         collect_child_source_files(children, sources);
         collect_source_files(nodes, sources);
       }
@@ -143,7 +145,9 @@ fn collect_source_files_in_node(node: &CssNode, sources: &mut Vec<Arc<CssSourceF
       collect_source_files_in_node(node, sources);
     }
     CssNode::Rule { children, .. } => collect_child_source_files(children, sources),
-    CssNode::AtRule { children, nodes, .. } => {
+    CssNode::AtRule {
+      children, nodes, ..
+    } => {
       collect_child_source_files(children, sources);
       collect_source_files(nodes, sources);
     }
