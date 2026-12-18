@@ -3,7 +3,7 @@
 - `crates/vass-core`: shared ASTs, values, and diagnostics.
 - `crates/vass-parser`: lexing, parsing, syntax detection, and balance checks.
 - `crates/vass-evaluator`: evaluation and built-in modules.
-- `crates/vass-transpiler`: CSS output; source maps are not implemented yet.
+- `crates/vass-transpiler`: CSS serialization and Source Map v3 generation with line-level mappings.
 - `crates/vass-io`: file loading and compilation orchestration.
 - `crates/vass-linter` and `crates/vass-fmt`: linting and formatting libraries.
 - `crates/vass-lsp`: language-server functionality.
