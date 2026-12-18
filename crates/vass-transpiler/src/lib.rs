@@ -71,13 +71,13 @@ mod tests {
   fn render_does_not_duplicate_case_insensitive_charset() {
     let sheet = CssStylesheet {
       nodes: vec![
-        CssNode::Raw("@CHARSET \\"UTF-8\\";".to_string(), 1),
+        CssNode::Raw("@CHARSET \"UTF-8\";".to_string(), 1),
         CssNode::Comment("/* বাংলা */".to_string(), 2),
       ],
     };
     let result = render(&sheet, OutputStyle::Expanded);
-    assert!(result.starts_with("@CHARSET \\"UTF-8\\";"));
-    assert!(!result.starts_with("@charset \\"UTF-8\\";\\n@CHARSET"));
+    assert!(result.starts_with("@CHARSET \"UTF-8\";"));
+    assert!(!result.starts_with("@charset \"UTF-8\";\n@CHARSET"));
   }
 
   #[test]
@@ -89,7 +89,7 @@ mod tests {
       ],
     };
     let result = render(&sheet, OutputStyle::Expanded);
-    assert!(result.starts_with("@charset \\"UTF-8\\";\\n"));
+    assert!(result.starts_with("@charset \"UTF-8\";\n"));
   }
 
   #[test]

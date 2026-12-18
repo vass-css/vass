@@ -41,8 +41,8 @@ fn main() {
 
   let started = Instant::now();
   for _ in 0..ITERATIONS {
-    let sheet = parse(black_box(SMALL_STYLESHEET), Syntax::Braces)
-      .expect("benchmark stylesheet must parse");
+    let sheet =
+      parse(black_box(SMALL_STYLESHEET), Syntax::Braces).expect("benchmark stylesheet must parse");
     let css = evaluate(&sheet).expect("benchmark stylesheet must evaluate");
     black_box(render(&css, OutputStyle::Compressed));
   }
