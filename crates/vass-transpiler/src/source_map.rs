@@ -160,7 +160,7 @@ fn encode_vlq(value: i64, output: &mut String) {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use vass_core::ast::css::{CssDecl, CssNode};
+  use vass_core::ast::css::{CssChild, CssDecl, CssNode};
 
   #[test]
   fn generates_a_v3_map_with_embedded_source() {
@@ -217,7 +217,13 @@ mod tests {
     let sheet = CssStylesheet {
       nodes: vec![CssNode::Rule {
         selector: ".card".into(),
-        children: vec![CssNode::Raw("color: red;".into(), 3)],
+        children: vec![CssChild::Decl(
+          CssDecl {
+            prop: "color".into(),
+            value: "red".into(),
+          },
+          3,
+        )],
         group: 0,
         open_line: 2,
         close_line: 4,

@@ -147,7 +147,7 @@ fn compile_file_internal(
         css_with_map.push_str(&map_reference);
         css_with_map.push_str(" */\n");
 
-        write_output_pair(path, &css_with_map, &map_path, map.as_bytes())?;
+        write_output_pair(path, css_with_map.as_bytes(), &map_path, map.as_bytes())?;
         Ok(css_with_map.len())
       } else {
         std::fs::write(path, &rendered)?;
