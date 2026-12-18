@@ -907,7 +907,10 @@ mod tests {
       "stale change must not publish new diagnostics"
     );
     assert_eq!(
-      diagnostics[0]["params"]["diagnostics"].as_array().unwrap().len(),
+      diagnostics[0]["params"]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
   }
