@@ -736,7 +736,10 @@ fn imported_source_map_wrappers_preserve_extend_and_placeholder_semantics() {
     !out.contains("%shared"),
     "placeholder rules imported from another source must still be removed: {out}"
   );
-  assert!(out.contains("color: red;"), "imported declarations must remain: {out}");
+  assert!(
+    out.contains("color: red;"),
+    "imported declarations must remain: {out}"
+  );
   std::fs::remove_dir_all(&dir).ok();
 }
 
