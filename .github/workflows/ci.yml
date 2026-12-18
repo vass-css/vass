@@ -172,6 +172,7 @@ jobs:
             node scripts/verify-multi-source-map-consumer.cjs \
               "$multi_css.map" "$multi_css" \
               "tests/fixtures/source-map-multi/src/_tokens.vcss" \
+              "tests/fixtures/source-map-multi/src/_forwarder.vcss" \
               "tests/fixtures/source-map-multi/src/legacy.vcss" \
               "tests/fixtures/source-map-multi/src/main.vcss"
 
