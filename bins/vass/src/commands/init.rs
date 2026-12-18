@@ -1,33 +1,45 @@
 //! Init command
 
-use clap::Args as ClapArgs;
-use std::fs;
-use std::path::Path;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
-/// Initialize a new VASS project
+use clap::Args as ClapArgs;
+
+/// Initialize a new VASS project.
 #[derive(ClapArgs, Debug)]
 pub struct Args {
-  /// Project name
+  /// Project directory to create or initialize.
   #[arg(value_name = "NAME")]
   pub name: String,
 
-  /// Use VCSS-style syntax (.vcss) instead of indented (.vass)
+  /// Use VCSS-style syntax (.vcss) instead of indented (.vass).
   #[arg(long)]
   pub vcss: bool,
 }
 
-/// Run the init command
+/// Run the init command.
 pub async fn run(args: Args) -> anyhow::Result<()> {
-  let project_path = Path::new(&args.name);
+  if args.name.trim().is_empty() {
+    anyhow::bail!("project directory cannot be empty");
+  }
 
-  // Create project directory
-  fs::create_dir_all(project_path)?;
+  let project_path = Path::new(&args.name);
+  let extension = if args.vcss { "vcss" } else { "vass" };
+  let main_file = project_path
+    .join("src")
+    .join(format!("main.{extension}"));
+
+  // Refuse to overwrite a user's existing entry stylesheet.
+  if main_file.exists() {
+    anyhow::bail!(
+      "refusing to overwrite existing project file '{}'",
+      main_file.display()
+    );
+  }
+
   fs::create_dir_all(project_path.join("src"))?;
   fs::create_dir_all(project_path.join("dist"))?;
-
-  // Create main file
-  let ext = if args.vcss { "vcss" } else { "vass" };
-  let main_file = project_path.join("src").join(format!("main.{}", ext));
 
   let content = if args.vcss {
     r#"// Main VASS stylesheet
@@ -67,59 +79,144 @@ body
     .replace("{name}", &args.name)
   };
 
-  fs::write(main_file, content)?;
+  // create_new protects existing files even if another process creates the
+  // destination after the initial existence check.
+  let mut file = OpenOptions::new()
+    .write(true)
+    .create_new(true)
+    .open(&main_file)
+    .map_err(|error| {
+      if error.kind() == std::io::ErrorKind::AlreadyExists {
+        anyhow::anyhow!(
+          "refusing to overwrite existing project file '{}'",
+          main_file.display()
+        )
+      } else {
+        anyhow::anyhow!(error)
+      }
+    })?;
 
-  // Create vass.toml config
-  let config = format!(
-    r#"[project]
-name = "{}"
-version = "0.1.0"
+  if let Err(error) = file.write_all(content.as_bytes()) {
+    drop(file);
+    let _ = fs::remove_file(&main_file);
+    return Err(error.into());
+  }
 
-[compile]
-input = "src/main.{}"
-output = "dist/main.css"
-style = "expanded"
-source-map = true
-"#,
-    args.name, ext
-  );
-
-  fs::write(project_path.join("vass.toml"), config)?;
-
-  println!("Created project '{}' at ./{}", args.name, args.name);
+  println!("Created project '{}' at {}", args.name, project_path.display());
   println!();
   println!("Next steps:");
-  println!("  cd {}", args.name);
-  println!("  vass compile");
+  println!("  cd \"{}\"", args.name);
+  println!("  {}", compile_command(extension));
 
   Ok(())
+}
+
+fn compile_command(extension: &str) -> String {
+  format!("vass compile src/main.{extension} --output dist/main.css")
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  use tempfile::tempdir;
+  use vass_transpiler::OutputStyle;
 
-  #[tokio::test]
-  async fn test_init_run_vass() {
-    let result = run(Args {
-      name: "test_init_project_vass".to_string(),
-      vcss: false,
-    })
-    .await;
-    assert!(result.is_ok());
-    // Clean up
-    let _ = std::fs::remove_dir_all("test_init_project_vass");
+  fn compile_generated_project(project_path: &Path, extension: &str) {
+    let input = project_path.join("src").join(format!("main.{extension}"));
+    let output = project_path.join("dist").join("main.css");
+
+    let bytes =
+      super::super::compile::compile_file(&input, Some(&output), OutputStyle::Expanded)
+        .expect("generated project stylesheet should compile");
+    assert!(bytes > 0);
+
+    let css = fs::read_to_string(output).expect("generated CSS should exist");
+    assert!(css.contains("body {"), "{css}");
+    assert!(css.contains("padding: 1rem;"), "{css}");
   }
 
   #[tokio::test]
-  async fn test_init_run_vcss() {
-    let result = run(Args {
-      name: "test_init_project_vcss".to_string(),
+  async fn init_creates_a_vass_project_that_compiles() {
+    let temp = tempdir().expect("temporary directory");
+    let project_path = temp.path().join("vass-project");
+
+    run(Args {
+      name: project_path.display().to_string(),
+      vcss: false,
+    })
+    .await
+    .expect("init should create a VASS project");
+
+    assert!(project_path.join("src/main.vass").is_file());
+    assert!(project_path.join("dist").is_dir());
+    assert!(
+      !project_path.join("vass.toml").exists(),
+      "init must not generate an unsupported configuration file"
+    );
+
+    compile_generated_project(&project_path, "vass");
+    assert_eq!(
+      compile_command("vass"),
+      "vass compile src/main.vass --output dist/main.css"
+    );
+  }
+
+  #[tokio::test]
+  async fn init_creates_a_vcss_project_that_compiles() {
+    let temp = tempdir().expect("temporary directory");
+    let project_path = temp.path().join("vcss-project");
+
+    run(Args {
+      name: project_path.display().to_string(),
       vcss: true,
     })
+    .await
+    .expect("init should create a VCSS project");
+
+    assert!(project_path.join("src/main.vcss").is_file());
+    assert!(project_path.join("dist").is_dir());
+    assert!(
+      !project_path.join("vass.toml").exists(),
+      "init must not generate an unsupported configuration file"
+    );
+
+    compile_generated_project(&project_path, "vcss");
+    assert_eq!(
+      compile_command("vcss"),
+      "vass compile src/main.vcss --output dist/main.css"
+    );
+  }
+
+  #[tokio::test]
+  async fn init_refuses_to_overwrite_an_existing_entry_file() {
+    let temp = tempdir().expect("temporary directory");
+    let project_path = temp.path().join("existing-project");
+    let source_dir = project_path.join("src");
+    let main_file = source_dir.join("main.vass");
+    fs::create_dir_all(&source_dir).expect("source directory");
+    fs::write(&main_file, "user-owned content").expect("existing source file");
+
+    let result = run(Args {
+      name: project_path.display().to_string(),
+      vcss: false,
+    })
     .await;
-    assert!(result.is_ok());
-    // Clean up
-    let _ = std::fs::remove_dir_all("test_init_project_vcss");
+
+    assert!(result.is_err());
+    assert_eq!(
+      fs::read_to_string(main_file).expect("existing file should remain"),
+      "user-owned content"
+    );
+  }
+
+  #[tokio::test]
+  async fn init_rejects_an_empty_project_directory_argument() {
+    let result = run(Args {
+      name: "   ".to_string(),
+      vcss: false,
+    })
+    .await;
+
+    assert!(result.is_err());
   }
 }
