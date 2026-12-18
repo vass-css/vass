@@ -619,7 +619,8 @@ mod tests {
 
   #[test]
   fn document_symbol_selector_ranges_use_utf16_columns() {
-    let idx = analyze(".card { content: \"😀\"; color: red; }\n");
+    let source_line = ".card { content: \"😀\"; color: red; }";
+    let idx = analyze(&format!("{source_line}\n"));
     let selector = idx
       .doc_symbols
       .iter()
@@ -627,7 +628,10 @@ mod tests {
       .unwrap();
     assert_eq!(selector["selectionRange"]["start"]["character"], 0);
     assert_eq!(selector["selectionRange"]["end"]["character"], 5);
-    assert_eq!(selector["range"]["end"]["character"], 36);
+    assert_eq!(
+      selector["range"]["end"]["character"],
+      source_line.encode_utf16().count() as u64
+    );
   }
 
   #[test]
