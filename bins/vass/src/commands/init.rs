@@ -27,13 +27,16 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
   let project_path = Path::new(&args.name);
   let extension = if args.vcss { "vcss" } else { "vass" };
   let main_file = project_path.join("src").join(format!("main.{extension}"));
+  let config_file = project_path.join("vass.toml");
 
-  // Refuse to overwrite a user's existing entry stylesheet.
-  if main_file.exists() {
-    anyhow::bail!(
-      "refusing to overwrite existing project file '{}'",
-      main_file.display()
-    );
+  // Refuse to overwrite any project-owned file.
+  for existing in [&main_file, &config_file] {
+    if existing.exists() {
+      anyhow::bail!(
+        "refusing to overwrite existing project file '{}'",
+        existing.display()
+      );
+    }
   }
 
   fs::create_dir_all(project_path.join("src"))?;
@@ -77,27 +80,30 @@ body
     .replace("{name}", &args.name)
   };
 
-  // create_new protects existing files even if another process creates the
-  // destination after the initial existence check.
-  let mut file = OpenOptions::new()
-    .write(true)
-    .create_new(true)
-    .open(&main_file)
-    .map_err(|error| {
-      if error.kind() == std::io::ErrorKind::AlreadyExists {
-        anyhow::anyhow!(
-          "refusing to overwrite existing project file '{}'",
-          main_file.display()
-        )
-      } else {
-        anyhow::anyhow!(error)
-      }
-    })?;
+  write_new_file(&main_file, &content)?;
 
-  if let Err(error) = file.write_all(content.as_bytes()) {
-    drop(file);
+  // Keep the scaffold's project metadata and suggested compile settings, but
+  // do not enable source maps: VASS 1.0 does not implement them yet. The CLI
+  // does not automatically consume vass.toml, so the next-step command below
+  // passes the input and output paths explicitly.
+  let config = format!(
+    r#"# Project metadata and suggested compile settings.
+# The VASS 1.0 CLI does not automatically load this file.
+[project]
+name = "{}"
+version = "0.1.0"
+
+[compile]
+input = "src/main.{}"
+output = "dist/main.css"
+style = "expanded"
+"#,
+    args.name, extension
+  );
+
+  if let Err(error) = write_new_file(&config_file, &config) {
     let _ = fs::remove_file(&main_file);
-    return Err(error.into());
+    return Err(error);
   }
 
   println!(
@@ -110,6 +116,30 @@ body
   println!("  cd \"{}\"", args.name);
   println!("  {}", compile_command(extension));
 
+  Ok(())
+}
+
+fn write_new_file(path: &Path, content: &str) -> anyhow::Result<()> {
+  let mut file = OpenOptions::new()
+    .write(true)
+    .create_new(true)
+    .open(path)
+    .map_err(|error| {
+      if error.kind() == std::io::ErrorKind::AlreadyExists {
+        anyhow::anyhow!(
+          "refusing to overwrite existing project file '{}'",
+          path.display()
+        )
+      } else {
+        anyhow::anyhow!(error)
+      }
+    })?;
+
+  if let Err(error) = file.write_all(content.as_bytes()) {
+    drop(file);
+    let _ = fs::remove_file(path);
+    return Err(error.into());
+  }
   Ok(())
 }
 
@@ -150,10 +180,11 @@ mod tests {
 
     assert!(project_path.join("src/main.vass").is_file());
     assert!(project_path.join("dist").is_dir());
-    assert!(
-      !project_path.join("vass.toml").exists(),
-      "init must not generate an unsupported configuration file"
-    );
+    let config =
+      fs::read_to_string(project_path.join("vass.toml")).expect("project config template exists");
+    assert!(config.contains("input = \"src/main.vass\""));
+    assert!(config.contains("output = \"dist/main.css\""));
+    assert!(!config.contains("source-map"));
 
     compile_generated_project(&project_path, "vass");
     assert_eq!(
@@ -176,15 +207,41 @@ mod tests {
 
     assert!(project_path.join("src/main.vcss").is_file());
     assert!(project_path.join("dist").is_dir());
-    assert!(
-      !project_path.join("vass.toml").exists(),
-      "init must not generate an unsupported configuration file"
-    );
+    let config =
+      fs::read_to_string(project_path.join("vass.toml")).expect("project config template exists");
+    assert!(config.contains("input = \"src/main.vcss\""));
+    assert!(config.contains("output = \"dist/main.css\""));
+    assert!(!config.contains("source-map"));
 
     compile_generated_project(&project_path, "vcss");
     assert_eq!(
       compile_command("vcss"),
       "vass compile src/main.vcss --output dist/main.css"
+    );
+  }
+
+  #[tokio::test]
+  async fn init_refuses_to_overwrite_an_existing_config_file() {
+    let temp = tempdir().expect("temporary directory");
+    let project_path = temp.path().join("existing-config");
+    fs::create_dir_all(&project_path).expect("project directory");
+    let config_path = project_path.join("vass.toml");
+    fs::write(&config_path, "user-owned config").expect("existing config");
+
+    let result = run(Args {
+      name: project_path.display().to_string(),
+      vcss: false,
+    })
+    .await;
+
+    assert!(result.is_err());
+    assert_eq!(
+      fs::read_to_string(config_path).expect("existing config should remain"),
+      "user-owned config"
+    );
+    assert!(
+      !project_path.join("src/main.vass").exists(),
+      "init must not leave a partially generated entry file"
     );
   }
 
