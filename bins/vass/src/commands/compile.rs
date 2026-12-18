@@ -462,11 +462,7 @@ mod source_map_tests {
     let tokens = source_dir.join("_tokens.vcss");
     let legacy = source_dir.join("legacy.vcss");
     let input = source_dir.join("main.vcss");
-    std::fs::write(
-      &tokens,
-      "$accent: red;\n.token { color: $accent; }\n",
-    )
-    .unwrap();
+    std::fs::write(&tokens, "$accent: red;\n.token { color: $accent; }\n").unwrap();
     std::fs::write(&legacy, ".legacy { color: blue; }\n").unwrap();
     std::fs::write(
       &input,
@@ -480,7 +476,11 @@ mod source_map_tests {
       serde_json::from_slice(&std::fs::read(source_map_path(&output)).unwrap()).unwrap();
     let sources = map["sources"].as_array().unwrap();
 
-    assert_eq!(sources.len(), 3, "all three contributing files must be listed");
+    assert_eq!(
+      sources.len(),
+      3,
+      "all three contributing files must be listed"
+    );
     assert!(sources.iter().any(|s| s == "../src/_tokens.vcss"));
     assert!(sources.iter().any(|s| s == "../src/legacy.vcss"));
     assert!(sources.iter().any(|s| s == "../src/main.vcss"));
