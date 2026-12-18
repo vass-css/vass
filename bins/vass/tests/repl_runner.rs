@@ -55,7 +55,11 @@ fn indented_repl_submits_on_a_blank_line() {
     &["--indented"],
     ".card\n  color: red\n\n:quit\n",
   );
-  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
   let stdout = String::from_utf8_lossy(&output.stdout);
   assert!(stdout.contains(".card {"), "{stdout}");
   assert!(stdout.contains("color: red;"), "{stdout}");
