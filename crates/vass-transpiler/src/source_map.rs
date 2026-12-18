@@ -200,14 +200,7 @@ fn collect_node(
     }
     CssNode::Raw(text, line) => {
       if let Some(source) = inherited_source.as_ref() {
-        push_multiline_mapping(
-          text,
-          source,
-          *line,
-          generated_css,
-          generated_cursor,
-          output,
-        );
+        push_multiline_mapping(text, source, *line, generated_css, generated_cursor, output);
       }
     }
   }
@@ -270,14 +263,7 @@ fn collect_child(
     }
     CssChild::Comment(text, line) => {
       if let Some(source) = source.as_ref() {
-        push_multiline_mapping(
-          text,
-          source,
-          *line,
-          generated_css,
-          generated_cursor,
-          output,
-        );
+        push_multiline_mapping(text, source, *line, generated_css, generated_cursor, output);
       }
     }
   }
