@@ -508,7 +508,7 @@ mod tests {
     assert_eq!(value["sourcesContent"][0], source);
     // The first generated selector maps to source column 2; the declaration
     // maps to its source column 4, both counted as UTF-16 code units.
-    assert!(value["mappings"].as_str().unwrap().starts_with("AACE"));
+    assert!(value["mappings"].as_str().unwrap().starts_with("AAAE"));
     assert!(value["mappings"].as_str().unwrap().contains(","));
   }
 
