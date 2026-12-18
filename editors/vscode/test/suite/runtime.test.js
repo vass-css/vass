@@ -86,6 +86,87 @@ suite("VASS VS Code Runtime E2E", () => {
     );
   });
 
+  test("provides variable completion through the real language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const result = await vscode.commands.executeCommand(
+      "vscode.executeCompletionItemProvider",
+      document.uri,
+      new vscode.Position(1, 18),
+    );
+    const items = Array.isArray(result) ? result : result?.items ?? [];
+    assert.ok(
+      items.some((item) => (item.label?.label ?? item.label) === "$accent"),
+      "completion should include a variable declared in the open document",
+    );
+  });
+
+  test("provides variable hover documentation through the language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const result = await vscode.commands.executeCommand(
+      "vscode.executeHoverProvider",
+      document.uri,
+      new vscode.Position(1, 17),
+    );
+    const hovers = Array.isArray(result) ? result : result ? [result] : [];
+    const contents = hovers.flatMap((hover) =>
+      Array.isArray(hover.contents) ? hover.contents : [hover.contents],
+    );
+    const markdown = contents
+      .map((item) => (typeof item === "string" ? item : item?.value ?? ""))
+      .join("\n");
+    assert.ok(
+      markdown.includes("$accent: #e63946"),
+      "hover should show the variable declaration and value",
+    );
+  });
+
+  test("provides go-to-definition for a variable reference", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const result = await vscode.commands.executeCommand(
+      "vscode.executeDefinitionProvider",
+      document.uri,
+      new vscode.Position(1, 17),
+    );
+    const locations = Array.isArray(result) ? result : result ? [result] : [];
+    assert.ok(locations.length > 0, "definition provider should return a source location");
+    const range = locations[0].range ?? locations[0].targetSelectionRange;
+    assert.ok(range, "definition response should include a source range");
+    assert.equal(range.start.line, 0, "variable definition should point to its declaration");
+  });
+
+  test("provides document symbols through the language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const symbols = await vscode.commands.executeCommand(
+      "vscode.executeDocumentSymbolProvider",
+      document.uri,
+    );
+    assert.ok(Array.isArray(symbols), "document symbol provider should return an array");
+    assert.ok(
+      symbols.some((symbol) => symbol.name === ".card"),
+      "document symbols should contain the stylesheet selector",
+    );
+  });
+
   test("provides document formatting through the language server", async () => {
     const document = await vscode.workspace.openTextDocument({
       language: "vass",
