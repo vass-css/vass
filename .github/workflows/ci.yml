@@ -179,7 +179,7 @@ jobs:
 
       - name: Install VS Code test runner
         working-directory: editors/vscode
-        run: npm install --no-save --package-lock=false @vscode/test-electron@2.5.2
+        run: npm install --no-save --package-lock=false @vscode/test-electron@2.5.2 mocha@10.8.2
 
       - name: Run VS Code extension-host tests
         working-directory: editors/vscode
