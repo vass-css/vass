@@ -1,5 +1,5 @@
-@use "tokens";
+@use "forwarder";
 @import "legacy.vcss";
 .main {
-  color: tokens.$accent;
+  color: forwarder.$accent;
 }
