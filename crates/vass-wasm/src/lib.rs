@@ -16,19 +16,26 @@ use vass_parser::{Syntax, parse};
 use vass_transpiler::{OutputStyle, render};
 use wasm_bindgen::prelude::*;
 
-/// Internal compile function: parse (braces first, then indented), evaluate,
-/// and render with the given output style.
+/// Internal compile function: select syntax from the source form, parse,
+/// evaluate, and render with the given output style.
 fn compile_inner(source: &str, output_style: OutputStyle) -> Result<String, Error> {
-  // Try brace syntax first, then indented syntax.
-  let sheet = parse(source, Syntax::Braces).or_else(|_| parse(source, Syntax::Indented))?;
+  // In the absence of a filename, braces are the reliable syntax marker.
+  // Indented VASS intentionally has no braces, and the brace parser may
+  // otherwise accept it as an empty stylesheet without reporting an error.
+  let syntax = if source.contains('{') || source.contains('}') {
+    Syntax::Braces
+  } else {
+    Syntax::Indented
+  };
+  let sheet = parse(source, syntax)?;
   let css = vass_evaluator::evaluate_stylesheet(&sheet)?;
   Ok(render(&css, output_style))
 }
 
 /// Compile VASS source to CSS using expanded output style.
 ///
-/// The syntax is auto-detected: brace syntax (`.vcss`) is tried first,
-/// falling back to indented syntax (`.vass`).
+/// The syntax is auto-detected: brace syntax (`.vcss`) is selected when the
+/// source contains braces; otherwise indented syntax (`.vass`) is selected.
 #[wasm_bindgen]
 pub fn compile(source: &str) -> Result<String, JsValue> {
   compile_inner(source, OutputStyle::Expanded).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -37,8 +44,7 @@ pub fn compile(source: &str) -> Result<String, JsValue> {
 /// Compile VASS source to CSS with a specific output style.
 ///
 /// `style` must be `"expanded"` or `"compressed"`.
-/// The syntax is auto-detected: brace syntax (`.vcss`) is tried first,
-/// falling back to indented syntax (`.vass`).
+/// The syntax is auto-detected from the source's brace delimiters.
 #[wasm_bindgen]
 pub fn compile_with_style(source: &str, style: &str) -> Result<String, JsValue> {
   let output_style = match style {
@@ -150,7 +156,7 @@ mod browser_runtime_tests {
   #[wasm_bindgen_test]
   fn browser_compiles_indented_stylesheets() {
     let css = compile(".card\n  color: red\n").unwrap();
-    assert!(css.contains("color: red"));
+    assert_eq!(css, ".card {\n  color: red;\n}\n");
   }
 
   #[wasm_bindgen_test]
