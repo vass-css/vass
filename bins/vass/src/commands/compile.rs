@@ -20,8 +20,8 @@ pub struct Args {
   #[arg(short, long, value_name = "OUTPUT")]
   pub output: Option<String>,
 
-  /// Generate source map
-  #[arg(long)]
+  /// Generate a Source Map v3 sidecar (line-level mappings)
+  #[arg(long, help = "Generate a Source Map v3 sidecar (line-level mappings)")]
   pub source_map: bool,
 
   /// Minify output
