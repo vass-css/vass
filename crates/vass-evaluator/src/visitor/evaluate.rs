@@ -9,8 +9,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
-use vass_core::ast::css::{CssChild, CssDecl, CssNode, CssStylesheet};
+use vass_core::ast::css::{CssChild, CssDecl, CssNode, CssSourceFile, CssStylesheet};
 use vass_core::ast::input::expression::{BinaryOp, CallArg, Expr, Param, StrPart, UnaryOp};
 use vass_core::ast::input::statement::{IfChain, Statement, Stylesheet, UseRule};
 use vass_core::error::{Error, FixKind, Result};
@@ -1194,6 +1195,11 @@ impl Evaluator {
       let syntax = vass_parser::detect_syntax(&canonical);
       let sheet = vass_parser::parse(&source, syntax)
         .map_err(|e| e.with_file(canonical.display().to_string()))?;
+      let source_file = Arc::new(CssSourceFile::new(
+        canonical.display().to_string(),
+        source.clone(),
+      ));
+      let out_start = out.len();
       self.current_file.push(canonical.clone());
       self.import_nesting += 1;
       // @import splices the file into the importing scope: variables
@@ -1203,7 +1209,14 @@ impl Evaluator {
       self.import_nesting -= 1;
       self.current_file.pop();
       let sub = result?;
-      children.extend(sub);
+      for node in &mut out[out_start..] {
+        let original = std::mem::replace(node, CssNode::Raw(String::new(), 0));
+        *node = original.with_source(source_file.clone());
+      }
+      children.extend(
+        sub.into_iter()
+          .map(|child| child.with_source(source_file.clone())),
+      );
     }
     Ok(())
   }
@@ -2831,13 +2844,21 @@ impl Evaluator {
 
     compile_result?;
 
-    let mut module = Module {
+    let source_file = Arc::new(CssSourceFile::new(
+      canonical.display().to_string(),
+      source.clone(),
+    ));
+    let module_nodes = module_css
+      .into_iter()
+      .chain(nodes)
+      .map(|node| node.with_source(source_file.clone()))
+      .collect();
+    let module = Module {
       variables: module_env.global_variables(),
       functions: module_env.global_functions(),
       mixins: module_env.global_mixins(),
-      nodes: module_css,
+      nodes: module_nodes,
     };
-    module.nodes.extend(nodes);
     let rc = Rc::new(module);
     self.module_cache.insert(canonical, rc.clone());
     Ok(rc)
