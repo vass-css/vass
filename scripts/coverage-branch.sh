@@ -16,4 +16,6 @@ CARGO_TARGET_DIR=target/coverage/branch-target \
   --workspace --locked \
   --output-path target/coverage/branch.lcov
 
+bash ./scripts/check-coverage.sh branch target/coverage/branch.lcov
+
 echo "==> nightly branch coverage complete (see target/coverage/branch.lcov)"
