@@ -3,8 +3,11 @@
 //! Reads a `.vass`/`.vcss` file, parses, evaluates and writes CSS.
 //! The core pipeline is exposed as [`compile_file`] so `watch` can reuse it.
 
-use std::io::IsTerminal;
-use std::path::{Path, PathBuf};
+use std::ffi::OsString;
+use std::fs::OpenOptions;
+use std::io::{IsTerminal, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use clap::Args as ClapArgs;
 use vass_transpiler::OutputStyle;
@@ -76,7 +79,7 @@ pub fn compile_file(
 }
 
 /// Compile a stylesheet and write a Source Map v3 sidecar next to the CSS.
-fn compile_file_with_source_map(
+pub(crate) fn compile_file_with_source_map(
   input: &Path,
   output: &Path,
   style: OutputStyle,
@@ -116,11 +119,8 @@ fn compile_file_internal(
       }
 
       if include_source_map {
-        let map_path = PathBuf::from(format!("{}.map", path.to_string_lossy()));
-        let source_name = input
-          .file_name()
-          .map(|name| name.to_string_lossy().into_owned())
-          .unwrap_or_else(|| input.to_string_lossy().into_owned());
+        let map_path = source_map_path(path);
+        let source_name = relative_source_name(input, path)?;
         let output_name = path
           .file_name()
           .map(|name| name.to_string_lossy().into_owned())
@@ -132,10 +132,12 @@ fn compile_file_internal(
           &output_name,
           &rendered,
         );
-        let map_reference = map_path
-          .file_name()
-          .map(|name| name.to_string_lossy().into_owned())
-          .unwrap_or_else(|| map_path.to_string_lossy().into_owned());
+        let map_reference = path_url_component(
+          &map_path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| map_path.to_string_lossy().into_owned()),
+        );
 
         let mut css_with_map = rendered;
         if !css_with_map.is_empty() && !css_with_map.ends_with('\n') {
@@ -145,11 +147,7 @@ fn compile_file_internal(
         css_with_map.push_str(&map_reference);
         css_with_map.push_str(" */\n");
 
-        std::fs::write(&map_path, map)?;
-        if let Err(error) = std::fs::write(path, &css_with_map) {
-          let _ = std::fs::remove_file(&map_path);
-          return Err(error.into());
-        }
+        write_output_pair(path, &css_with_map, &map_path, map.as_bytes())?;
         Ok(css_with_map.len())
       } else {
         std::fs::write(path, &rendered)?;
@@ -161,6 +159,191 @@ fn compile_file_internal(
       Ok(rendered.len())
     }
   }
+}
+
+static OUTPUT_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Append the .map suffix without converting a possibly non-UTF-8 path to text.
+fn source_map_path(output: &Path) -> PathBuf {
+  let mut path: OsString = output.as_os_str().to_os_string();
+  path.push(".map");
+  PathBuf::from(path)
+}
+
+/// Percent-encode a path for a source map URL. Slashes remain separators.
+fn path_url_component(value: &str) -> String {
+  let mut encoded = String::with_capacity(value.len());
+  for byte in value.bytes() {
+    if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/' | b':') {
+      encoded.push(byte as char);
+    } else {
+      encoded.push_str(&format!("%{byte:02X}"));
+    }
+  }
+  encoded
+}
+
+/// Resolve the source relative to the CSS/map directory so nested inputs map
+/// correctly (for example ../src/main.vass).
+fn relative_source_name(input: &Path, output: &Path) -> anyhow::Result<String> {
+  let input = std::fs::canonicalize(input)?;
+  let output_parent = output
+    .parent()
+    .filter(|parent| !parent.as_os_str().is_empty())
+    .unwrap_or_else(|| Path::new("."));
+  let output_parent = std::fs::canonicalize(output_parent)?;
+
+  let input_components: Vec<_> = input.components().collect();
+  let output_components: Vec<_> = output_parent.components().collect();
+  if input_components.first() != output_components.first() {
+    return Ok(path_url_component(&input.to_string_lossy().replace('\\', "/")));
+  }
+
+  let common = input_components
+    .iter()
+    .zip(&output_components)
+    .take_while(|(left, right)| left == right)
+    .count();
+  let mut relative = PathBuf::new();
+  for component in &output_components[common..] {
+    if matches!(component, Component::Normal(_)) {
+      relative.push("..");
+    }
+  }
+  for component in &input_components[common..] {
+    if matches!(component, Component::Normal(_)) {
+      relative.push(component.as_os_str());
+    }
+  }
+
+  if relative.as_os_str().is_empty() {
+    anyhow::bail!("could not derive a relative source path for '{}'", input.display());
+  }
+  Ok(path_url_component(&relative.to_string_lossy().replace('\\', "/")))
+}
+
+fn unique_sibling_path(target: &Path, role: &str) -> PathBuf {
+  let parent = target.parent().unwrap_or_else(|| Path::new("."));
+  let name = target
+    .file_name()
+    .map(|name| name.to_string_lossy().into_owned())
+    .unwrap_or_else(|| "vass-output".to_string());
+  let id = OUTPUT_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+  parent.join(format!(".{name}.{}.{}.{}", std::process::id(), id, role))
+}
+
+fn stage_output(target: &Path, role: &str, contents: &[u8]) -> anyhow::Result<PathBuf> {
+  for _ in 0..128 {
+    let candidate = unique_sibling_path(target, role);
+    match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+      Ok(mut file) => {
+        if let Err(error) = file.write_all(contents).and_then(|_| file.sync_all()) {
+          drop(file);
+          let _ = std::fs::remove_file(&candidate);
+          return Err(error.into());
+        }
+        return Ok(candidate);
+      }
+      Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+      Err(error) => return Err(error.into()),
+    }
+  }
+  anyhow::bail!("could not reserve a temporary output beside '{}'", target.display())
+}
+
+fn backup_existing(target: &Path, role: &str) -> anyhow::Result<Option<PathBuf>> {
+  match std::fs::symlink_metadata(target) {
+    Ok(metadata) => {
+      if !metadata.file_type().is_file() && !metadata.file_type().is_symlink() {
+        anyhow::bail!("refusing to replace non-file output '{}'", target.display());
+      }
+      for _ in 0..128 {
+        let backup = unique_sibling_path(target, role);
+        if backup.exists() {
+          continue;
+        }
+        std::fs::rename(target, &backup)?;
+        return Ok(Some(backup));
+      }
+      anyhow::bail!("could not reserve a backup path for '{}'", target.display())
+    }
+    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(error) => Err(error.into()),
+  }
+}
+
+fn restore_output(target: &Path, backup: Option<&Path>) {
+  let _ = std::fs::remove_file(target);
+  if let Some(backup) = backup {
+    let _ = std::fs::rename(backup, target);
+  }
+}
+
+/// Stage both files before changing either destination, then roll back the
+/// previous pair if an install rename fails. Temporary and backup files live
+/// beside their destinations to keep renames on the same filesystem.
+fn write_output_pair(
+  css_path: &Path,
+  css: &[u8],
+  map_path: &Path,
+  map: &[u8],
+) -> anyhow::Result<()> {
+  for path in [css_path, map_path] {
+    if let Ok(metadata) = std::fs::symlink_metadata(path) {
+      if !metadata.file_type().is_file() && !metadata.file_type().is_symlink() {
+        anyhow::bail!("refusing to replace non-file output '{}'", path.display());
+      }
+    }
+  }
+
+  let css_temp = stage_output(css_path, "css-tmp", css)?;
+  let map_temp = match stage_output(map_path, "map-tmp", map) {
+    Ok(path) => path,
+    Err(error) => {
+      let _ = std::fs::remove_file(&css_temp);
+      return Err(error);
+    }
+  };
+
+  let css_backup = match backup_existing(css_path, "css-backup") {
+    Ok(path) => path,
+    Err(error) => {
+      let _ = std::fs::remove_file(&css_temp);
+      let _ = std::fs::remove_file(&map_temp);
+      return Err(error);
+    }
+  };
+  let map_backup = match backup_existing(map_path, "map-backup") {
+    Ok(path) => path,
+    Err(error) => {
+      restore_output(css_path, css_backup.as_deref());
+      let _ = std::fs::remove_file(&css_temp);
+      let _ = std::fs::remove_file(&map_temp);
+      return Err(error);
+    }
+  };
+
+  if let Err(error) = std::fs::rename(&css_temp, css_path) {
+    restore_output(css_path, css_backup.as_deref());
+    restore_output(map_path, map_backup.as_deref());
+    let _ = std::fs::remove_file(&css_temp);
+    let _ = std::fs::remove_file(&map_temp);
+    return Err(error.into());
+  }
+  if let Err(error) = std::fs::rename(&map_temp, map_path) {
+    restore_output(css_path, css_backup.as_deref());
+    restore_output(map_path, map_backup.as_deref());
+    let _ = std::fs::remove_file(&map_temp);
+    return Err(error.into());
+  }
+
+  if let Some(backup) = css_backup {
+    let _ = std::fs::remove_file(backup);
+  }
+  if let Some(backup) = map_backup {
+    let _ = std::fs::remove_file(backup);
+  }
+  Ok(())
 }
 
 /// Format an error as an ESLint-crisp block: a heavy rule, a
