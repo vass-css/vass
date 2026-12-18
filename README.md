@@ -5,8 +5,6 @@
 
   <br>
 
-  <img src="editors/vscode/icon.png" alt="VASS logo" width="88" height="88">
-
   <h1>VASS — A Modern CSS Preprocessor</h1>
 
   <p>
