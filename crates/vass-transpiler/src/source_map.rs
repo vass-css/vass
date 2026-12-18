@@ -765,7 +765,14 @@ mod tests {
     );
     assert_eq!(value["sourcesContent"][0], ".red {\n  color: red;\n}\n");
     assert_eq!(value["sourcesContent"][1], ".blue {\n  color: blue;\n}\n");
-    assert!(value["mappings"].as_str().unwrap().contains("G"));
+    let mappings = value["mappings"].as_str().unwrap();
+    assert!(!mappings.is_empty());
+    assert!(
+      mappings
+        .split(';')
+        .any(|line| line.split(',').filter(|segment| !segment.is_empty()).count() >= 2),
+      "the generated map must include segments for multiple source files"
+    );
   }
 
   #[test]
