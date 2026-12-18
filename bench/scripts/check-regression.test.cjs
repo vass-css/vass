@@ -20,7 +20,7 @@ test("parses all repeated benchmark records", () => {
 
 test("accepts improvements and regressions within the configured budget", () => {
   const baseline = parseResults(record("parse_braced_small", 100), "base");
-  const candidate = parseResults(record("parse_braced_small", 140), "candidate");
+  const candidate = parseResults(record("parse_braced_small", 120), "candidate");
   const [comparison] = compareResults(baseline, candidate, 25);
   assert.equal(comparison.passed, true);
   assert.equal(comparison.changePercent, 20);
@@ -28,8 +28,8 @@ test("accepts improvements and regressions within the configured budget", () => 
 
 test("rejects regressions above the configured budget", () => {
   const baseline = parseResults(record("parse_braced_small", 100), "base");
-  const candidate = parseResults(record("parse_braced_small", 151), "candidate");
-  const [comparison] = compareResults(baseline, candidate, 50);
+  const candidate = parseResults(record("parse_braced_small", 126), "candidate");
+  const [comparison] = compareResults(baseline, candidate, 25);
   assert.equal(comparison.passed, false);
 });
 
