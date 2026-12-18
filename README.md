@@ -52,7 +52,7 @@ The repository includes a command-line compiler, language-server implementation,
   <img src="https://img.shields.io/badge/PROJECT-IN_PROGRESS-0EA5E9?style=for-the-badge&logo=github&logoColor=white" alt="Project in progress">
   <img src="https://img.shields.io/badge/PRODUCTION-NOT_READY-EF4444?style=for-the-badge&logo=stop&logoColor=white" alt="Not production ready">
   <img src="https://img.shields.io/badge/VERSION-1.0.0-6366F1?style=for-the-badge" alt="Version 1.0.0">
-  <img src="https://img.shields.io/badge/LAST_AUDIT-2026--12--18-64748B?style=for-the-badge" alt="Last audited December 18, 2026">
+  <img src="https://img.shields.io/badge/LAST_AUDIT-2026--12--19-64748B?style=for-the-badge" alt="Last audited December 18, 2026">
 </p>
 
 <p align="center">
@@ -186,8 +186,8 @@ Global `--help` also passed on both reported builds. The standalone `vass-lsp-se
 - [x] Run full workspace tests, docs, Security Audit, and both coverage jobs on the same PR head
 - [x] Fix project-init compile command/config template and protect existing files from overwrite
 - [x] Add repeated median measurements and a same-runner 25% base-versus-candidate benchmark regression gate
-- [ ] Verify Linux musl and minimum-glibc compatibility
-- [ ] Complete full LSP/editor feature-matrix runtime validation
+- [ ] Verify Linux musl runtime and minimum-glibc compatibility (the musl release-target build now passes)
+- [ ] Complete cross-editor/platform feature-matrix runtime validation; VS Code E2E now covers completion, hover, definition, symbols, diagnostics and formatting
 - [x] Implement UTF-16 column mappings and multi-source mappings for file-backed `@use`, `@forward`, and `@import`; verify with an independent `source-map-js` consumer
 - [ ] Publish and install real npm/GitHub release artifacts; verify checksums and provenance
 
@@ -200,12 +200,12 @@ VALIDATION
 Official Linux artifact criteria     [██████████] 10/10 = 100%
 Linux CLI command groups exercised    [██████████] 18/18 = 100%
 Windows CLI command groups exercised [████████░░░░░░░░░░]  8/18 = 44%
-CI platform build jobs successful     [████]  4/4  = 100% (PR head d9f53318)
+CI release-target build jobs successful [█████] 5/5 = 100% (PR head 24657ee)
 WASM browser runtime                  PASS
 VS Code extension-host runtime        PASS
 Independent Source Map consumer       PASS
 
-TEST COVERAGE (CI run 50400319346)
+TEST COVERAGE (CI run 50411517890)
 Stable line coverage                  10,008/12,804 = 78.16% (required 78%)
 Nightly branch coverage               2,649/4,044   = 65.50% (required 59%)
 
@@ -219,7 +219,7 @@ Line and branch coverage are separate measures, as described in the [coverage po
 
 ### ⚙️ Dependency & Performance Status
 
-- `Cargo.lock` is present and the audited CI run built and tested with `--locked`. The [security workflow](.github/workflows/security.yml) runs `cargo audit` separately, but run 50363106073 did not include that workflow; no dependency-audit result for this exact revision is asserted here.
+- `Cargo.lock` is present and CI built/tested with `--locked`. The exact-head [Security Audit run 50411517868](https://github.com/vass-css/vass/actions/runs/50411517868) passed, including the configured dependency audit.
 - The custom `vass-bench` harness runs 9 samples of 20,000 iterations after warm-up. Benchmark run `50411517846` compares base and candidate medians on the same hosted runner and enforces a 25% regression limit. Measured changes were -1.5% parser, +2.9% evaluate/render, and +3.1% full pipeline. This is a same-runner regression guard, not a cross-machine performance guarantee.
 
 ### 🚦 CI & Artifact Provenance
@@ -252,28 +252,28 @@ The archive passed `unzip -t`; its independently downloaded SHA-256 matched the 
 <details>
 <summary>Source-map implementation acceptance criteria (22)</summary>
 
-- [ ] Source location tracking
+- [x] Source location tracking (source-file identity, original line, and tested UTF-16 columns)
 - [ ] AST source spans
-- [ ] Source Map v3 / [ECMA-426](https://tc39.es/ecma426/)-compliant JSON
-- [ ] Base64 VLQ mappings
-- [ ] Correct generated-to-original location mapping
-- [ ] `.vcss` support
-- [ ] `.vass` support
-- [ ] Expanded CSS support
-- [ ] Compressed CSS support
+- [x] Source Map v3 JSON structure
+- [x] Base64 VLQ mappings
+- [x] Correct generated-to-original mapping for tested selectors and declaration-value positions
+- [x] `.vcss` support
+- [x] `.vass` support
+- [x] Expanded CSS output support
+- [x] Compressed CSS mapping unit-test support
 - [ ] Minified CSS support
 - [ ] Correct `sourceMappingURL`
-- [ ] Correct source path handling
-- [ ] UTF-16 column indexing
-- [ ] Bengali and Unicode support
+- [x] Relative source path handling for the tested multi-file fixture
+- [x] UTF-16 generated/original column indexing
+- [x] Bengali and Unicode source content (independent consumer fixture)
 - [ ] Windows path compatibility
 - [ ] Directory Build integration
 - [ ] Watch Mode integration
 - [ ] Safe output handling
-- [ ] Independent source-map consumer validation
-- [ ] Unit and integration tests
+- [x] Independent `source-map-js` consumer validation
+- [x] Source Map unit and integration tests
 - [ ] Cross-platform regression tests
-- [ ] Documentation
+- [x] Source Map usage and limitations documented
 
 </details>
 
