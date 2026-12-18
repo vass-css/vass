@@ -331,7 +331,7 @@ pub fn analyze(source: &str) -> Index {
           "kind": symbol_lsp_kind(sym_kind),
           "range": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": line.len() as u32 },
+              "end": { "line": line_no, "character": line.encode_utf16().count() as u32 },
           },
           "selectionRange": {
               "start": { "line": line_no, "character": name_col },
@@ -577,6 +577,15 @@ mod tests {
     assert_eq!(utf16_column_to_byte_index(line, 2), 1);
     assert_eq!(utf16_column_to_byte_index(line, 3), 5);
     assert_eq!(utf16_column_at_byte(line, 5), 3);
+  }
+
+  #[test]
+  fn document_symbol_selector_ranges_use_utf16_columns() {
+    let idx = analyze(".😀card { color: red; }\n");
+    let selector = idx.doc_symbols.iter().find(|node| node["name"] == ".😀card").unwrap();
+    assert_eq!(selector["selectionRange"]["start"]["character"], 0);
+    assert_eq!(selector["selectionRange"]["end"]["character"], 7);
+    assert_eq!(selector["range"]["end"]["character"], 23);
   }
 
   #[test]
