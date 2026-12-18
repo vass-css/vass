@@ -896,7 +896,6 @@ dependencies = [
 name = "vass-bench"
 version = "1.0.0"
 dependencies = [
- "vass-evaluator",
  "vass-parser",
  "vass-transpiler",
 ]
