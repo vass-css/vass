@@ -210,7 +210,9 @@ pub fn analyze(source: &str) -> Index {
   for (ln, (raw, original_line)) in code.iter().zip(source.lines()).enumerate() {
     let line_no = ln as u32;
     let original_line = if ln == 0 {
-      original_line.strip_prefix('\u{feff}').unwrap_or(original_line)
+      original_line
+        .strip_prefix('\u{feff}')
+        .unwrap_or(original_line)
     } else {
       original_line
     };
