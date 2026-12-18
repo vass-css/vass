@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use clap::Args as ClapArgs;
 use vass_transpiler::OutputStyle;
+use vass_core::ast::input::statement::Statement;
 
 /// Compile a VASS file to CSS
 #[derive(ClapArgs, Debug)]
@@ -87,6 +88,47 @@ pub(crate) fn compile_file_with_source_map(
   compile_file_internal(input, Some(output), style, true)
 }
 
+
+/// Whether a stylesheet can emit CSS from another source file.
+///
+/// Built-in modules do not load stylesheet files. File-backed modules and
+/// every `@import` are conservatively rejected until CSS AST nodes
+/// retain their originating source file for multi-source maps.
+fn has_external_source_dependencies(statements: &[Statement]) -> bool {
+  statements.iter().any(|statement| match statement {
+    Statement::Use(rule) | Statement::Forward(rule) => {
+      !(rule.url.starts_with("vass:") || rule.url.starts_with("sass:"))
+    }
+    Statement::Import(_) => true,
+    Statement::StyleRule { body, .. }
+    | Statement::AtRule { body, .. }
+    | Statement::AtRoot { body, .. }
+    | Statement::Each { body, .. }
+    | Statement::For { body, .. }
+    | Statement::While { body, .. } => has_external_source_dependencies(body),
+    Statement::MixinDecl(decl) | Statement::FunctionDecl(decl) => {
+      has_external_source_dependencies(&decl.body)
+    }
+    Statement::If(chain) => {
+      chain
+        .clauses
+        .iter()
+        .any(|(_, body)| has_external_source_dependencies(body))
+        || chain
+          .else_body
+          .as_ref()
+          .is_some_and(|body| has_external_source_dependencies(body))
+    }
+    Statement::Include { content, .. } => content
+      .as_deref()
+      .is_some_and(has_external_source_dependencies),
+    Statement::Declaration { children, .. } => {
+      has_external_source_dependencies(children)
+    }
+    _ => false,
+  })
+}
+
 fn compile_file_internal(
   input: &Path,
   output: Option<&Path>,
@@ -100,6 +142,11 @@ fn compile_file_internal(
   let source = vass_io::read_to_string(input).map_err(|e| anyhow::anyhow!("{}", e))?;
   let syntax = vass_parser::detect_syntax(input);
   let sheet = vass_parser::parse(&source, syntax).map_err(|e| render_error(input, &e))?;
+  if include_source_map && has_external_source_dependencies(&sheet.body) {
+    anyhow::bail!(
+      "--source-map currently supports one source file only; it cannot map CSS emitted by        file-based @use/@forward or @import because source-file origins are not retained in the CSS AST"
+    );
+  }
 
   let options = vass_evaluator::EvalOptions {
     entry: Some(input.to_path_buf()),
@@ -303,10 +350,11 @@ fn write_output_pair(
   map: &[u8],
 ) -> anyhow::Result<()> {
   for path in [css_path, map_path] {
-    if let Ok(metadata) = std::fs::symlink_metadata(path) {
-      if !metadata.file_type().is_file() && !metadata.file_type().is_symlink() {
-        anyhow::bail!("refusing to replace non-file output '{}'", path.display());
-      }
+    if let Ok(metadata) = std::fs::symlink_metadata(path)
+      && !metadata.file_type().is_file()
+      && !metadata.file_type().is_symlink()
+    {
+      anyhow::bail!("refusing to replace non-file output '{}'", path.display());
     }
   }
 
@@ -382,6 +430,32 @@ pub(crate) fn render_error(file: &Path, err: &vass_core::error::Error) -> anyhow
 mod source_map_tests {
   use super::*;
   use tempfile::tempdir;
+
+  #[test]
+  fn source_maps_allow_builtin_modules_without_external_css() {
+    let sheet = vass_parser::parse(
+      "@use \"vass:math\"; .card { width: math.floor(3px); }",
+      vass_parser::Syntax::Braces,
+    )
+    .unwrap();
+    assert!(!has_external_source_dependencies(&sheet.body));
+  }
+
+  #[test]
+  fn source_maps_reject_file_backed_modules_and_imports() {
+    for source in [
+      "@use \"tokens\"; .card { color: red; }",
+      "@forward \"tokens\";",
+      "@import \"legacy.vass\";",
+      "@import \"theme.css\";",
+    ] {
+      let sheet = vass_parser::parse(source, vass_parser::Syntax::Braces).unwrap();
+      assert!(
+        has_external_source_dependencies(&sheet.body),
+        "expected multi-source input to be rejected: {source}"
+      );
+    }
+  }
 
   #[test]
   fn source_map_source_path_is_relative_to_the_css_directory() {

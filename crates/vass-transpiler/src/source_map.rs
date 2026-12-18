@@ -78,7 +78,7 @@ fn is_charset_rule(text: &str) -> bool {
     .is_some_and(|name| name.eq_ignore_ascii_case("@charset"))
 }
 
-fn contains_charset(nodes: &[CssNode]) -> bool {
+pub(crate) fn contains_charset(nodes: &[CssNode]) -> bool {
   nodes.iter().any(|node| match node {
     CssNode::AtRule { header, nodes, .. } => is_charset_rule(header) || contains_charset(nodes),
     CssNode::Raw(text, _) => is_charset_rule(text),

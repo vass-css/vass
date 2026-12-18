@@ -8,7 +8,7 @@ This document tracks implementation work and evidence required to clear the prev
 
 | Area | Change | Evidence state |
 | --- | --- | --- |
-| Source maps | Added Source Map v3 sidecar generation and the `--source-map` compiler path. Mapping is line-level because the current AST does not preserve columns. | IN PROGRESS — CI required |
+| Source maps | Added Source Map v3 sidecar generation and the `--source-map` compiler path. Mappings are line-level and single-source: file-backed `@use`/`@forward` and all `@import` inputs are rejected until the CSS AST retains source-file origins and columns. | IN PROGRESS — CI required |
 | Interactive REPL | Added braced and indented input modes, persistent session source, prelude loading, and REPL commands. | IN PROGRESS — CI required |
 | Plugin scope | Removed the non-functional plugin-management CLI surface. The reserved prototype crate is not linked into the CLI and is outside VASS 1.x scope. | SCOPE DECISION — no plugin runtime is claimed |
 | Coverage | Added LCOV threshold enforcement: 78% line and 59% branch coverage. | IN PROGRESS — coverage jobs required |

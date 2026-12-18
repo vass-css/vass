@@ -5,7 +5,7 @@
 //! ## Features
 //!
 //! - Expanded and compressed CSS serialization
-//! - (Source maps arrive in a later phase)
+//! - Source Map v3 sidecar generation with line-level, single-source mappings
 
 #![warn(missing_docs)]
 #![allow(dead_code)]
@@ -35,7 +35,7 @@ pub fn render(sheet: &CssStylesheet, style: OutputStyle) -> String {
     OutputStyle::Compressed => crate::minifier::minify(sheet),
   };
   // Non-ASCII output requires a @charset declaration (reference behavior)
-  if out.bytes().any(|b| b >= 0x80) && !out.contains("@charset") {
+  if out.bytes().any(|b| b >= 0x80) && !crate::source_map::contains_charset(&sheet.nodes) {
     return format!("@charset \"UTF-8\";\n{}", out);
   }
   out
@@ -65,6 +65,31 @@ mod tests {
     let result = render(&sheet, OutputStyle::Expanded);
     assert!(result.contains(".a"));
     assert!(result.contains("color: red"));
+  }
+
+  #[test]
+  fn render_does_not_duplicate_case_insensitive_charset() {
+    let sheet = CssStylesheet {
+      nodes: vec![
+        CssNode::Raw("@CHARSET \\"UTF-8\\";".to_string(), 1),
+        CssNode::Comment("/* বাংলা */".to_string(), 2),
+      ],
+    };
+    let result = render(&sheet, OutputStyle::Expanded);
+    assert!(result.starts_with("@CHARSET \\"UTF-8\\";"));
+    assert!(!result.starts_with("@charset \\"UTF-8\\";\\n@CHARSET"));
+  }
+
+  #[test]
+  fn render_does_not_confuse_longer_at_rule_names_with_charset() {
+    let sheet = CssStylesheet {
+      nodes: vec![
+        CssNode::Raw("@charsetfoo value;".to_string(), 1),
+        CssNode::Comment("/* বাংলা */".to_string(), 2),
+      ],
+    };
+    let result = render(&sheet, OutputStyle::Expanded);
+    assert!(result.starts_with("@charset \\"UTF-8\\";\\n"));
   }
 
   #[test]
