@@ -25,8 +25,8 @@ pub struct Args {
   #[arg(short, long, value_name = "OUTPUT")]
   pub output: Option<String>,
 
-  /// Generate a Source Map v3 sidecar (line-level mappings)
-  #[arg(long, help = "Generate a Source Map v3 sidecar (line-level mappings)")]
+  /// Generate a Source Map v3 sidecar with UTF-16 columns and multi-source mappings
+  #[arg(long, help = "Generate a Source Map v3 sidecar with UTF-16 columns and multi-source mappings")]
   pub source_map: bool,
 
   /// Minify output
@@ -433,29 +433,62 @@ mod source_map_tests {
   use tempfile::tempdir;
 
   #[test]
-  fn source_maps_allow_builtin_modules_without_external_css() {
-    let sheet = vass_parser::parse(
+  fn source_maps_accept_builtin_modules() {
+    let temp = tempdir().unwrap();
+    let input = temp.path().join("main.vcss");
+    let output = temp.path().join("dist").join("main.css");
+    std::fs::write(
+      &input,
       "@use \"vass:math\"; .card { width: math.floor(3px); }",
-      vass_parser::Syntax::Braces,
     )
     .unwrap();
-    assert!(!has_external_source_dependencies(&sheet.body));
+
+    compile_file_with_source_map(&input, &output, OutputStyle::Expanded).unwrap();
+    let map: serde_json::Value = serde_json::from_slice(
+      &std::fs::read(source_map_path(&output)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(map["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(map["sources"][0], "../main.vcss");
   }
 
   #[test]
-  fn source_maps_reject_file_backed_modules_and_imports() {
-    for source in [
-      "@use \"tokens\"; .card { color: red; }",
-      "@forward \"tokens\";",
-      "@import \"legacy.vass\";",
-      "@import \"theme.css\";",
-    ] {
-      let sheet = vass_parser::parse(source, vass_parser::Syntax::Braces).unwrap();
-      assert!(
-        has_external_source_dependencies(&sheet.body),
-        "expected multi-source input to be rejected: {source}"
-      );
-    }
+  fn source_maps_include_use_import_and_entry_sources() {
+    let temp = tempdir().unwrap();
+    let source_dir = temp.path().join("src");
+    let output = temp.path().join("dist").join("css").join("bundle.css");
+    std::fs::create_dir_all(&source_dir).unwrap();
+
+    let tokens = source_dir.join("_tokens.vcss");
+    let legacy = source_dir.join("legacy.vcss");
+    let input = source_dir.join("main.vcss");
+    std::fs::write(
+      &tokens,
+      "$accent: red;\n.token { color: $accent; }\n",
+    )
+    .unwrap();
+    std::fs::write(&legacy, ".legacy { color: blue; }\n").unwrap();
+    std::fs::write(
+      &input,
+      "@use \"tokens\";\n@import \"legacy.vcss\";\n.main { color: tokens.$accent; }\n",
+    )
+    .unwrap();
+
+    compile_file_with_source_map(&input, &output, OutputStyle::Expanded).unwrap();
+    let css = std::fs::read_to_string(&output).unwrap();
+    let map: serde_json::Value =
+      serde_json::from_slice(&std::fs::read(source_map_path(&output)).unwrap()).unwrap();
+    let sources = map["sources"].as_array().unwrap();
+
+    assert_eq!(sources.len(), 3, "all three contributing files must be listed");
+    assert!(sources.iter().any(|s| s == "../src/_tokens.vcss"));
+    assert!(sources.iter().any(|s| s == "../src/legacy.vcss"));
+    assert!(sources.iter().any(|s| s == "../src/main.vcss"));
+    assert_eq!(map["sourcesContent"].as_array().unwrap().len(), 3);
+    assert!(css.contains(".token"));
+    assert!(css.contains(".legacy"));
+    assert!(css.contains(".main"));
+    assert!(!map["mappings"].as_str().unwrap().is_empty());
   }
 
   #[test]
