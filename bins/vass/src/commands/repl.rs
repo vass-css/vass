@@ -120,13 +120,25 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     } else {
       pending.push_str(&line);
       if delimiters_complete(&pending) {
-        submit(&mut session_source, &mut pending, syntax, style, entry.as_deref());
+        submit(
+          &mut session_source,
+          &mut pending,
+          syntax,
+          style,
+          entry.as_deref(),
+        );
       }
     }
   }
 
   if !pending.trim().is_empty() {
-    submit(&mut session_source, &mut pending, syntax, style, entry.as_deref());
+    submit(
+      &mut session_source,
+      &mut pending,
+      syntax,
+      style,
+      entry.as_deref(),
+    );
   }
 
   Ok(())
