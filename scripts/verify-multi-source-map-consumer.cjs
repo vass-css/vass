@@ -63,7 +63,7 @@ async function main() {
   }
 
   process.stdout.write(
-    "PASS: independent source-map-js consumer resolved @use, @import, and entry selectors to three original files\n",
+    "PASS: independent source-map-js consumer resolved @use, @forward, @import, and entry selectors to four original files\n",
   );
 }
 
