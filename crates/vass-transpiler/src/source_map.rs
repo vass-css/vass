@@ -118,7 +118,6 @@ fn collect_node(
       children,
       open_line,
       close_line,
-      nodes: _,
       group: _,
     } => {
       if let Some(source) = inherited_source.as_ref() {
@@ -431,7 +430,7 @@ fn is_charset_rule(text: &str) -> bool {
 
 pub(crate) fn contains_charset(nodes: &[CssNode]) -> bool {
   nodes.iter().any(|node| match node {
-    CssNode::SourceMapped { node, .. } => contains_charset(std::slice::from_ref(node)),
+    CssNode::SourceMapped { node, .. } => contains_charset(std::slice::from_ref(node.as_ref())),
     CssNode::AtRule { header, nodes, .. } => is_charset_rule(header) || contains_charset(nodes),
     CssNode::Raw(text, _) => is_charset_rule(text),
     CssNode::Rule { .. } | CssNode::Comment(_, _) => false,
