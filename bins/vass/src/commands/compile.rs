@@ -37,16 +37,6 @@ pub struct Args {
 pub async fn run(args: Args) -> anyhow::Result<()> {
   let input = PathBuf::from(&args.input);
 
-  // Fail LOUDLY instead of silently accepting a no-op: the transpiler's
-  // source_map module is a documented placeholder ("arrive in a later
-  // phase"), so requesting a map must be a visible error, not a lie.
-  if args.source_map {
-    anyhow::bail!(
-      "--source-map is not supported yet: source map generation arrives \
-             in a later phase (crates/vass-transpiler/src/source_map.rs)"
-    );
-  }
-
   let style = if args.minify {
     OutputStyle::Compressed
   } else {
@@ -56,8 +46,15 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
   match &args.output {
     Some(path) => {
       let out = PathBuf::from(path);
-      let bytes = compile_file(&input, Some(&out), style)?;
+      let bytes = if args.source_map {
+        compile_file_with_source_map(&input, &out, style)?
+      } else {
+        compile_file(&input, Some(&out), style)?
+      };
       println!("compiled {} -> {} ({} bytes)", args.input, path, bytes);
+    }
+    None if args.source_map => {
+      anyhow::bail!("--source-map requires --output so the CSS and map can be written as files");
     }
     None => {
       compile_file(&input, None, style)?;
@@ -75,24 +72,38 @@ pub fn compile_file(
   output: Option<&Path>,
   style: OutputStyle,
 ) -> anyhow::Result<usize> {
-  // Read the source
+  compile_file_internal(input, output, style, false)
+}
+
+/// Compile a stylesheet and write a Source Map v3 sidecar next to the CSS.
+fn compile_file_with_source_map(
+  input: &Path,
+  output: &Path,
+  style: OutputStyle,
+) -> anyhow::Result<usize> {
+  compile_file_internal(input, Some(output), style, true)
+}
+
+fn compile_file_internal(
+  input: &Path,
+  output: Option<&Path>,
+  style: OutputStyle,
+  include_source_map: bool,
+) -> anyhow::Result<usize> {
+  if include_source_map && output.is_none() {
+    anyhow::bail!("source maps require a CSS output file");
+  }
+
   let source = vass_io::read_to_string(input).map_err(|e| anyhow::anyhow!("{}", e))?;
-
-  // Pick the syntax from the extension
   let syntax = vass_parser::detect_syntax(input);
-
-  // Parse
   let sheet = vass_parser::parse(&source, syntax).map_err(|e| render_error(input, &e))?;
 
-  // Evaluate to CSS (with module loading support)
   let options = vass_evaluator::EvalOptions {
     entry: Some(input.to_path_buf()),
     load_paths: Vec::new(),
     loader: None,
   };
   let css = vass_evaluator::evaluate_with(&sheet, options).map_err(|e| render_error(input, &e))?;
-
-  // Render
   let rendered = vass_transpiler::render(&css, style);
 
   match output {
@@ -103,14 +114,53 @@ pub fn compile_file(
       {
         std::fs::create_dir_all(parent)?;
       }
-      std::fs::write(path, &rendered)?;
+
+      if include_source_map {
+        let map_path = PathBuf::from(format!("{}.map", path.to_string_lossy()));
+        let source_name = input
+          .file_name()
+          .map(|name| name.to_string_lossy().into_owned())
+          .unwrap_or_else(|| input.to_string_lossy().into_owned());
+        let output_name = path
+          .file_name()
+          .map(|name| name.to_string_lossy().into_owned())
+          .unwrap_or_else(|| path.to_string_lossy().into_owned());
+        let map = vass_transpiler::source_map::generate(
+          &css,
+          &source,
+          &source_name,
+          &output_name,
+          &rendered,
+        );
+        let map_reference = map_path
+          .file_name()
+          .map(|name| name.to_string_lossy().into_owned())
+          .unwrap_or_else(|| map_path.to_string_lossy().into_owned());
+
+        let mut css_with_map = rendered;
+        if !css_with_map.is_empty() && !css_with_map.ends_with('\n') {
+          css_with_map.push('\n');
+        }
+        css_with_map.push_str("/*# sourceMappingURL=");
+        css_with_map.push_str(&map_reference);
+        css_with_map.push_str(" */\n");
+
+        std::fs::write(&map_path, map)?;
+        if let Err(error) = std::fs::write(path, &css_with_map) {
+          let _ = std::fs::remove_file(&map_path);
+          return Err(error.into());
+        }
+        Ok(css_with_map.len())
+      } else {
+        std::fs::write(path, &rendered)?;
+        Ok(rendered.len())
+      }
     }
     None => {
       print!("{}", rendered);
+      Ok(rendered.len())
     }
   }
-
-  Ok(rendered.len())
 }
 
 /// Format an error as an ESLint-crisp block: a heavy rule, a
@@ -129,4 +179,33 @@ pub(crate) fn render_error(file: &Path, err: &vass_core::error::Error) -> anyhow
   let text =
     vass_core::error::render::render(&e, &|path| vass_io::read_to_string(path).ok(), color);
   anyhow::anyhow!("{}", text.trim_end())
+}
+
+
+#[cfg(test)]
+mod source_map_tests {
+  use super::*;
+  use tempfile::tempdir;
+
+  #[test]
+  fn compile_writes_css_and_source_map_sidecar() {
+    let temp = tempdir().unwrap();
+    let input = temp.path().join("source.vass");
+    let output = temp.path().join("dist").join("style.css");
+    std::fs::write(&input, ".card\n  color: red\n").unwrap();
+
+    let bytes = compile_file_with_source_map(&input, &output, OutputStyle::Expanded).unwrap();
+    let css = std::fs::read_to_string(&output).unwrap();
+    let map_path = PathBuf::from(format!("{}.map", output.to_string_lossy()));
+    let map_text = std::fs::read_to_string(&map_path).unwrap();
+    let map: serde_json::Value = serde_json::from_str(&map_text).unwrap();
+
+    assert_eq!(bytes, css.len());
+    assert!(css.contains("sourceMappingURL=style.css.map"));
+    assert_eq!(map["version"], 3);
+    assert_eq!(map["file"], "style.css");
+    assert_eq!(map["sources"][0], "source.vass");
+    assert_eq!(map["sourcesContent"][0], ".card\n  color: red\n");
+    assert!(!map["mappings"].as_str().unwrap().is_empty());
+  }
 }
