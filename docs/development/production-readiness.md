@@ -48,6 +48,8 @@ their isolated target directories.
 - Changed the test profile to `opt-level = 0` based on the evaluator test
   compile/runtime measurements in [build-performance.md](./build-performance.md).
 - Improved CI target-cache key inputs and added restore keys.
+- Pinned GitHub Actions references to full commit SHAs and made Rust
+  toolchain/install-action inputs explicit.
 - Added `scripts/dev-check.sh` for package-targeted checks.
 - Updated release and CI target matrices to include both macOS architectures
   already supported by the npm installer.
@@ -80,9 +82,9 @@ their isolated target directories.
    passed, but browser runtime behavior was not executed. The VS Code extension
    was syntax/metadata checked but not launched in VS Code against the language
    server; the VS Code executable is unavailable in this environment.
-5. **Supply-chain hardening is incomplete:** Workflow actions use version tags
-   rather than verified immutable commit SHAs. No changes were made to pin
-   them without independently verified action identities.
+5. **Workflow pin maintenance remains ongoing:** All current workflow action
+   references are pinned to full commit SHAs, with release-version comments.
+   Periodic review and deliberate updates are still required.
 6. **CI cache behavior has limited evidence:** In the hosted run, the registry
    cache hit exactly, the git cache missed because its path was absent, and
    both check/test jobs restored a compatible target cache from the prior
