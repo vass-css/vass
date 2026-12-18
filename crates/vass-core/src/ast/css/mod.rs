@@ -152,7 +152,10 @@ mod tests {
 
   #[test]
   fn source_metadata_wraps_nodes_without_changing_css_payload() {
-    let source = Arc::new(CssSourceFile::new("src/input.vcss", ".card { color: red; }"));
+    let source = Arc::new(CssSourceFile::new(
+      "src/input.vcss",
+      ".card { color: red; }",
+    ));
     let child = CssChild::decl("color", "red").with_source(source.clone());
     assert!(matches!(child, CssChild::SourceMapped { .. }));
     let node = CssNode::Comment("/* note */".into(), 1).with_source(source.clone());
