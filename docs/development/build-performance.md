@@ -152,7 +152,9 @@ The GitHub Actions run for commit `9d644d3` verified the remote cache behavior:
 
 PASS for the measured build-performance changes only. This report does not
 certify full production readiness. The observed CI cache results are from one
-run, not a long-term hit-rate measurement. Windows built successfully, while
-the two macOS jobs were cancelled after remaining queued without an assigned
-runner. Release-profile runtime is a single small sample, not a statistically
-rigorous benchmark.
+run, not a long-term hit-rate measurement. All four Linux, Windows, and macOS
+target builds passed in the final attempt of
+[GitHub Actions run 50339059060](https://github.com/vass-css/vass/actions/runs/50339059060).
+The initial macOS queue timed out, but rerunning the macOS jobs individually
+completed both builds and uploaded their artifacts. Release-profile runtime is
+a single small sample, not a statistically rigorous benchmark.

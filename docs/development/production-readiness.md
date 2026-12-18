@@ -27,8 +27,8 @@ does not establish end-to-end readiness for every advertised interface.
 | `cargo audit` | PASS: no current advisories or yanked-package warnings |
 | `./scripts/coverage-line.sh` | PASS: 78.11% line coverage (9,344 / 11,963 lines); no project threshold is declared |
 | `./scripts/coverage-branch.sh` | PASS: 59.19% branch coverage (2,261 / 3,820 branches); no project threshold is declared |
-| GitHub Actions run [50335564169](https://github.com/vass-css/vass/actions/runs/50335564169) | Check, docs, tests, both coverage jobs, Linux x64 and Windows x64 builds passed; macOS jobs were cancelled while queued without an assigned runner |
-| GitHub Actions security audit [50335563990](https://github.com/vass-css/vass/actions/runs/50335563990) | PASS |
+| GitHub Actions run [50339059060](https://github.com/vass-css/vass/actions/runs/50339059060), final attempt | PASS: Check, docs, tests, both coverage jobs, and Linux x64, Windows x64, macOS x64, and macOS ARM64 builds; all four artifacts uploaded |
+| GitHub Actions security audit [50339058719](https://github.com/vass-css/vass/actions/runs/50339058719) | PASS |
 | npm version validation, JavaScript syntax checks, `npm pack --dry-run` | PASS; pack output identifies `vass-css@1.0.0` |
 | GitHub Actions workflow YAML parsing | PASS for CI, release, security, docs, and benchmark workflows |
 
@@ -72,11 +72,10 @@ their isolated target directories.
    for both `vass-css` and `vass` when checked. Package packing is verified,
    but an actual registry install, release download, and install-time binary
    verification could not be completed.
-3. **macOS builds and release artifacts are blocked/unverified:** Hosted Linux
-   x64 and Windows x64 builds passed and uploaded artifacts. Both macOS matrix
-   jobs remained queued with no runner assigned and were cancelled after 15
-   minutes; no macOS build result is available. The release workflow has not
-   produced archives, checksums, or attestations.
+3. **Published release artifacts are unverified:** Linux x64, Windows x64,
+   macOS x64, and macOS ARM64 release-target binaries built and uploaded as CI
+   artifacts. The release workflow has not produced published archives,
+   checksums, or attestations, and no GitHub release is available to verify.
 4. **Browser/editor runtime is unverified:** Node.js WASM binding smoke tests
    passed, but browser runtime behavior was not executed. The VS Code extension
    was syntax/metadata checked but not launched in VS Code against the language
