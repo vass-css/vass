@@ -27,6 +27,10 @@ pub struct Args {
   /// Polling interval in milliseconds
   #[arg(long, default_value = "150")]
   pub poll_interval: u64,
+
+  /// Generate a Source Map v3 sidecar on initial compile and every recompile
+  #[arg(long)]
+  pub source_map: bool,
 }
 
 /// State of the watched file between polls.
@@ -80,7 +84,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
   // MISSING input is fatal (checked above).
   let style = OutputStyle::Expanded;
   let started = std::time::Instant::now();
-  match super::compile::compile_file(&input, Some(&output), style) {
+  match compile_watch_file(&input, &output, style, args.source_map) {
     Ok(bytes) => println!(
       "[{}] initial compile OK: {} ({} bytes, {} ms)",
       timestamp(),
@@ -140,7 +144,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
     last = settled;
     let started = std::time::Instant::now();
-    match super::compile::compile_file(&input, Some(&output), style) {
+    match compile_watch_file(&input, &output, style, args.source_map) {
       Ok(bytes) => println!(
         "[{}] recompiled OK: {} ({} bytes, {} ms)",
         timestamp(),
@@ -159,6 +163,21 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
         eprintln!("Build failed - vass keeps watching. Fix the error and save to retry.");
       }
     }
+  }
+}
+
+/// Compile once using the same optional source-map path for initial and
+/// subsequent watch builds.
+fn compile_watch_file(
+  input: &Path,
+  output: &Path,
+  style: OutputStyle,
+  source_map: bool,
+) -> anyhow::Result<usize> {
+  if source_map {
+    super::compile::compile_file_with_source_map(input, output, style)
+  } else {
+    super::compile::compile_file(input, Some(output), style)
   }
 }
 
@@ -202,6 +221,31 @@ mod tests {
       derive_css_path(Path::new("style")),
       PathBuf::from("style.css")
     );
+  }
+
+  #[test]
+  fn watch_compile_can_generate_a_source_map_sidecar() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("src").join("main.vass");
+    let output = dir.path().join("dist").join("main.css");
+    std::fs::create_dir_all(input.parent().unwrap()).unwrap();
+    std::fs::write(&input, ".card\n  color: red\n").unwrap();
+
+    compile_watch_file(&input, &output, OutputStyle::Expanded, true).unwrap();
+
+    let css = std::fs::read_to_string(&output).unwrap();
+    let map: serde_json::Value =
+      serde_json::from_str(&std::fs::read_to_string(source_map_path_for_test(&output)).unwrap())
+        .unwrap();
+    assert!(css.contains("sourceMappingURL=main.css.map"));
+    assert_eq!(map["sources"][0], "../src/main.vass");
+    assert!(!map["mappings"].as_str().unwrap().is_empty());
+  }
+
+  fn source_map_path_for_test(output: &Path) -> PathBuf {
+    let mut path = output.as_os_str().to_os_string();
+    path.push(".map");
+    PathBuf::from(path)
   }
 
   #[test]
