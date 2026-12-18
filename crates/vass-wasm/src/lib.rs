@@ -133,3 +133,44 @@ mod tests {
     assert_eq!(result, ".a {\n  color: red;\n}\n");
   }
 }
+
+
+#[cfg(all(test, target_arch = "wasm32"))]
+mod browser_runtime_tests {
+  use super::*;
+  use wasm_bindgen_test::*;
+
+  wasm_bindgen_test_configure!(run_in_browser);
+
+  #[wasm_bindgen_test]
+  fn browser_compiles_braced_stylesheets() {
+    let css = compile(".card { color: red; }").unwrap();
+    assert_eq!(css, ".card {\n  color: red;\n}\n");
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_compiles_indented_stylesheets() {
+    let css = compile(".card\n  color: red\n").unwrap();
+    assert!(css.contains("color: red"));
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_supports_compressed_output() {
+    let css = compile_with_style(".card { color: red; }", "compressed").unwrap();
+    assert_eq!(css, ".card{color:red}\n");
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_returns_a_javascript_error_for_invalid_style() {
+    let error = compile_with_style(".card { color: red; }", "pretty").unwrap_err();
+    assert_eq!(
+      error.as_string().as_deref(),
+      Some("invalid style: expected 'expanded' or 'compressed'")
+    );
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_propagates_invalid_stylesheet_errors() {
+    assert!(compile(".card { color: ; }").is_err());
+  }
+}
