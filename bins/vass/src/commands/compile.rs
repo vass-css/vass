@@ -20,7 +20,7 @@ pub struct Args {
   #[arg(short, long, value_name = "OUTPUT")]
   pub output: Option<String>,
 
-  /// Generate source map
+  /// Generate source map (not supported yet)
   #[arg(long)]
   pub source_map: bool,
 
