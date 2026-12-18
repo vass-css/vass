@@ -486,7 +486,10 @@ mod tests {
     let character = line.encode_utf16().count() as u32;
     let hover = hover(&index, &source, 1, character).expect("variable hover should resolve");
     assert!(
-      hover["contents"]["value"].as_str().unwrap().contains("$accent"),
+      hover["contents"]["value"]
+        .as_str()
+        .unwrap()
+        .contains("$accent"),
       "unexpected hover result: {hover}"
     );
   }
