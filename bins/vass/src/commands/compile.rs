@@ -139,7 +139,12 @@ fn compile_file_internal(
           .file_name()
           .map(|name| name.to_string_lossy().into_owned())
           .unwrap_or_else(|| path.to_string_lossy().into_owned());
-        let map = vass_transpiler::source_map::generate_multi(&css, &output_name, &rendered);
+        let map = vass_transpiler::source_map::generate_multi_with_sources(
+          &css,
+          std::slice::from_ref(&root_source),
+          &output_name,
+          &rendered,
+        );
         let map_reference = path_url_component(
           &map_path
             .file_name()
