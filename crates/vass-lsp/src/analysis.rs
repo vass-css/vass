@@ -439,7 +439,10 @@ pub fn utf16_column_at_byte(line: &str, byte: usize) -> u32 {
     .rev()
     .find(|&index| line.is_char_boundary(index))
     .unwrap_or(0);
-  line[..safe_byte].encode_utf16().count().min(u32::MAX as usize) as u32
+  line[..safe_byte]
+    .encode_utf16()
+    .count()
+    .min(u32::MAX as usize) as u32
 }
 
 /// Find a word at a zero-based LSP position; returned columns use UTF-16 code units.
@@ -617,7 +620,11 @@ mod tests {
   #[test]
   fn document_symbol_selector_ranges_use_utf16_columns() {
     let idx = analyze(".😀card { color: red; }\n");
-    let selector = idx.doc_symbols.iter().find(|node| node["name"] == ".😀card").unwrap();
+    let selector = idx
+      .doc_symbols
+      .iter()
+      .find(|node| node["name"] == ".😀card")
+      .unwrap();
     assert_eq!(selector["selectionRange"]["start"]["character"], 0);
     assert_eq!(selector["selectionRange"]["end"]["character"], 7);
     assert_eq!(selector["range"]["end"]["character"], 23);
@@ -625,7 +632,10 @@ mod tests {
 
   #[test]
   fn line_text_at_ignores_a_leading_utf8_bom() {
-    assert_eq!(line_text_at("\u{feff}😀 $accent;\n", 0), Some("😀 $accent;"));
+    assert_eq!(
+      line_text_at("\u{feff}😀 $accent;\n", 0),
+      Some("😀 $accent;")
+    );
   }
 
   #[test]
