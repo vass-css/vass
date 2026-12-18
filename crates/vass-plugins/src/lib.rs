@@ -1,7 +1,9 @@
-//! # VASS Plugin Placeholder
+//! # Reserved VASS Extension Prototype
 //!
-//! Plugin execution and management are not implemented yet. This crate
-//! currently provides only a placeholder error type.
+//! This crate is an internal research placeholder only. It is not linked into
+//! the VASS CLI, exposes no supported plugin execution contract, and is
+//! intentionally outside the VASS 1.x product scope. Do not treat its error
+//! types as a stable public plugin API.
 
 #![warn(missing_docs)]
 #![allow(dead_code)]
