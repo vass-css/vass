@@ -11,14 +11,35 @@ pub const SEVERITY_ERROR: u32 = 1;
 /// LSP diagnostic severity levels
 pub const SEVERITY_WARNING: u32 = 2;
 
-/// Convert VASS 1-based `Position` parts to a 0-based LSP position array
-fn lsp_pos(line: u32, column: u32) -> [u32; 2] {
-  [line.saturating_sub(1), column.saturating_sub(1)]
+/// Convert a 1-based lexer character column into a zero-based LSP UTF-16 column.
+fn codepoint_column_to_utf16(source: &str, line: u32, column: u32) -> u32 {
+  let raw_line = source
+    .split('\n')
+    .nth(line.saturating_sub(1) as usize)
+    .unwrap_or("");
+  let line_text = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+  line_text
+    .chars()
+    .take(column.saturating_sub(1) as usize)
+    .map(char::len_utf16)
+    .sum::<usize>()
+    .min(u32::MAX as usize) as u32
 }
 
-fn span_to_range(span: &vass_core::token::Span) -> Value {
-  let s = lsp_pos(span.start.line, span.start.column);
-  let e = lsp_pos(span.end.line, span.end.column.max(span.start.column + 1));
+fn lsp_pos(line: u32, column: u32, source: Option<&str>) -> [u32; 2] {
+  let character = source
+    .map(|text| codepoint_column_to_utf16(text, line, column))
+    .unwrap_or_else(|| column.saturating_sub(1));
+  [line.saturating_sub(1), character]
+}
+
+fn span_to_range(span: &vass_core::token::Span, source: Option<&str>) -> Value {
+  let s = lsp_pos(span.start.line, span.start.column, source);
+  let e = lsp_pos(
+    span.end.line,
+    span.end.column.max(span.start.column + 1),
+    source,
+  );
   serde_json::json!({
       "start": { "line": s[0], "character": s[1] },
       "end": { "line": e[0], "character": e[1] },
@@ -63,10 +84,12 @@ pub fn compute_with_syntax(
     .map(vass_parser::detect_syntax)
     .or(hint)
     .unwrap_or(Syntax::Braces);
+  // The lexer strips a UTF-8 BOM before tracking token columns.
+  let position_source = source.strip_prefix('\u{feff}').unwrap_or(source);
 
   let sheet = match vass_parser::parse(source, syntax) {
     Ok(s) => s,
-    Err(e) => return vec![error_to_lsp(&e, SEVERITY_ERROR)],
+    Err(e) => return vec![error_to_lsp(&e, SEVERITY_ERROR, position_source)],
   };
 
   let options = vass_evaluator::EvalOptions {
@@ -76,15 +99,15 @@ pub fn compute_with_syntax(
   };
   match vass_evaluator::evaluate_with(&sheet, options) {
     Ok(_css) => Vec::new(),
-    Err(e) => vec![error_to_lsp(&e, SEVERITY_ERROR)],
+    Err(e) => vec![error_to_lsp(&e, SEVERITY_ERROR, position_source)],
   }
 }
 
-fn error_to_lsp(e: &vass_core::error::Error, severity: u32) -> Value {
+fn error_to_lsp(e: &vass_core::error::Error, severity: u32, source: &str) -> Value {
   let range = e
     .span
     .as_ref()
-    .map(span_to_range)
+    .map(|span| span_to_range(span, Some(source)))
     .unwrap_or(serde_json::json!({
         "start": { "line": 0, "character": 0 },
         "end": { "line": 0, "character": 1 },
@@ -118,7 +141,14 @@ fn error_to_lsp(e: &vass_core::error::Error, severity: u32) -> Value {
       let range = n
         .span
         .as_ref()
-        .map(span_to_range)
+        .map(|span| {
+          let note_source = if n.file.as_deref() == e.file.as_deref() {
+            Some(source)
+          } else {
+            None
+          };
+          span_to_range(span, note_source)
+        })
         .unwrap_or(serde_json::json!({
             "start": { "line": 0, "character": 0 },
             "end": { "line": 0, "character": 1 },
@@ -140,7 +170,7 @@ fn error_to_lsp(e: &vass_core::error::Error, severity: u32) -> Value {
         "title": f.title,
         "insert": {
             "line": line.saturating_sub(1),
-            "character": column.saturating_sub(1),
+            "character": codepoint_column_to_utf16(source, *line, *column),
             "text": text,
         },
     }),
@@ -255,6 +285,25 @@ mod tests {
         .unwrap()
         .ends_with("base.vcss")
     );
+  }
+
+  #[test]
+  fn diagnostic_ranges_use_utf16_columns_after_non_bmp_text() {
+    let source = ".a { content: \"😀\"; color: $missing; }\n";
+    let diagnostics = compute(source, None);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    let prefix = ".a { content: \"😀\"; color: ";
+    assert_eq!(
+      diagnostics[0]["range"]["start"]["character"],
+      prefix.encode_utf16().count() as u64
+    );
+  }
+
+  #[test]
+  fn codepoint_column_conversion_handles_crlf_and_bengali() {
+    let source = "one\r\n😀বাংলা";
+    assert_eq!(codepoint_column_to_utf16(source, 1, 4), 3);
+    assert_eq!(codepoint_column_to_utf16(source, 2, 2), 2);
   }
 
   #[test]

@@ -1,0 +1,263 @@
+
+===== vass compile --help =====
+Compile a VASS file to CSS
+
+Usage: vass compile [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input VASS file
+
+Options:
+  -o, --output <OUTPUT>  Output CSS file (stdout if not specified)
+      --source-map       Generate source map (not supported yet)
+      --minify           Minify output
+      --style <STYLE>    Output style (expanded, compressed) [default: expanded]
+  -h, --help             Print help
+exit=0
+
+===== vass run --help =====
+Compile a VASS file to CSS (alias of `compile`)
+
+Usage: vass run [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input VASS file
+
+Options:
+  -o, --output <OUTPUT>  Output CSS file (stdout if not specified)
+      --source-map       Generate source map (not supported yet)
+      --minify           Minify output
+      --style <STYLE>    Output style (expanded, compressed) [default: expanded]
+  -h, --help             Print help
+exit=0
+
+===== vass build --help =====
+Build all stylesheets in a directory
+
+Usage: vass build [OPTIONS] [DIR]
+
+Arguments:
+  [DIR]  Source directory containing .vass/.vcss files [default: .]
+
+Options:
+  -o, --out-dir <OUT>  Output directory for compiled CSS [default: dist]
+      --style <STYLE>  Output style (expanded, compressed) [default: expanded]
+  -h, --help           Print help
+exit=0
+
+===== vass check --help =====
+Check files for errors without writing output
+
+Usage: vass check [OPTIONS] <FILES>...
+
+Arguments:
+  <FILES>...
+          Input files or directories (directories are walked recursively)
+
+Options:
+      --parse-only
+          Only parse (syntax check), skip evaluation
+
+      --format <FORMAT>
+          Output format (`crisp` or `simple`)
+
+          Possible values:
+          - crisp:  ESLint-crisp blocks (default)
+          - simple: Legacy `OK`/`ERROR` one-liners
+
+          [default: crisp]
+
+  -h, --help
+          Print help (see a summary with '-h')
+exit=0
+
+===== vass lint --help =====
+Lint files for errors (alias of `check`)
+
+Usage: vass lint [OPTIONS] <FILES>...
+
+Arguments:
+  <FILES>...
+          Input files or directories (directories are walked recursively)
+
+Options:
+      --parse-only
+          Only parse (syntax check), skip evaluation
+
+      --format <FORMAT>
+          Output format (`crisp` or `simple`)
+
+          Possible values:
+          - crisp:  ESLint-crisp blocks (default)
+          - simple: Legacy `OK`/`ERROR` one-liners
+
+          [default: crisp]
+
+  -h, --help
+          Print help (see a summary with '-h')
+exit=0
+
+===== vass fmt --help =====
+Format VASS source files
+
+Usage: vass fmt [OPTIONS] [FILES]...
+
+Arguments:
+  [FILES]...  Input files (use `-` to read stdin)
+
+Options:
+  -w, --write  Rewrite files in place instead of printing
+      --check  Exit with 1 if files are not formatted (no output written)
+  -h, --help   Print help
+exit=0
+
+===== vass exec --help =====
+Evaluate inline VASS code
+
+Usage: vass exec [OPTIONS] [CODE]
+
+Arguments:
+  [CODE]  VASS code to evaluate, or `-` to read from stdin
+
+Options:
+      --stdin          Read code from stdin
+      --indented       Treat the code as indented syntax (`.vass` form)
+      --style <STYLE>  Output style (expanded, compressed) [default: expanded]
+  -h, --help           Print help
+exit=0
+
+===== vass explain --help =====
+Explain a diagnostic code (E0001..E0012)
+
+Usage: vass explain [CODE]
+
+Arguments:
+  [CODE]  Diagnostic code to explain, e.g. `E0008` (or `vass explain` to list all)
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass list --help =====
+List built-in modules, functions and variables
+
+Usage: vass list [WHAT] [MODULE]
+
+Arguments:
+  [WHAT]    What to list: modules | functions | globals | variables [default: modules]
+  [MODULE]  Module name (for `functions` / `variables`); omit for all modules
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass stats --help =====
+Print compile statistics for a file
+
+Usage: vass stats <INPUT>
+
+Arguments:
+  <INPUT>  Input VASS file
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass watch --help =====
+Watch files for changes and recompile
+
+Usage: vass watch [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input VASS file to watch
+
+Options:
+  -o, --output <OUTPUT>                Output CSS file (default: input path with a .css extension)
+      --poll-interval <POLL_INTERVAL>  Polling interval in milliseconds [default: 150]
+  -h, --help                           Print help
+exit=0
+
+===== vass lsp --help =====
+Start the LSP server (stdio JSON-RPC)
+
+Usage: vass lsp [OPTIONS]
+
+Options:
+      --transport <TRANSPORT>  Transport to use (only `stdio` is supported) [default: stdio]
+  -h, --help                   Print help
+exit=0
+
+===== vass repl --help =====
+Start an interactive REPL
+
+Usage: vass repl [OPTIONS]
+
+Options:
+  -f, --file <FILE>  Initial file to load
+  -h, --help         Print help
+exit=0
+
+===== vass init --help =====
+Initialize a new VASS project
+
+Usage: vass init [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>  Project name
+
+Options:
+      --vcss  Use VCSS-style syntax (.vcss) instead of indented (.vass)
+  -h, --help  Print help
+exit=0
+
+===== vass plugin --help =====
+Manage plugins
+
+Usage: vass plugin <COMMAND>
+
+Commands:
+  list     List installed plugins (not yet implemented)
+  install  Install a plugin (not yet implemented)
+  remove   Remove a plugin (not yet implemented)
+  update   Update plugins (not yet implemented)
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass doctor --help =====
+Diagnose the VASS installation
+
+Usage: vass doctor
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass completions --help =====
+Generate shell completions
+
+Usage: vass completions <SHELL>
+
+Arguments:
+  <SHELL>  Shell to generate completions for [possible values: bash, elvish, fish, powershell, zsh]
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass version --help =====
+Print detailed version information
+
+Usage: vass version
+
+Options:
+  -h, --help  Print help
+exit=0
+
+===== vass-lsp-server --help =====
+unknown argument: --help
+usage: vass-lsp-server [--version]
+This server is started by an LSP client (editor/IDE) and communicates over stdio.
+exit=2

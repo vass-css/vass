@@ -1,0 +1,6 @@
+$brand: #2563eb
+$label: "বাংলা"
+
+.card
+  color: $brand
+  content: $label

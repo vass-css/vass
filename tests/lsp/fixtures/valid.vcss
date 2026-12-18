@@ -1,0 +1,9 @@
+:root {
+  --brand: #2563eb;
+  --label: "বাংলা";
+}
+
+.card {
+  color: var(--brand);
+  padding: 16px;
+}

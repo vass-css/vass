@@ -13,12 +13,72 @@ use crate::diag;
 use crate::format;
 use crate::rpc;
 
-/// Convert an LSP URI into a filesystem path (best effort).
+/// Return the UTF-16 LSP position immediately after the final document character.
+/// Handles LF, CRLF, lone CR, and non-BMP characters.
+fn document_end_position(text: &str) -> (u32, u32) {
+  let bytes = text.as_bytes();
+  let mut line = 0usize;
+  let mut line_start = 0usize;
+  let mut index = 0usize;
+  while index < bytes.len() {
+    match bytes[index] {
+      b'\r' => {
+        line += 1;
+        if bytes.get(index + 1) == Some(&b'\n') {
+          index += 1;
+        }
+        line_start = index + 1;
+      }
+      b'\n' => {
+        line += 1;
+        line_start = index + 1;
+      }
+      _ => {}
+    }
+    index += 1;
+  }
+  let last_line = &text[line_start..];
+  (
+    line.min(u32::MAX as usize) as u32,
+    last_line.encode_utf16().count().min(u32::MAX as usize) as u32,
+  )
+}
+/// Convert a file URI into a native filesystem path.
 pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
   let rest = uri.strip_prefix("file://")?;
-  // strip authority (usually empty or localhost)
-  let rest = rest.strip_prefix("localhost").unwrap_or(rest);
-  Some(PathBuf::from(percent_decode(rest)))
+  let (authority, uri_path) = if rest.starts_with('/') {
+    ("", rest)
+  } else {
+    let separator = rest.find('/')?;
+    let (authority, _) = rest.split_at(separator);
+    (authority, &rest[separator..])
+  };
+  let decoded = percent_decode(uri_path);
+
+  if !authority.is_empty() && !authority.eq_ignore_ascii_case("localhost") {
+    #[cfg(windows)]
+    {
+      let share = decoded.trim_start_matches('/').replace('/', "\\");
+      return Some(PathBuf::from(format!("\\\\{authority}\\{share}")));
+    }
+    #[cfg(not(windows))]
+    {
+      let share = decoded.trim_start_matches('/');
+      return Some(PathBuf::from(format!("//{authority}/{share}")));
+    }
+  }
+
+  #[cfg(windows)]
+  let decoded = {
+    let bytes = decoded.as_bytes();
+    if bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b':' {
+      decoded[1..].to_string()
+    } else {
+      decoded
+    }
+  };
+
+  Some(PathBuf::from(decoded))
 }
 
 /// Percent-decode a URI path component (UTF-8, lossy on bad escapes)
@@ -191,12 +251,11 @@ impl Server {
         if formatted == doc.text {
           return Ok(Value::Null);
         }
-        let last_line = doc.text.lines().count() as u32;
-        let last_len = doc.text.lines().last().map(|l| l.len()).unwrap_or(0) as u32;
+        let (last_line, last_character) = document_end_position(&doc.text);
         Ok(json!([{
             "range": {
                 "start": { "line": 0, "character": 0 },
-                "end": { "line": last_line, "character": last_len },
+                "end": { "line": last_line, "character": last_character },
             },
             "newText": formatted,
         }]))
@@ -334,8 +393,17 @@ impl Server {
       return Ok(());
     };
     if let Some(doc) = self.documents.get_mut(&uri) {
+      // LSP document versions must move forward. Ignore delayed or duplicate
+      // notifications so stale editor state cannot replace newer content.
+      if let (Some(incoming), Some(current)) = (version, doc._version)
+        && incoming <= current
+      {
+        return Ok(());
+      }
       doc.text = text.to_string();
       doc._version = version;
+    } else {
+      return Ok(());
     }
     self.publish_diagnostics(&uri, output)
   }
@@ -374,12 +442,12 @@ impl Server {
     };
     match target {
       Some(s) => {
-        let len = word.len() as u32;
+        let name_len = s.name.encode_utf16().count() as u32;
         json!({
             "uri": uri,
             "range": {
                 "start": { "line": s.line, "character": s.col },
-                "end": { "line": s.line, "character": s.col + len },
+                "end": { "line": s.line, "character": s.col + name_len },
             },
         })
       }
@@ -738,6 +806,113 @@ mod tests {
     let edit = &actions[0]["edit"]["changes"][uri][0];
     assert_eq!(edit["newText"], "@use 'base';\n");
     assert_eq!(edit["range"]["start"]["line"], 0);
+  }
+
+  #[test]
+  fn formatting_end_position_handles_newlines_and_utf16() {
+    assert_eq!(document_end_position(""), (0, 0));
+    assert_eq!(document_end_position("hello"), (0, 5));
+    assert_eq!(document_end_position("hello\n"), (1, 0));
+    assert_eq!(document_end_position("hello\r\n😀"), (1, 2));
+    assert_eq!(document_end_position("বাংলা\rশেষ"), (1, 3));
+  }
+
+  #[test]
+  fn formatting_request_uses_the_full_document_utf16_range() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/unicode.vcss";
+    let mut input = request(1, "initialize", json!({}));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": ".a { content: \"😀\"; }",
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": uri },
+        "options": { "tabSize": 2, "insertSpaces": true }
+      }),
+    ));
+    input.push_str(&request(3, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let edit = messages.iter().find(|m| m["id"] == 2).unwrap()["result"][0].clone();
+    assert_eq!(edit["range"]["end"]["line"], 0);
+    assert_eq!(edit["range"]["end"]["character"], 21);
+  }
+
+  #[test]
+  fn uri_to_path_accepts_localhost_authority() {
+    assert_eq!(
+      uri_to_path("file://localhost/tmp/my%20dir/a.vcss"),
+      Some(PathBuf::from("/tmp/my dir/a.vcss"))
+    );
+  }
+
+  #[cfg(windows)]
+  #[test]
+  fn uri_to_path_normalizes_windows_drive_and_unc_paths() {
+    assert_eq!(
+      uri_to_path("file:///C:/Users/test/my%20dir/a.vcss"),
+      Some(PathBuf::from("C:/Users/test/my dir/a.vcss"))
+    );
+    assert_eq!(
+      uri_to_path("file://server/share/a.vcss"),
+      Some(PathBuf::from(r"\\server\share\a.vcss"))
+    );
+  }
+
+  #[test]
+  fn stale_did_change_notifications_are_ignored() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/versioned.vcss";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({})));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri,
+        "languageId": "vcss",
+        "version": 2,
+        "text": ".a { color: $missing; }",
+      }}),
+    ));
+    input.push_str(&notification(
+      "textDocument/didChange",
+      json!({
+        "textDocument": { "uri": uri, "version": 1 },
+        "contentChanges": [{ "text": ".a { color: red; }" }]
+      }),
+    ));
+    input.push_str(&request(2, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let diagnostics: Vec<_> = messages
+      .iter()
+      .filter(|message| message["method"] == "textDocument/publishDiagnostics")
+      .collect();
+    assert_eq!(
+      diagnostics.len(),
+      1,
+      "stale change must not publish new diagnostics"
+    );
+    assert_eq!(
+      diagnostics[0]["params"]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
   }
 
   #[test]
