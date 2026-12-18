@@ -1,0 +1,5 @@
+@use "tokens";
+@import "legacy.vcss";
+.main {
+  color: tokens.$accent;
+}
