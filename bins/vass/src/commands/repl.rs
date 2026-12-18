@@ -46,7 +46,11 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     None => (
       String::new(),
       None,
-      if args.indented { Syntax::Indented } else { Syntax::Braces },
+      if args.indented {
+        Syntax::Indented
+      } else {
+        Syntax::Braces
+      },
     ),
   };
 
@@ -67,7 +71,14 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
   loop {
     if interactive {
-      print!("{}", if pending.is_empty() { "vass> " } else { " ...> " });
+      print!(
+        "{}",
+        if pending.is_empty() {
+          "vass> "
+        } else {
+          " ...> "
+        }
+      );
       io::stdout().flush()?;
     }
 
@@ -95,7 +106,13 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     if syntax == Syntax::Indented {
       if line.trim().is_empty() {
         if !pending.trim().is_empty() {
-          submit(&mut session_source, &mut pending, syntax, style, entry.as_deref());
+          submit(
+            &mut session_source,
+            &mut pending,
+            syntax,
+            style,
+            entry.as_deref(),
+          );
         }
       } else {
         pending.push_str(&line);
@@ -157,8 +174,8 @@ fn evaluate(
     load_paths: Vec::new(),
     loader: None,
   };
-  let css = vass_evaluator::evaluate_with(&sheet, options)
-    .map_err(|error| anyhow::anyhow!("{error}"))?;
+  let css =
+    vass_evaluator::evaluate_with(&sheet, options).map_err(|error| anyhow::anyhow!("{error}"))?;
   Ok(vass_transpiler::render(&css, style))
 }
 
@@ -239,13 +256,25 @@ fn delimiters_complete(source: &str) -> bool {
     match current {
       '{' | '(' | '[' => stack.push(current),
       '}' => {
-        if stack.last() == Some(&'{') { stack.pop(); } else { return true; }
+        if stack.last() == Some(&'{') {
+          stack.pop();
+        } else {
+          return true;
+        }
       }
       ')' => {
-        if stack.last() == Some(&'(') { stack.pop(); } else { return true; }
+        if stack.last() == Some(&'(') {
+          stack.pop();
+        } else {
+          return true;
+        }
       }
       ']' => {
-        if stack.last() == Some(&'[') { stack.pop(); } else { return true; }
+        if stack.last() == Some(&'[') {
+          stack.pop();
+        } else {
+          return true;
+        }
       }
       _ => {}
     }
@@ -270,7 +299,9 @@ mod tests {
   fn ignores_delimiters_inside_strings_and_comments() {
     assert!(delimiters_complete(".card { content: \"}\"; }"));
     assert!(delimiters_complete(".card { /* } */ color: red; }"));
-    assert!(delimiters_complete(".card { color: url(\"https://example.test/a\"); }"));
+    assert!(delimiters_complete(
+      ".card { color: url(\"https://example.test/a\"); }"
+    ));
   }
 
   #[test]
@@ -281,12 +312,22 @@ mod tests {
 
   #[test]
   fn evaluates_braced_and_indented_stylesheets() {
-    let braced = evaluate(".card { color: red; }", Syntax::Braces, OutputStyle::Expanded, None)
-      .unwrap();
+    let braced = evaluate(
+      ".card { color: red; }",
+      Syntax::Braces,
+      OutputStyle::Expanded,
+      None,
+    )
+    .unwrap();
     assert!(braced.contains("color: red"));
 
-    let indented = evaluate(".card\n  color: red\n", Syntax::Indented, OutputStyle::Expanded, None)
-      .unwrap();
+    let indented = evaluate(
+      ".card\n  color: red\n",
+      Syntax::Indented,
+      OutputStyle::Expanded,
+      None,
+    )
+    .unwrap();
     assert!(indented.contains("color: red"));
   }
 
