@@ -452,24 +452,76 @@ vass/
 └── README.md
 ```
 
-## 🧭 Project Status
+## 🧭 Project Status & Development Roadmap
 
-This project is actively developed. The following summary reflects the repository's documented evidence, not a blanket production-readiness claim.
+> [!IMPORTANT]
+> **VASS is under active development and is not production-ready.** This dashboard describes the current `main` branch and the verification evidence recorded for it. Work available only in an unmerged pull request is not counted as completed on `main`.
 
-| Area | Status |
-| --- | --- |
-| Parser, evaluator, and CSS output | Implemented; workspace tests are present |
-| CLI compile/build/check/format/watch | Implemented |
-| LSP implementation | Present; full editor runtime verification remains open |
-| VS Code extension | Source and metadata present; runtime verification remains open |
-| WebAssembly | Build and Node.js smoke-test evidence documented; browser runtime remains unverified |
-| Source-map generation | Not implemented |
-| Interactive REPL | Not implemented |
-| Plugin execution | Not implemented |
-| crates.io / npm publication | Not currently published |
-| GitHub Release downloads | No published release currently available |
+### 📊 Development Status
 
-The [production-readiness report](docs/development/production-readiness.md) is the source of truth for verification scope, test evidence, and remaining blockers. A passing local build or an individual CI job does not establish that every interface is production-ready.
+| Area | Status | Current Evidence & Remaining Work |
+|---|---|---|
+| **Core compiler & language** | ✅ Implemented | Parser, evaluator, transpiler, and CSS output are implemented. The documented workspace, all-feature, MSRV, and release-build checks have passed. |
+| **CLI & developer tooling** | 🟡 Partial | Core compile, build, check, lint, format, and watch workflows are available. Some command paths remain unsupported, and the complete initialization workflow still needs end-to-end validation. |
+| **Language Server (LSP)** | 🟡 Partial | The server implementation and standalone protocol startup/shutdown checks are present. Full editor-side behavior is not yet verified. |
+| **VS Code extension** | 🟡 Partial | Extension source, language definitions, and metadata are present. A full VS Code extension-host run against the language server remains to be verified on `main`. |
+| **WebAssembly (WASM)** | 🟡 Partial | The `wasm32-unknown-unknown` build and Node.js runtime smoke tests are documented as passing. Browser runtime behavior remains unverified on `main`. |
+| **Project initialization (`vass init`)** | 🟡 Partial | The command exists. Generated project configuration, scaffold quality, and the complete first-run workflow need further validation. |
+| **Source Map v3** | ❌ Not implemented | The current `main` branch does not generate source maps; `--source-map` is explicitly reported as unsupported. An implementation is proposed in [PR #7](https://github.com/vass-css/vass/pull/7), but is not merged. |
+| **Interactive REPL** | ❌ Not implemented | The current `main` branch returns a clear unsupported-feature result. REPL work in [PR #7](https://github.com/vass-css/vass/pull/7) is not part of `main`. |
+| **Plugin execution** | ❌ Not implemented | Plugin execution and management are not supported functionality in the current VASS 1.x branch. |
+| **Cross-platform builds** | 🟡 Partial | An earlier CI run built Linux x64, Windows x64, macOS x64, and macOS ARM64 targets. In the latest reviewed run, Linux and Windows passed while both macOS jobs were cancelled; repeat macOS verification is needed. |
+| **Package publication** | ❌ Not published | No verified public crates.io or npm package is currently available. Package build/metadata checks do not establish a published package. |
+| **GitHub Release downloads** | ❌ Not published | No published GitHub Release is available. GitHub Actions artifacts are not release downloads. |
+
+### 🧪 Quality & Verification Snapshot
+
+| Check | Documented Result |
+|---|---|
+| Local verification script | ✅ `./scripts/verify.sh` passed (201.16 seconds) |
+| Workspace tests | ✅ `cargo test --workspace --locked` and all-feature tests passed |
+| Declared MSRV | ✅ Rust 1.99.0 workspace check and test evidence passed |
+| Line coverage | **78.11%** — 9,344 / 11,963 lines |
+| Branch coverage | **59.19%** — 2,261 / 3,820 branches |
+| Latest main CI | ⚠️ **Overall failure** — Linux and Windows build jobs passed; macOS x64 and ARM64 jobs were cancelled |
+| Security audit | ✅ Latest reviewed main security-audit workflow passed |
+| Documentation workflow | ✅ Latest reviewed main documentation workflow passed |
+
+The latest reviewed main CI result is [run #50363106073](https://github.com/vass-css/vass/actions/runs/50363106073). Its overall conclusion is failure because the two macOS matrix jobs were cancelled. The earlier [run #50339059060](https://github.com/vass-css/vass/actions/runs/50339059060) completed all four release-target builds; a previous successful run does not replace verification of the latest commit.
+
+Coverage values are reported independently. They are not a combined quality score and do not establish feature completeness or production correctness.
+
+### 🗺️ Development Roadmap
+
+| Priority | Milestone | Current State / Exit Criteria |
+|---|---|---|
+| **P0** | Complete production-readiness remediation | [PR #7](https://github.com/vass-css/vass/pull/7) is open and unmerged. Review its complete diff and require all relevant CI jobs to pass before merging. |
+| **P0** | Deliver Source Map v3 | Proposed in PR #7. Verify generated sidecar files, mapping correctness, CSS references, edge cases, and documented mapping limitations before treating it as complete. |
+| **P0** | Deliver the interactive REPL | Proposed in PR #7. Verify braced and indented input, multiline handling, session commands, errors, and clean exit behavior. |
+| **P1** | Verify VS Code runtime integration | Complete extension-host tests for activation, language registration, real diagnostics, and formatting; confirm the tests pass on the reviewed commit. |
+| **P1** | Verify browser-based WASM runtime | Run browser tests in addition to the existing Node.js smoke tests and record the tested browser/runtime matrix. |
+| **P1** | Restore current macOS CI evidence | Re-run macOS x64 and ARM64 jobs and retain successful logs and artifacts for the current commit. |
+| **P1** | Complete initialization and CLI edge-case testing | Validate generated projects from a clean directory and test unsupported commands, malformed input, filesystem errors, and watch-mode recovery. |
+| **P1** | Improve and maintain test coverage | Add tests for uncovered critical paths and monitor line and branch coverage separately; do not use coverage as a substitute for functional tests. |
+| **P2** | Complete package and release automation | Configure required publication credentials, validate tag/version behavior, and verify registry installation only after an actual publication. |
+| **P2** | Publish verified release artifacts | Publish platform archives with checksums and provenance, then test clean installation and upgrade paths from the published assets. |
+
+**Plugin scope:** Plugin execution is not currently part of the supported VASS 1.x feature set. Do not treat the plugin prototype or an unmerged change as a supported plugin system.
+
+### 🏷️ Status Legend
+
+- ✅ **Implemented / verified** — Available on `main` with documented verification evidence.
+- 🟡 **Partial** — Implemented in part, or complete runtime verification is still outstanding.
+- 🔄 **In progress** — Work is present in an open pull request but is not yet merged into `main`.
+- ⬜ **Pending** — Planned work that has not been completed.
+- ❌ **Not implemented / not published** — Not available in the current branch or not publicly released.
+
+> [!NOTE]
+> P0, P1, and P2 indicate recommended work order, not committed delivery dates. No aggregate completion percentage is shown because the project has no defined, auditable denominator for one.
+
+**Production Readiness: 🔴 NOT READY**
+
+See the [Production Readiness Evidence](docs/development/production-readiness.md) for detailed verification records, limitations, and release blockers.
 
 ## 🤝 Contributing
 
