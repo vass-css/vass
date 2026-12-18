@@ -7,8 +7,8 @@ use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io::{IsTerminal, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use clap::Args as ClapArgs;
 use vass_core::ast::css::{CssChild, CssNode, CssSourceFile};
@@ -26,7 +26,10 @@ pub struct Args {
   pub output: Option<String>,
 
   /// Generate a Source Map v3 sidecar with UTF-16 columns and multi-source mappings
-  #[arg(long, help = "Generate a Source Map v3 sidecar with UTF-16 columns and multi-source mappings")]
+  #[arg(
+    long,
+    help = "Generate a Source Map v3 sidecar with UTF-16 columns and multi-source mappings"
+  )]
   pub source_map: bool,
 
   /// Minify output
@@ -107,7 +110,8 @@ fn compile_file_internal(
     load_paths: Vec::new(),
     loader: None,
   };
-  let mut css = vass_evaluator::evaluate_with(&sheet, options).map_err(|e| render_error(input, &e))?;
+  let mut css =
+    vass_evaluator::evaluate_with(&sheet, options).map_err(|e| render_error(input, &e))?;
   let rendered = vass_transpiler::render(&css, style);
 
   match output {
