@@ -331,7 +331,7 @@ pub fn analyze(source: &str) -> Index {
           "kind": symbol_lsp_kind(sym_kind),
           "range": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": line.encode_utf16().count() as u32 },
+              "end": { "line": line_no, "character": line.len() as u32 },
           },
           "selectionRange": {
               "start": { "line": line_no, "character": name_col },
@@ -406,7 +406,8 @@ fn symbol_lsp_kind(k: SymbolKind) -> u32 {
 /// Unlike `str::lines`, this also represents the empty final line after a
 /// trailing newline. CRLF terminators are excluded from the returned text.
 pub fn line_text_at(source: &str, line: u32) -> Option<&str> {
-  source.split('\n').nth(line as usize).map(|text| text.strip_suffix('\r').unwrap_or(text))
+  let raw_line = source.split('\n').nth(line as usize)?;
+  Some(raw_line.strip_suffix('\r').unwrap_or(raw_line))
 }
 
 /// Convert an LSP UTF-16 code-unit column into a UTF-8 byte offset.
@@ -415,9 +416,13 @@ pub fn utf16_column_to_byte_index(line: &str, character: u32) -> usize {
   let target = character as usize;
   let mut units = 0usize;
   for (byte, scalar) in line.char_indices() {
-    if units >= target { return byte; }
+    if units >= target {
+      return byte;
+    }
     let next = units + scalar.len_utf16();
-    if target < next { return byte; }
+    if target < next {
+      return byte;
+    }
     units = next;
   }
   line.len()
@@ -425,7 +430,10 @@ pub fn utf16_column_to_byte_index(line: &str, character: u32) -> usize {
 
 /// Convert a UTF-8 byte offset at a character boundary into an LSP UTF-16 column.
 pub fn utf16_column_at_byte(line: &str, byte: usize) -> u32 {
-  let safe_byte = (0..=byte.min(line.len())).rev().find(|&index| line.is_char_boundary(index)).unwrap_or(0);
+  let safe_byte = (0..=byte.min(line.len()))
+    .rev()
+    .find(|&index| line.is_char_boundary(index))
+    .unwrap_or(0);
   line[..safe_byte].encode_utf16().count().min(u32::MAX as usize) as u32
 }
 
@@ -437,9 +445,31 @@ pub fn word_at(source: &str, line: u32, character: u32) -> Option<(String, u32, 
   let mut start = cursor;
   while start > 0 {
     let (byte, scalar) = line_text[..start].char_indices().next_back()?;
-    if is_word(scalar) { start = byte; } else { break; }
+    if is_word(scalar) {
+      start = byte;
+    } else {
+      break;
+    }
   }
-  if start > 0 && line_text[..start].ends_with('
+  if start > 0 && line_text.as_bytes()[start - 1] == 36 {
+    start -= 1;
+  }
+  let mut end = cursor;
+  for (offset, scalar) in line_text[cursor..].char_indices() {
+    if !is_word(scalar) {
+      break;
+    }
+    end = cursor + offset + scalar.len_utf8();
+  }
+  if start >= end {
+    return None;
+  }
+  Some((
+    line_text[start..end].to_string(),
+    utf16_column_at_byte(line_text, start),
+    utf16_column_at_byte(line_text, end),
+  ))
+}
 
 #[cfg(test)]
 mod tests {
@@ -593,134 +623,5 @@ mod tests {
     assert_eq!(line_text_at("one\r\ntwo\r\n", 0), Some("one"));
     assert_eq!(line_text_at("one\r\ntwo\r\n", 1), Some("two"));
     assert_eq!(line_text_at("one\r\ntwo\r\n", 2), Some(""));
-  }
-}
-) { start -= 1; }
-  let mut end = cursor;
-  for (offset, scalar) in line_text[cursor..].char_indices() {
-    if !is_word(scalar) { break; }
-    end = cursor + offset + scalar.len_utf8();
-  }
-  if start >= end { return None; }
-  Some((line_text[start..end].to_string(), utf16_column_at_byte(line_text, start), utf16_column_at_byte(line_text, end)))
-}
-
-#[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn indexes_vcss_symbols() {
-    let src = "// comment $fake: red\n\
-                   $accent: #e63946 !default;\n\
-                   $big: $accent;\n\
-                   \n\
-                   @mixin card($pad: 16px) {\n\
-                     padding: $pad;\n\
-                   }\n\
-                   @function double($n) {\n\
-                     @return $n * 2;\n\
-                   }\n\
-                   .card { color: $accent; }\n\
-                   @media (min-width: 100px) {\n\
-                     .a { color: red; }\n\
-                   }\n";
-    let idx = analyze(src);
-    let vars: Vec<_> = idx
-      .symbols
-      .iter()
-      .filter(|s| s.kind == SymbolKind::Variable)
-      .collect();
-    assert_eq!(vars.len(), 2, "got {vars:?}");
-    assert_eq!(vars[0].name, "accent");
-    assert_eq!(vars[0].detail, "$accent: #e63946 !default");
-    assert!(
-      idx
-        .symbols
-        .iter()
-        .any(|s| s.name == "card" && s.kind == SymbolKind::Mixin)
-    );
-    assert!(
-      idx
-        .symbols
-        .iter()
-        .any(|s| s.name == "double" && s.kind == SymbolKind::Function)
-    );
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == "media"));
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == ".card"));
-  }
-
-  #[test]
-  fn indexes_bass_symbols() {
-    let src = "$c: red\n@mixin m($x)\n  color: $x\n.a\n  color: $c\n";
-    let idx = analyze(src);
-    assert!(
-      idx
-        .symbols
-        .iter()
-        .any(|s| s.name == "c" && s.kind == SymbolKind::Variable)
-    );
-    assert!(
-      idx
-        .symbols
-        .iter()
-        .any(|s| s.name == "m" && s.kind == SymbolKind::Mixin)
-    );
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == ".a"));
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == "m"));
-  }
-
-  #[test]
-  fn block_comments_blank_out() {
-    let src = "/* $hidden: red */\n$real: blue;\n";
-    let idx = analyze(src);
-    assert_eq!(idx.symbols.len(), 1);
-    assert_eq!(idx.symbols[0].name, "real");
-  }
-
-  #[test]
-  fn braces_inside_strings_do_not_confuse() {
-    let src = "$a: \"{\";\n.x { content: $a; }\n";
-    let idx = analyze(src);
-    assert_eq!(idx.symbols.len(), 1);
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == ".x"));
-  }
-
-  #[test]
-  fn nested_doc_symbols_vcss() {
-    let src = ".outer {\n  .inner { color: red; }\n}\n";
-    let idx = analyze(src);
-    assert_eq!(idx.doc_symbols.len(), 1, "roots: {:?}", idx.doc_symbols);
-    let kids = idx.doc_symbols[0]["children"].as_array().unwrap();
-    assert_eq!(kids.len(), 1);
-    assert_eq!(kids[0]["name"], ".inner");
-  }
-
-  #[test]
-  fn nested_doc_symbols_bass() {
-    let src = ".a\n  .b\n    color: red\n  .c\n    color: blue\n";
-    let idx = analyze(src);
-    assert_eq!(idx.doc_symbols.len(), 1, "roots: {:?}", idx.doc_symbols);
-    let kids = idx.doc_symbols[0]["children"].as_array().unwrap();
-    assert_eq!(kids.len(), 2);
-    assert_eq!(kids[0]["name"], ".b");
-    assert_eq!(kids[1]["name"], ".c");
-  }
-
-  #[test]
-  fn pseudo_class_is_not_decl() {
-    let src = ".card:hover { color: red; }\n.card:active {\n  color: blue;\n}\n";
-    let idx = analyze(src);
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == ".card:hover"));
-    assert!(idx.doc_symbols.iter().any(|d| d["name"] == ".card:active"));
-  }
-
-  #[test]
-  fn word_at_includes_dollar() {
-    let src = "color: $accent;\n";
-    let (w, s, e) = word_at(src, 0, 10).unwrap();
-    assert_eq!(w, "$accent");
-    assert_eq!(s, 7);
-    assert_eq!(e, 14);
   }
 }
