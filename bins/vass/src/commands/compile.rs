@@ -10,8 +10,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use clap::Args as ClapArgs;
-use vass_transpiler::OutputStyle;
 use vass_core::ast::input::statement::Statement;
+use vass_transpiler::OutputStyle;
 
 /// Compile a VASS file to CSS
 #[derive(ClapArgs, Debug)]
@@ -88,7 +88,6 @@ pub(crate) fn compile_file_with_source_map(
   compile_file_internal(input, Some(output), style, true)
 }
 
-
 /// Whether a stylesheet can emit CSS from another source file.
 ///
 /// Built-in modules do not load stylesheet files. File-backed modules and
@@ -122,9 +121,7 @@ fn has_external_source_dependencies(statements: &[Statement]) -> bool {
     Statement::Include { content, .. } => content
       .as_deref()
       .is_some_and(has_external_source_dependencies),
-    Statement::Declaration { children, .. } => {
-      has_external_source_dependencies(children)
-    }
+    Statement::Declaration { children, .. } => has_external_source_dependencies(children),
     _ => false,
   })
 }

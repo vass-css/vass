@@ -25,14 +25,13 @@ fn report(label: &str, iterations: usize, started: Instant) {
 fn main() {
   let started = Instant::now();
   for _ in 0..ITERATIONS {
-    let sheet = parse(black_box(SMALL_STYLESHEET), Syntax::Braces)
-      .expect("benchmark stylesheet must parse");
+    let sheet =
+      parse(black_box(SMALL_STYLESHEET), Syntax::Braces).expect("benchmark stylesheet must parse");
     black_box(sheet);
   }
   report("parse/braced/small", ITERATIONS, started);
 
-  let parsed = parse(SMALL_STYLESHEET, Syntax::Braces)
-    .expect("benchmark stylesheet must parse");
+  let parsed = parse(SMALL_STYLESHEET, Syntax::Braces).expect("benchmark stylesheet must parse");
   let started = Instant::now();
   for _ in 0..ITERATIONS {
     let css = evaluate(black_box(&parsed)).expect("benchmark stylesheet must evaluate");
