@@ -181,7 +181,6 @@ pub(crate) fn render_error(file: &Path, err: &vass_core::error::Error) -> anyhow
   anyhow::anyhow!("{}", text.trim_end())
 }
 
-
 #[cfg(test)]
 mod source_map_tests {
   use super::*;
