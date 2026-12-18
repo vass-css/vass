@@ -134,7 +134,6 @@ mod tests {
   }
 }
 
-
 #[cfg(all(test, target_arch = "wasm32"))]
 mod browser_runtime_tests {
   use super::*;
