@@ -4,7 +4,6 @@
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=18&pause=1000&color=38BDF8&center=true&vCenter=true&width=720&lines=Modern+CSS+preprocessing%2C+powered+by+Rust.;Indented+%60.vass%60+or+braced+%60.vcss%60+syntax.;One+language.+One+compiler.+Plain+CSS+output." alt="Animated VASS tagline">
 
   <br>
-  <img src="editors/vscode/icon.png" width="76" height="76" alt="VASS logo">
   <h1>VASS — A Modern CSS Preprocessor</h1>
   <p><strong>Two expressive stylesheet syntaxes. One CSS output.</strong></p>
   <p>Write stylesheets with indentation or braces, use Sass-inspired language features,<br>and compile your source into standard CSS with a Rust-powered toolchain.</p>
