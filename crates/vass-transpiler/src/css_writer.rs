@@ -250,11 +250,8 @@ fn write_node(node: &CssNode, depth: usize, out: &mut String) {
 fn write_children_compressed(children: &[CssChild], trailing: bool, out: &mut String) {
   let decls: Vec<&CssDecl> = children
     .iter()
-    .filter_map(|c| match c {
-      child => match unwrapped_child(child) {
-        CssChild::Decl(d, _) => Some(d),
-        _ => None,
-      },
+    .filter_map(|child| match unwrapped_child(child) {
+      CssChild::Decl(d, _) => Some(d),
       _ => None,
     })
     .collect();
