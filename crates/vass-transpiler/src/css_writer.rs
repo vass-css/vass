@@ -163,6 +163,9 @@ fn write_children(children: &[CssChild], depth: usize, open_line: u32, out: &mut
         pending_break = true;
         last_line = Some(comment_end_line(text, *line));
       }
+      CssChild::SourceMapped { .. } => {
+        unreachable!("unwrapped_child must remove source metadata wrappers");
+      }
     }
   }
   pending_break
