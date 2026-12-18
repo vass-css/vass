@@ -419,7 +419,7 @@ fn shell_command() -> Command {
   }
   #[cfg(not(windows))]
   {
-    shell_command()
+    Command::new("bash")
   }
 }
 
