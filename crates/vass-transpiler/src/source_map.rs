@@ -106,7 +106,7 @@ fn collect_source_lines(nodes: &[CssNode], output: &mut Vec<u32>) {
         output.push(*close_line);
       }
       CssNode::Comment(text, line) => collect_comment_lines(text, *line, output),
-      CssNode::Raw(_, line) => output.push(*line),
+      CssNode::Raw(text, line) => collect_comment_lines(text, *line, output),
     }
   }
 }
@@ -236,6 +236,21 @@ mod tests {
     );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
     assert_eq!(value["mappings"], "AAAA");
+  }
+
+  #[test]
+  fn multiline_raw_nodes_map_each_generated_line_to_its_source_line() {
+    let sheet = CssStylesheet {
+      nodes: vec![CssNode::Raw(
+        "first: one;\nsecond: two;\nthird: three;".into(),
+        3,
+      )],
+    };
+    let source = "/* preface */\n\nfirst: one;\nsecond: two;\nthird: three;";
+    let generated = "first: one;\nsecond: two;\nthird: three;";
+    let map = generate(&sheet, source, "input.vcss", "output.css", generated);
+    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+    assert_eq!(value["mappings"], "AAEA;AACA;AACA");
   }
 
   #[test]
