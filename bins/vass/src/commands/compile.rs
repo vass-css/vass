@@ -457,20 +457,26 @@ mod source_map_tests {
   }
 
   #[test]
-  fn source_maps_include_use_import_and_entry_sources() {
+  fn source_maps_include_use_forward_import_and_entry_sources() {
     let temp = tempdir().unwrap();
     let source_dir = temp.path().join("src");
     let output = temp.path().join("dist").join("css").join("bundle.css");
     std::fs::create_dir_all(&source_dir).unwrap();
 
     let tokens = source_dir.join("_tokens.vcss");
+    let forwarder = source_dir.join("_forwarder.vcss");
     let legacy = source_dir.join("legacy.vcss");
     let input = source_dir.join("main.vcss");
     std::fs::write(&tokens, "$accent: red;\n.token { color: $accent; }\n").unwrap();
+    std::fs::write(
+      &forwarder,
+      "@forward \"tokens\";\n.forwarded { color: green; }\n",
+    )
+    .unwrap();
     std::fs::write(&legacy, ".legacy { color: blue; }\n").unwrap();
     std::fs::write(
       &input,
-      "@use \"tokens\";\n@import \"legacy.vcss\";\n.main { color: tokens.$accent; }\n",
+      "@use \"forwarder\";\n@import \"legacy.vcss\";\n.main { color: forwarder.$accent; }\n",
     )
     .unwrap();
 
@@ -482,14 +488,16 @@ mod source_map_tests {
 
     assert_eq!(
       sources.len(),
-      3,
-      "all three contributing files must be listed: {sources:?}"
+      4,
+      "all four contributing files must be listed: {sources:?}"
     );
     assert!(sources.iter().any(|s| s == "../../src/_tokens.vcss"));
+    assert!(sources.iter().any(|s| s == "../../src/_forwarder.vcss"));
     assert!(sources.iter().any(|s| s == "../../src/legacy.vcss"));
     assert!(sources.iter().any(|s| s == "../../src/main.vcss"));
-    assert_eq!(map["sourcesContent"].as_array().unwrap().len(), 3);
+    assert_eq!(map["sourcesContent"].as_array().unwrap().len(), 4);
     assert!(css.contains(".token"));
+    assert!(css.contains(".forwarded"));
     assert!(css.contains(".legacy"));
     assert!(css.contains(".main"));
     assert!(!map["mappings"].as_str().unwrap().is_empty());
