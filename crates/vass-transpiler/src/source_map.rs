@@ -25,12 +25,17 @@ pub fn generate(
   let mut mappings = String::new();
   let mut mapped_lines = 0usize;
   let mut previous_original_line = 0i64;
+  // render() prepends this declaration when non-ASCII CSS needs an encoding
+  // marker. It has no source location and must remain an unmapped generated
+  // line instead of shifting every real mapping by one.
+  let synthetic_charset = generated_css.starts_with("@charset \"UTF-8\";\\n")
+    && !contains_charset(&sheet.nodes);
 
   for (generated_line, css_line) in generated_css.lines().enumerate() {
     if generated_line > 0 {
       mappings.push(';');
     }
-    if css_line.trim().is_empty() {
+    if (synthetic_charset && generated_line == 0) || css_line.trim().is_empty() {
       continue;
     }
 
@@ -63,6 +68,16 @@ pub fn generate(
     "mappings": mappings,
   })
   .to_string()
+}
+
+fn contains_charset(nodes: &[CssNode]) -> bool {
+  nodes.iter().any(|node| match node {
+    CssNode::AtRule { header, nodes, .. } => {
+      header.trim_start().starts_with("@charset") || contains_charset(nodes)
+    }
+    CssNode::Raw(text, _) => text.trim_start().starts_with("@charset"),
+    CssNode::Rule { .. } | CssNode::Comment(_, _) => false,
+  })
 }
 
 fn collect_source_lines(nodes: &[CssNode], output: &mut Vec<u32>) {
@@ -175,6 +190,44 @@ mod tests {
 
   #[test]
   fn compressed_output_gets_a_single_line_mapping() {
+    let sheet = CssStylesheet {
+      nodes: vec![CssNode::Raw("@charset \"UTF-8\";".into(), 1)],
+    };
+    let map = generate(
+      &sheet,
+      "@charset \"UTF-8\";",
+      "input.vass",
+      "output.css",
+      "@charset \"UTF-8\";\n",
+    );
+    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+    assert_eq!(value["mappings"], "AAAA");
+  }
+
+  #[test]
+  fn synthetic_utf8_charset_line_does_not_shift_original_mappings() {
+    let sheet = CssStylesheet {
+      nodes: vec![CssNode::Rule {
+        selector: ".card".into(),
+        children: vec![],
+        group: 0,
+        open_line: 2,
+        close_line: 4,
+      }],
+    };
+    let map = generate(
+      &sheet,
+      "/* Bengali: বাংলা */\n.card {}\n",
+      "input.vass",
+      "output.css",
+      "@charset \"UTF-8\";\n.card {\n}\n",
+    );
+    let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+    assert_eq!(value["mappings"], ";AACA;AACA");
+  }
+
+  #[test]
+  fn explicit_source_charset_is_not_treated_as_synthetic() {
     let sheet = CssStylesheet {
       nodes: vec![CssNode::Raw("@charset \"UTF-8\";".into(), 1)],
     };
