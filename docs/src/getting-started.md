@@ -1,93 +1,63 @@
 # Getting Started with VASS
 
-Welcome to VASS, a modern CSS preprocessor built in Rust. This guide will help you get up and running quickly.
+VASS compiles indented `.vass` or braced `.vcss` source files to CSS. It is
+under active development and is not a drop-in Sass replacement.
 
-## Installation
+## Build the CLI
 
-### Using Cargo
+There is no crates.io package, npm package, or prebuilt GitHub release yet. Build
+the CLI from the repository:
 
-The easiest way to install VASS is via Cargo:
-
-```bash
-cargo install vass
-```
-
-### Using npm
-
-The `vass-css` package is not currently published to the npm registry. Until it is published, install VASS with Cargo as shown above or download a prebuilt binary from [GitHub Releases](https://github.com/vass-css/vass/releases).
-
-### From Source
-
-To build from source:
-
-```bash
+```sh
 git clone https://github.com/vass-css/vass.git
 cd vass
-cargo install --path bins/vass
+cargo build --release --locked -p vass
 ```
 
-## Your First VASS File
+The executable is `target/release/vass` (`target\release\vass.exe` on Windows).
+Check it is available with:
 
-Create a file named `main.vass`:
+```sh
+./target/release/vass --version
+```
+
+## Create a stylesheet
+
+Save this as `main.vass`:
 
 ```vass
-// Variables
-$primary-color: #3498db
-$spacing: 1rem
+$brand: oklch(65% 0.18 255)
+$space: 1rem
 
-// Styles
-.container
-  max-width: 1200px
-  margin: 0 auto
-  padding: $spacing
-
-.button
-  background: $primary-color
+.card
+  padding: $space
   color: white
-  padding: $spacing * 0.5 $spacing
-  border-radius: 4px
+  background: $brand
 
   &:hover
-    background: darken($primary-color, 10%)
+    background: color-mix(in oklch, $brand, black 12%)
 ```
 
-## Compiling
+## Compile to CSS
 
-To compile your VASS file:
-
-```bash
-vass compile main.vass output.css
+```sh
+./target/release/vass compile main.vass --output main.css
 ```
 
-This will produce:
+Use the same command with a `.vcss` input for the braced syntax. Run
+`vass compile --help` to see the available compiler options.
 
-```css
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 1rem;
-}
+## Watch for changes
 
-.button {
-  background: #3498db;
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 4px;
-}
-.button:hover {
-  background: #2980b9;
-}
+To recompile stylesheets as files change:
+
+```sh
+./target/release/vass watch main.vass --output main.css
 ```
 
-## Watch Mode
+## Next steps
 
-For development, use watch mode to automatically recompile on changes:
-
-```bash
-vass watch src/ dist/
-```
-
-## Next Steps
-
-The detailed language reference and built-in module guides are not available
-yet. Check the project README for the current supported feature scope.
+- Read the [migration guide](migrating.md) before porting Sass stylesheets.
+- Explore the [architecture overview](../architecture.md).
+- See the [README](../../README.md) for feature scope, development checks, and
+  known limitations.

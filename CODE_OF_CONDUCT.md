@@ -1,19 +1,28 @@
-# Contributor Covenant Code of Conduct
+# VASS Community Code of Conduct
 
-## Our Pledge
+VASS aims to be a welcoming, respectful, and constructive project for everyone,
+regardless of identity, background, or experience.
 
-We are committed to making participation in this project a welcoming and respectful experience for everyone, regardless of background or identity.
+## Expected behavior
 
-## Expected Behavior
+- Be respectful and considerate in discussions, reviews, and contributions.
+- Share feedback in good faith; focus criticism on ideas and work, not people.
+- Accept differing viewpoints and help keep collaboration inclusive.
+- Respect others' privacy. Do not publish personal or confidential information
+  without permission.
 
-- Be considerate, respectful, and constructive.
-- Give and accept feedback in good faith.
-- Focus criticism on ideas and work, not people.
+## Unacceptable behavior
 
-## Unacceptable Behavior
+Harassment, discrimination, threats, personal attacks, sustained disruption,
+and sharing another person's private information without consent are not
+acceptable in project spaces.
 
-Harassment, discrimination, personal attacks, and publishing another person's private information without permission are not acceptable.
+## Scope and enforcement
 
-## Enforcement
+This code applies in VASS repositories, issue and pull-request discussions, and
+other spaces when someone is representing the project. Maintainers may edit or
+remove contributions that violate it, and may warn, suspend, or exclude
+participants depending on the severity and context.
 
-Project maintainers may remove, edit, or reject contributions that violate this code and may temporarily or permanently exclude contributors for repeated or serious violations. Report concerns privately to the maintainers through the repository's security contact.
+To report a concern privately, follow the contact instructions in
+[SECURITY.md](SECURITY.md). Do not include sensitive details in a public issue.

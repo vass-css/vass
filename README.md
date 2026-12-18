@@ -1,258 +1,154 @@
-# VASS - A Modern CSS Preprocessor
-
 <div align="center">
-
-**A fast, feature-rich CSS preprocessor written in Rust**
-
-[Getting Started](#getting-started) • [Features](#features) • [Documentation](#documentation) • [Contributing](#contributing)
-
+  <img src="editors/vscode/icon.png" alt="VASS logo" width="96" height="96">
+  <h1>VASS</h1>
+  <p><strong>A modern CSS preprocessor written in Rust</strong></p>
+  <p>Indented <code>.vass</code> and braced <code>.vcss</code> stylesheets, compiled to CSS.</p>
+  <p>
+    <a href="https://github.com/vass-css/vass/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/vass-css/vass/ci.yml?branch=main&label=CI" alt="CI status"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-8A2BE2?logo=apache&logoColor=white" alt="Apache-2.0 license"></a>
+    <img src="https://img.shields.io/badge/Rust-1.99%2B-orange?logo=rust&logoColor=white" alt="Rust 1.99 or newer">
+  </p>
+  <p>
+    <a href="#quick-start">Quick start</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#documentation">Documentation</a> ·
+    <a href="CONTRIBUTING.md">Contribute</a>
+  </p>
 </div>
 
----
+> [!NOTE]
+> VASS is under active development and is **not a drop-in replacement for Sass**.
+> Crates.io and npm packages are not currently published; build the CLI from source.
+> Known gaps include source maps, a working REPL, plugin execution, and a published
+> package/release channel.
 
-## Overview
+## What is VASS?
 
-VASS is a modern CSS preprocessor that compiles `.vass` (indented syntax) and `.vcss` (VCSS-style syntax) files into optimized CSS. Built from the ground up in Rust, VASS provides exceptional performance while maintaining compatibility with the VASS ecosystem.
-
-### Why VASS?
-
-- **Blazingly Fast**: Built in Rust with parallel processing and incremental compilation
-- **VASS Compatible**: Drop-in replacement for most VASS/VCSS projects
-- **Modern Architecture**: Clean separation of concerns with a modular crate structure
-- **Developer Friendly**: Built-in LSP support, formatter, and linter
-
-## File Extensions
-
-| Extension | Description                       |
-| --------- | --------------------------------- |
-| `.vass`   | Indented syntax (similar to SASS) |
-| `.vcss`   | VCSS-style bracket syntax         |
-| `.css`    | Output CSS files                  |
+VASS is a Rust workspace for authoring stylesheets with a Sass-inspired language
+and compiling them to CSS. Use `.vass` for indentation-based syntax or `.vcss`
+for braces and semicolons. The repository also contains the CLI, language server,
+formatter, linter, and WebAssembly crates.
 
 ## Features
 
-### Core Features
+| Area | What is available |
+| --- | --- |
+| Language | Variables, nested selectors, mixins, functions, control flow, modules, and `@extend` |
+| CSS colors | CSS Color 4 spaces and functions, including `lab()`, `lch()`, `oklab()`, `oklch()`, `hwb()`, and wide-gamut `color()` |
+| CLI | Compile, directory build, error checking, formatting, watch mode, and inline evaluation |
+| Editor tooling | Language server for diagnostics, completions, hover, navigation, and formatting |
+| Workspace tools | Dedicated parser, evaluator, formatter, linter, embedded, and WebAssembly crates |
 
-- **Variables**: Store and reuse values throughout your stylesheets
-- **Nesting**: Write cleaner, more organized CSS with nested rules
-- **Mixins**: Create reusable chunks of CSS with parameters
-- **Functions**: Define custom functions for complex calculations
-- **Control Flow**: `@if`, `@for`, `@each`, `@while` for dynamic styles
-- **Modules**: `@use`, `@forward`, and `@import` for code organization
-- **Extend**: Share styles between selectors with `@extend`
+VASS aims for a familiar Sass-style authoring experience, but its syntax and
+built-in behavior are not fully Sass-compatible. Check the [migration guide](docs/src/migrating.md)
+before moving an existing Sass project.
 
-### Advanced Features
+## Quick start
 
-- **Modern Color Spaces**: Full support for `oklab`, `oklch`, `display-p3`, and more
-- **Calculations**: Native CSS `calc()` with compile-time optimization
-- **Source Maps**: Not yet supported; `compile --source-map` returns an explicit error.
-- **Embedded Protocol**: Host-compiler communication for IDE integration
+### Build the CLI from source
 
-## Getting Started
+Requirements: Git and the Rust toolchain specified by [`rust-toolchain.toml`](rust-toolchain.toml).
 
-### Installation
-
-```bash
-# Using cargo
-cargo install vass
-
-# Using npm
-# The npm package is not currently published, so npm installation is unavailable.
+```sh
+git clone https://github.com/vass-css/vass.git
+cd vass
+cargo build --release --locked -p vass
+./target/release/vass --version
 ```
 
-The npm distribution is intended to use the `vass-css` package name; registry ownership has not been verified. Its installer supports Linux x64 (GNU), macOS x64/arm64, and Windows x64 (MSVC), and requires Node.js 18 or newer. Linux ARM and Windows ARM are not supported by this npm distribution.
+On Windows, run `target\release\vass.exe --version`.
 
-### Quick Start
+### Compile a stylesheet
 
-Create your first `.vass` file:
+Create `styles.vass`:
 
 ```vass
-// variables.vass
-$primary-color: #3498db
-$spacing: 1rem
-
-// styles.vass
-@use 'variables'
+$accent: oklch(65% 0.18 255)
+$space: 1rem
 
 .button
-  background: variables.$primary-color
-  padding: $spacing
+  color: white
+  background: $accent
+  padding: $space
 
   &:hover
-    background: darken(variables.$primary-color, 10%)
-
-  &--large
-    padding: $spacing * 1.5
+    background: color-mix(in oklch, $accent, black 12%)
 ```
 
-Compile to CSS:
+Compile it:
 
-```bash
-vass compile styles.vass output.css
+```sh
+./target/release/vass compile styles.vass --output styles.css
 ```
 
-Output:
+For `.vcss`, use the braced syntax and pass that file to the same `compile`
+command.
 
-```css
-.button {
-  background: #3498db;
-  padding: 1rem;
-}
-.button:hover {
-  background: #2980b9;
-}
-.button--large {
-  padding: 1.5rem;
-}
-```
+### Useful commands
 
-### CLI Commands
-
-```bash
-# Compile a single file (alias: `vass run`)
-vass compile input.vass output.css
-vass compile --style compressed input.vcss
-
-# Build every stylesheet in a directory (partials `_*.vass` are skipped)
+```sh
+vass compile input.vass --output output.css
 vass build src/ --out-dir dist/
-
-# Check files for errors without writing output (CI friendly)
-vass check src/*.vass
-vass check --parse-only styles.vcss
-
-# Format source files (rustfmt-style modes)
-vass fmt styles.vass                # print to stdout
-vass fmt --write styles.vass        # rewrite in place
-vass fmt --check src/               # exit 1 if not formatted
-
-# Evaluate inline code (quick experiments, scripting)
-vass exec '@use "vass:math"; .a { w: math.div(120, 3) * 1px; }'
-printf '@use "vass:math"\na\n  w: math.div(120, 3) * 1px\n' | vass exec --stdin --indented
-
-# Introspect the built-in library
-vass list modules                   # math, color, string, list, map, selector, meta
-vass list functions math            # functions of one module (or all)
-vass list variables math            # exported constants ($pi, $e, ...)
-vass list globals                   # global functions
-
-# Print compile statistics
-vass stats styles.vass
-
-# Watch for changes
-vass watch src/ dist/
-
-# Start the Language Server (stdio JSON-RPC) for editors/IDEs
+vass check src/
+vass fmt --check src/
+vass watch input.vass --output output.css
 vass lsp
-
-# Start a REPL (not yet implemented)
-vass repl
-
-# Initialize a new project
-vass init my-project
-
-# Plugin management (not yet implemented)
-vass plugin list
-vass plugin install <name>
-
-# Diagnose the installation
-vass doctor
-
-# Generate shell completions
-vass completions bash > /etc/bash_completion.d/vass   # also zsh, fish, powershell, elvish
-
-# Detailed version info
-vass version
 ```
+
+Run `vass --help` or `vass <command> --help` for the current options. The `repl`
+and plugin-management commands are not implemented yet; they return an explicit
+unsupported-feature error.
 
 ## Documentation
 
-- [Getting Started](docs/src/getting-started.md)
-- [Migration from VASS](docs/src/migrating.md)
-- [API Documentation](https://docs.rs/vass)
+- [Getting started](docs/src/getting-started.md)
+- [Migration guide](docs/src/migrating.md)
+- [Architecture](docs/architecture.md)
+- [Development setup](docs/development/development-setup.md)
+- [Build-performance report](docs/development/build-performance.md)
+- [Production-readiness report](docs/development/production-readiness.md)
 
-## Development Phases
-
-VASS is developed in 40 incremental phases, each building on the previous:
-
-| Phase | Description                                   |
-| ----- | --------------------------------------------- |
-| 1     | Project Scaffold & Foundation                 |
-| 2-19  | Core Crate (AST, Values, Errors, Tokens)      |
-| 20-23 | Parser (Lexer & Parser)                       |
-| 24-28 | Evaluator (Expression evaluation & Functions) |
-| 29    | Transpiler (CSS output)                       |
-| 30-40 | IO, Embedded, Plugins, LSP, WASM, CLI, Tests  |
+There is no published API reference or separate documentation website yet.
 
 ## Development
 
-### Prerequisites
+The workspace declares Rust 1.99 as its minimum supported version. From the
+repository root:
 
-- Rust 1.99 or later
-- cargo
+```sh
+# Fast, package-targeted checks
+./scripts/dev-check.sh parser
+./scripts/dev-check.sh evaluator
+./scripts/dev-check.sh cli
 
-### Building
+# Focused tests
+cargo test -p vass-parser --locked
+cargo test -p vass-evaluator --locked
+cargo test -p vass --locked
 
-```bash
-# Clone the repository
-git clone https://github.com/vass-css/vass.git
-cd vass
-
-# Build all crates
-cargo build
-
-# Run tests
-cargo test
-
-# Run clippy
-cargo clippy --all-targets --all-features
-
-# Format code
-cargo fmt
+# Full verification
+./scripts/verify.sh
 ```
 
-### Running Tests
+`scripts/verify.sh` runs formatting, Clippy, workspace checking, and the complete
+workspace test suite. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution
+workflow and validation details.
 
-```bash
-# Run all tests
-cargo test --all
+## Project status
 
-# Run tests for a specific crate
-cargo test -p vass-core
+VASS is actively developed, but it does not yet provide source maps, a functional
+REPL, plugin execution, or published crates.io/npm packages and GitHub releases.
+Those limitations are intentional to state plainly; consult the
+[production-readiness report](docs/development/production-readiness.md) for the
+current assessment.
 
-# Run integration tests
-cargo test --test integration
+## Community
 
-# Run VASS spec tests
-cargo test --test vass_spec
-```
-
-## Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-### Ways to Contribute
-
-- Report bugs and request features via Issues
-- Submit Pull Requests for bug fixes and features
-- Improve documentation
-- Add test cases
+- [Report a bug or request a feature](https://github.com/vass-css/vass/issues)
+- [Contributing guide](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
 
 ## License
 
-Dual licensed under Apache-2.0 or MIT. See [LICENSE](LICENSE).
-
-## Acknowledgments
-
-SASS is inspired by and pays tribute to:
-
-- [Dart SASS](https://github.com/sass/dart-sass) - The reference implementation
-- [SASS](https://sass-lang.com/) - The original CSS preprocessor
-- The Rust community for excellent tooling and libraries
-
----
-
-<div align="center">
-
-**[Report Bug](https://github.com/vass-css/vass/issues) • [Request Feature](https://github.com/vass-css/vass/issues) • [Ask Question](https://github.com/vass-css/vass/discussions)**
-
-</div>
+VASS is licensed under the [Apache License 2.0](LICENSE).
