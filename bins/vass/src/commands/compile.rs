@@ -251,7 +251,9 @@ fn relativize_source_names(node: &mut CssNode, output: &Path) -> anyhow::Result<
         relativize_child_source_names(child, output)?;
       }
     }
-    CssNode::AtRule { children, nodes, .. } => {
+    CssNode::AtRule {
+      children, nodes, ..
+    } => {
       for child in children {
         relativize_child_source_names(child, output)?;
       }
@@ -444,10 +446,8 @@ mod source_map_tests {
     .unwrap();
 
     compile_file_with_source_map(&input, &output, OutputStyle::Expanded).unwrap();
-    let map: serde_json::Value = serde_json::from_slice(
-      &std::fs::read(source_map_path(&output)).unwrap(),
-    )
-    .unwrap();
+    let map: serde_json::Value =
+      serde_json::from_slice(&std::fs::read(source_map_path(&output)).unwrap()).unwrap();
     assert_eq!(map["sources"].as_array().unwrap().len(), 1);
     assert_eq!(map["sources"][0], "../main.vcss");
   }
