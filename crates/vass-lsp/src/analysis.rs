@@ -47,54 +47,67 @@ pub struct Index {
 
 /// Comment/string-aware copy of the source where comments are removed and
 /// string contents blanked, so brace counting and keyword matching are safe.
+fn push_masked_char(output: &mut String, ch: char) {
+  for _ in 0..ch.len_utf16() {
+    output.push(' ');
+  }
+}
+
+/// Comment/string-aware UTF-8-safe source view. Masking preserves UTF-16 width
+/// so cursor and document-symbol positions remain aligned after non-BMP text.
 fn code_view(source: &str) -> Vec<String> {
   let mut out_lines = Vec::new();
   let mut in_block_comment = false;
-  for line in source.lines() {
-    let mut out = String::with_capacity(line.len());
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
+  for (line_index, raw_line) in source.lines().enumerate() {
+    let line = if line_index == 0 {
+      raw_line.strip_prefix('\u{feff}').unwrap_or(raw_line)
+    } else {
+      raw_line
+    };
+    let mut output = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
       if in_block_comment {
-        if bytes[i] == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+        if ch == '*' && chars.peek() == Some(&'/') {
+          chars.next();
+          push_masked_char(&mut output, '*');
+          push_masked_char(&mut output, '/');
           in_block_comment = false;
-          i += 2;
         } else {
-          i += 1;
+          push_masked_char(&mut output, ch);
         }
         continue;
       }
-      match bytes[i] {
-        b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'*' => {
+      match ch {
+        '/' if chars.peek() == Some(&'*') => {
+          chars.next();
+          push_masked_char(&mut output, '/');
+          push_masked_char(&mut output, '*');
           in_block_comment = true;
-          i += 2;
         }
-        b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'/' => break,
-        b'"' | b'\'' => {
-          let quote = bytes[i];
-          out.push(quote as char);
-          i += 1;
-          while i < bytes.len() {
-            if bytes[i] == b'\\' && i + 1 < bytes.len() {
-              i += 2;
+        '/' if chars.peek() == Some(&'/') => break,
+        '"' | '\'' => {
+          output.push(ch);
+          let quote = ch;
+          while let Some(inner) = chars.next() {
+            if inner == '\\' {
+              push_masked_char(&mut output, inner);
+              if let Some(escaped) = chars.next() {
+                push_masked_char(&mut output, escaped);
+              }
               continue;
             }
-            if bytes[i] == quote {
-              i += 1;
+            if inner == quote {
+              output.push(inner);
               break;
             }
-            out.push(' ');
-            i += 1;
+            push_masked_char(&mut output, inner);
           }
-          out.push(quote as char);
         }
-        _ => {
-          out.push(bytes[i] as char);
-          i += 1;
-        }
+        _ => output.push(ch),
       }
     }
-    out_lines.push(out);
+    out_lines.push(output);
   }
   out_lines
 }
@@ -194,8 +207,16 @@ pub fn analyze(source: &str) -> Index {
   let mut stack: Vec<Scope> = Vec::new();
   let mut depth: u32 = 0;
 
-  for (ln, raw) in code.iter().enumerate() {
+  for (ln, (raw, original_line)) in code.iter().zip(source.lines()).enumerate() {
     let line_no = ln as u32;
+    let original_line = if ln == 0 {
+      original_line
+        .strip_prefix('\u{feff}')
+        .unwrap_or(original_line)
+    } else {
+      original_line
+    };
+    let source_line = strip_line_comment(original_line).trim_end();
     let line = strip_line_comment(raw).trim_end();
     let trimmed = line.trim_start();
     if trimmed.is_empty() {
@@ -238,11 +259,11 @@ pub fn analyze(source: &str) -> Index {
             "detail": value,
             "range": {
                 "start": { "line": line_no, "character": indent },
-                "end": { "line": line_no, "character": line.len() as u32 },
+                "end": { "line": line_no, "character": source_line.encode_utf16().count() as u32 },
             },
             "selectionRange": {
                 "start": { "line": line_no, "character": indent + 1 },
-                "end": { "line": line_no, "character": indent + 1 + name.len() as u32 },
+                "end": { "line": line_no, "character": indent + 1 + name.encode_utf16().count() as u32 },
             },
             "children": [],
         });
@@ -273,7 +294,8 @@ pub fn analyze(source: &str) -> Index {
           None => (head.to_string(), String::new()),
         };
         if !name.is_empty() {
-          let name_col = indent + (rest.as_ptr() as usize - trimmed.as_ptr() as usize) as u32;
+          let rest_offset = rest.as_ptr() as usize - trimmed.as_ptr() as usize;
+          let name_col = trimmed[..rest_offset].encode_utf16().count() as u32;
           symbols.push(Symbol {
             detail: format!("{marker}{name}({params})"),
             line: line_no,
@@ -330,11 +352,11 @@ pub fn analyze(source: &str) -> Index {
           "kind": symbol_lsp_kind(sym_kind),
           "range": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": line.len() as u32 },
+              "end": { "line": line_no, "character": source_line.encode_utf16().count() as u32 },
           },
           "selectionRange": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": name_col + name.len() as u32 },
+              "end": { "line": line_no, "character": name_col + name.encode_utf16().count() as u32 },
           },
           "children": [],
       });
@@ -400,28 +422,82 @@ fn symbol_lsp_kind(k: SymbolKind) -> u32 {
   }
 }
 
-/// Find the word (identifier or `$var`) at the given 0-based position.
-/// Returns `(word, start_col, end_col)`.
+/// Return a document line using LSP's zero-based line index.
+///
+/// Unlike `str::lines`, this also represents the empty final line after a
+/// trailing newline. CRLF terminators are excluded from the returned text.
+pub fn line_text_at(source: &str, line: u32) -> Option<&str> {
+  let raw_line = source.split('\n').nth(line as usize)?;
+  let raw_line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+  if line == 0 {
+    Some(raw_line.strip_prefix('\u{feff}').unwrap_or(raw_line))
+  } else {
+    Some(raw_line)
+  }
+}
+
+/// Convert an LSP UTF-16 code-unit column into a UTF-8 byte offset.
+/// Positions inside a surrogate pair are clamped to the beginning of that scalar.
+pub fn utf16_column_to_byte_index(line: &str, character: u32) -> usize {
+  let target = character as usize;
+  let mut units = 0usize;
+  for (byte, scalar) in line.char_indices() {
+    if units >= target {
+      return byte;
+    }
+    let next = units + scalar.len_utf16();
+    if target < next {
+      return byte;
+    }
+    units = next;
+  }
+  line.len()
+}
+
+/// Convert a UTF-8 byte offset at a character boundary into an LSP UTF-16 column.
+pub fn utf16_column_at_byte(line: &str, byte: usize) -> u32 {
+  let safe_byte = (0..=byte.min(line.len()))
+    .rev()
+    .find(|&index| line.is_char_boundary(index))
+    .unwrap_or(0);
+  line[..safe_byte]
+    .encode_utf16()
+    .count()
+    .min(u32::MAX as usize) as u32
+}
+
+/// Find a word at a zero-based LSP position; returned columns use UTF-16 code units.
 pub fn word_at(source: &str, line: u32, character: u32) -> Option<(String, u32, u32)> {
-  let line_text = source.lines().nth(line as usize)?;
-  let bytes = line_text.as_bytes();
-  let ch = (character as usize).min(bytes.len());
-  let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'-';
-  let mut start = ch;
-  while start > 0 && is_word(bytes[start - 1]) {
+  let line_text = line_text_at(source, line)?;
+  let cursor = utf16_column_to_byte_index(line_text, character);
+  let is_word = |scalar: char| scalar.is_alphanumeric() || scalar == '_' || scalar == '-';
+  let mut start = cursor;
+  while start > 0 {
+    let (byte, scalar) = line_text[..start].char_indices().next_back()?;
+    if is_word(scalar) {
+      start = byte;
+    } else {
+      break;
+    }
+  }
+  if start > 0 && line_text.as_bytes()[start - 1] == 36 {
     start -= 1;
   }
-  if start > 0 && bytes[start - 1] == b'$' {
-    start -= 1;
-  }
-  let mut end = ch;
-  while end < bytes.len() && is_word(bytes[end]) {
-    end += 1;
+  let mut end = cursor;
+  for (offset, scalar) in line_text[cursor..].char_indices() {
+    if !is_word(scalar) {
+      break;
+    }
+    end = cursor + offset + scalar.len_utf8();
   }
   if start >= end {
     return None;
   }
-  Some((line_text[start..end].to_string(), start as u32, end as u32))
+  Some((
+    line_text[start..end].to_string(),
+    utf16_column_at_byte(line_text, start),
+    utf16_column_at_byte(line_text, end),
+  ))
 }
 
 #[cfg(test)]
@@ -541,5 +617,66 @@ mod tests {
     assert_eq!(w, "$accent");
     assert_eq!(s, 7);
     assert_eq!(e, 14);
+  }
+
+  #[test]
+  fn word_at_uses_utf16_columns_after_non_bmp_characters() {
+    let src = "😀 $accent;\n";
+    let (word, start, end) = word_at(src, 0, 5).unwrap();
+    assert_eq!(word, "$accent");
+    assert_eq!(start, 3);
+    assert_eq!(end, 10);
+  }
+
+  #[test]
+  fn utf16_position_conversion_never_slices_inside_a_scalar() {
+    let line = "a😀বাংলা";
+    assert_eq!(utf16_column_to_byte_index(line, 0), 0);
+    assert_eq!(utf16_column_to_byte_index(line, 1), 1);
+    assert_eq!(utf16_column_to_byte_index(line, 2), 1);
+    assert_eq!(utf16_column_to_byte_index(line, 3), 5);
+    assert_eq!(utf16_column_at_byte(line, 5), 3);
+  }
+
+  #[test]
+  fn code_view_masks_non_bmp_strings_without_shifting_utf16_columns() {
+    let source_line = ".card { content: \"😀\"; color: red; }";
+    let code = code_view(&format!("{source_line}\n"));
+    assert_eq!(
+      code[0].encode_utf16().count(),
+      source_line.encode_utf16().count()
+    );
+  }
+
+  #[test]
+  fn document_symbol_selector_ranges_use_utf16_columns() {
+    let source_line = ".card { content: \"😀\"; color: red; }";
+    let idx = analyze(&format!("{source_line}\n"));
+    let selector = idx
+      .doc_symbols
+      .iter()
+      .find(|node| node["name"] == ".card")
+      .unwrap();
+    assert_eq!(selector["selectionRange"]["start"]["character"], 0);
+    assert_eq!(selector["selectionRange"]["end"]["character"], 5);
+    assert_eq!(
+      selector["range"]["end"]["character"],
+      source_line.encode_utf16().count() as u64
+    );
+  }
+
+  #[test]
+  fn line_text_at_ignores_a_leading_utf8_bom() {
+    assert_eq!(
+      line_text_at("\u{feff}😀 $accent;\n", 0),
+      Some("😀 $accent;")
+    );
+  }
+
+  #[test]
+  fn line_text_at_preserves_the_empty_line_after_a_trailing_newline() {
+    assert_eq!(line_text_at("one\r\ntwo\r\n", 0), Some("one"));
+    assert_eq!(line_text_at("one\r\ntwo\r\n", 1), Some("two"));
+    assert_eq!(line_text_at("one\r\ntwo\r\n", 2), Some(""));
   }
 }

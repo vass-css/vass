@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::analysis::{Index, SymbolKind};
+use crate::analysis::{Index, SymbolKind, line_text_at, utf16_column_to_byte_index};
 
 /// One built-in function / at-rule entry
 pub struct BuiltinEntry {
@@ -271,8 +271,9 @@ fn module_function_items(module: &str) -> Vec<Value> {
 /// `index` is the document's symbol index; the other args are 0-based
 /// line/character of the cursor.
 pub fn completions(index: &Index, source: &str, line: u32, character: u32) -> Vec<Value> {
-  let line_text = source.lines().nth(line as usize).unwrap_or("");
-  let before: String = line_text.chars().take(character as usize).collect();
+  let line_text = line_text_at(source, line).unwrap_or("");
+  let cursor_byte = utf16_column_to_byte_index(line_text, character);
+  let before = &line_text[..cursor_byte];
   let trimmed_before = before.trim_start();
   // current token: text from the last whitespace / `(` boundary to the cursor
   let token_start = before
@@ -418,9 +419,9 @@ pub fn hover(index: &Index, source: &str, line: u32, character: u32) -> Option<V
 
   // built-in (bare or module-qualified)
   let qualified = {
-    let line_text = source.lines().nth(line as usize).unwrap_or("");
-    let ch = character as usize;
-    let before: String = line_text.chars().take(ch).collect();
+    let line_text = line_text_at(source, line).unwrap_or("");
+    let ch = utf16_column_to_byte_index(line_text, character);
+    let before = &line_text[..ch];
     let stripped = before.trim_end_matches(|c: char| c.is_alphanumeric() || c == '-' || c == '_');
     let stripped = stripped.trim_end_matches('.');
     let prefix = stripped
@@ -463,6 +464,35 @@ mod tests {
   use crate::analysis::analyze;
 
   const SRC: &str = "$accent: #e63946;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) { @return $n * 2; }\n.a { color: $accent; }\n";
+
+  #[test]
+  fn variable_completion_uses_utf16_cursor_offsets() {
+    let line = ".a { content: \"😀\"; color: $ac";
+    let source = format!("$accent: red;\n{line} }}\n");
+    let index = analyze(&source);
+    let character = line.encode_utf16().count() as u32;
+    let items = completions(&index, &source, 1, character);
+    assert!(
+      items.iter().any(|entry| entry["label"] == "$accent"),
+      "expected $accent completion, got {items:?}"
+    );
+  }
+
+  #[test]
+  fn variable_hover_uses_utf16_cursor_offsets() {
+    let line = ".a { content: \"😀\"; color: $accent";
+    let source = format!("$accent: red;\n{line}; }}\n");
+    let index = analyze(&source);
+    let character = line.encode_utf16().count() as u32;
+    let hover = hover(&index, &source, 1, character).expect("variable hover should resolve");
+    assert!(
+      hover["contents"]["value"]
+        .as_str()
+        .unwrap()
+        .contains("$accent"),
+      "unexpected hover result: {hover}"
+    );
+  }
 
   #[test]
   fn variable_context_offers_local_vars() {
