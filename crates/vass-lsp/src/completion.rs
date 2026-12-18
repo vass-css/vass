@@ -466,6 +466,32 @@ mod tests {
   const SRC: &str = "$accent: #e63946;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) { @return $n * 2; }\n.a { color: $accent; }\n";
 
   #[test]
+  fn variable_completion_uses_utf16_cursor_offsets() {
+    let line = ".a { content: \"😀\"; color: $ac";
+    let source = format!("$accent: red;\n{line} }}\n");
+    let index = analyze(&source);
+    let character = line.encode_utf16().count() as u32;
+    let items = completions(&index, &source, 1, character);
+    assert!(
+      items.iter().any(|entry| entry["label"] == "$accent"),
+      "expected $accent completion, got {items:?}"
+    );
+  }
+
+  #[test]
+  fn variable_hover_uses_utf16_cursor_offsets() {
+    let line = ".a { content: \"😀\"; color: $accent";
+    let source = format!("$accent: red;\n{line}; }}\n");
+    let index = analyze(&source);
+    let character = line.encode_utf16().count() as u32;
+    let hover = hover(&index, &source, 1, character).expect("variable hover should resolve");
+    assert!(
+      hover["contents"]["value"].as_str().unwrap().contains("$accent"),
+      "unexpected hover result: {hover}"
+    );
+  }
+
+  #[test]
   fn variable_context_offers_local_vars() {
     let idx = analyze(SRC);
     // line 0, right after `$`
