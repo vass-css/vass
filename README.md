@@ -1,140 +1,99 @@
 <div align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:06B6D4,45:6366F1,100:EC4899&height=230&section=header&text=VASS&fontSize=82&fontColor=ffffff&fontAlignY=36&desc=Write%20beautiful%20stylesheets.%20Compile%20them%20to%20CSS.&descAlignY=58&descSize=17&animation=twinkling" width="100%" alt="Animated VASS gradient banner">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:06B6D4,45:6366F1,100:EC4899&height=220&section=header&text=VASS&fontSize=86&fontColor=ffffff&fontAlignY=36&desc=Write%20beautiful%20stylesheets.%20Compile%20them%20to%20CSS.&descAlignY=60&descSize=16&animation=twinkling" width="100%" alt="VASS animated gradient banner">
 
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&pause=900&color=38BDF8&center=true&vCenter=true&width=760&lines=Modern+CSS+preprocessing%2C+powered+by+Rust.;Choose+indented+%60.vass%60+or+braced+%60.vcss%60+syntax.;Build+cleaner+stylesheets.+Ship+plain+CSS." alt="VASS animated tagline">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=18&pause=1000&color=38BDF8&center=true&vCenter=true&width=720&lines=Modern+CSS+preprocessing%2C+powered+by+Rust.;Indented+%60.vass%60+or+braced+%60.vcss%60+syntax.;One+language.+One+compiler.+Plain+CSS+output." alt="Animated VASS tagline">
 
   <br>
-
+  <img src="editors/vscode/icon.png" width="76" height="76" alt="VASS logo">
   <h1>VASS — A Modern CSS Preprocessor</h1>
+  <p><strong>Two expressive stylesheet syntaxes. One CSS output.</strong></p>
+  <p>Write stylesheets with indentation or braces, use Sass-inspired language features,<br>and compile your source into standard CSS with a Rust-powered toolchain.</p>
 
   <p>
-    <strong>Two expressive stylesheet syntaxes. One CSS output.</strong><br>
-    Author with indentation or braces, use familiar Sass-inspired language features,<br>
-    and compile your stylesheets with a Rust-powered toolchain.
-  </p>
-
-  <p>
-    <a href="https://github.com/vass-css/vass/actions/workflows/ci.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/vass-css/vass/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI status">
-    </a>
-    <a href="https://github.com/vass-css/vass/blob/main/LICENSE">
-      <img src="https://img.shields.io/badge/License-Apache--2.0-8B5CF6?style=for-the-badge&logo=apache&logoColor=white" alt="Apache 2.0 license">
-    </a>
+    <a href="https://github.com/vass-css/vass/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/vass-css/vass/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI status"></a>
+    <a href="https://github.com/vass-css/vass/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-8B5CF6?style=for-the-badge&logo=apache&logoColor=white" alt="Apache 2.0 license"></a>
     <img src="https://img.shields.io/badge/Rust-1.99%2B-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.99 or newer">
     <img src="https://img.shields.io/badge/Edition-2024-2563EB?style=for-the-badge" alt="Rust edition 2024">
   </p>
-
   <p>
-    <a href="https://github.com/vass-css/vass/stargazers">
-      <img src="https://img.shields.io/github/stars/vass-css/vass?style=flat-square&logo=github&color=F59E0B" alt="GitHub stars">
-    </a>
-    <a href="https://github.com/vass-css/vass/network/members">
-      <img src="https://img.shields.io/github/forks/vass-css/vass?style=flat-square&logo=github&color=0EA5E9" alt="GitHub forks">
-    </a>
-    <a href="https://github.com/vass-css/vass/issues">
-      <img src="https://img.shields.io/github/issues/vass-css/vass?style=flat-square&logo=github&color=EC4899" alt="Open issues">
-    </a>
-    <a href="https://github.com/vass-css/vass/commits/main">
-      <img src="https://img.shields.io/github/last-commit/vass-css/vass?style=flat-square&logo=git&color=22C55E" alt="Last commit">
-    </a>
+    <a href="https://github.com/vass-css/vass/stargazers"><img src="https://img.shields.io/github/stars/vass-css/vass?style=flat-square&logo=github&color=F59E0B" alt="GitHub stars"></a>
+    <a href="https://github.com/vass-css/vass/forks"><img src="https://img.shields.io/github/forks/vass-css/vass?style=flat-square&logo=github&color=0EA5E9" alt="GitHub forks"></a>
+    <a href="https://github.com/vass-css/vass/issues"><img src="https://img.shields.io/github/issues/vass-css/vass?style=flat-square&logo=github&color=EC4899" alt="Open issues"></a>
+    <a href="https://github.com/vass-css/vass/commits/main"><img src="https://img.shields.io/github/last-commit/vass-css/vass?style=flat-square&logo=git&color=22C55E" alt="Last commit"></a>
   </p>
-
   <p>
     <a href="#-quick-start">🚀 Quick Start</a> ·
     <a href="#-features">✨ Features</a> ·
     <a href="#-language-at-a-glance">🧩 Language</a> ·
     <a href="#-cli-toolbox">⌨️ CLI</a> ·
-    <a href="#-documentation">📚 Docs</a> ·
-    <a href="#-contributing">🤝 Contribute</a>
+    <a href="#-documentation">📚 Documentation</a> ·
+    <a href="#-contributing">🤝 Contributing</a>
   </p>
 </div>
 
 ---
 
 > [!IMPORTANT]
-> **Development status: not production-ready yet.** VASS is actively developed, but it is not a drop-in Sass replacement. Source-map generation, an interactive REPL, and plugin execution are not implemented. The project does not currently have published crates.io/npm packages or a published GitHub Release. Build the CLI from source and review the [production-readiness assessment](docs/development/production-readiness.md) before depending on it in a production workflow.
+> **VASS is under active development and is not production-ready yet.** It is not a drop-in replacement for Sass. Source-map generation, a working interactive REPL, and plugin execution are not implemented. There are currently no published crates.io/npm packages or GitHub Releases. Build the CLI from source and read the [production-readiness report](docs/development/production-readiness.md) before adopting VASS in a production workflow.
 
 ## 🌌 What is VASS?
 
-**VASS** is a modern CSS preprocessor and Rust workspace for writing maintainable stylesheets with a Sass-inspired language. It accepts two source formats:
+**VASS** is a modern CSS preprocessor written in Rust. It provides a Sass-inspired language for authoring maintainable stylesheets and compiles both supported source syntaxes into standard CSS.
 
-| Extension | Syntax style | What it feels like |
+| File extension | Syntax | Description |
 | --- | --- | --- |
-| \`.vass\` | Indentation-based | Clean, compact, brace-free authoring |
-| \`.vcss\` | Braced | Familiar blocks with braces and semicolons |
+| \`.vass\` | Indented | Indentation-based, brace-free stylesheet syntax |
+| \`.vcss\` | Braced | Block-based syntax using braces and semicolons |
 
-Both formats are parsed, evaluated, and compiled into standard CSS. VASS includes a command-line compiler, a language server, formatter and linter components, plus dedicated embedded and WebAssembly crates.
+The repository includes a command-line compiler, language-server implementation, formatter and linter crates, VS Code language support, and Rust/WASM integration crates.
 
-### 🎯 The idea
+### 🎯 Why VASS?
 
-- **Write naturally** with the syntax style that fits your project.
-- **Organize styles** with variables, nesting, mixins, functions, modules, and control flow.
-- **Use modern color** with CSS Color 4 spaces and functions.
-- **Stay in your editor** with language-server-powered developer tools.
-- **Keep the output portable**: the compiler emits CSS for browsers to consume.
+- ✍️ **Choose your syntax** — write indented \`.vass\` or braced \`.vcss\` files.
+- 🧩 **Organize styles** — use variables, nesting, mixins, functions, modules, and control flow.
+- 🎨 **Work with modern colors** — use CSS Color 4 color spaces and functions.
+- ⚡ **Build from the command line** — compile files, build directories, check source, format, and watch for changes.
+- 💡 **Use editor tooling** — connect through the Language Server Protocol and the VS Code extension.
+- 🦀 **Explore a Rust workspace** — reuse dedicated crates and inspect the compilation pipeline.
 
-VASS takes inspiration from Sass-like workflows, but its language behavior and compatibility are its own. Read the [migration guide](docs/src/migrating.md) before moving an existing Sass codebase.
+VASS takes inspiration from Sass-like authoring workflows, but it has its own syntax and behavior. Review the [migration guide](docs/src/migrating.md) before moving an existing Sass project.
 
 ## ✨ Features
 
-<table>
-  <tr>
-    <td width="50%">
-      <h3>🧩 Expressive language</h3>
-      <ul>
-        <li>Variables and nested selectors</li>
-        <li>Mixins and functions</li>
-        <li>Conditional and looping control flow</li>
-        <li>Module directives and <code>@extend</code></li>
-        <li>Indented <code>.vass</code> and braced <code>.vcss</code></li>
-      </ul>
-    </td>
-    <td width="50%">
-      <h3>🎨 Modern color support</h3>
-      <ul>
-        <li><code>lab()</code> and <code>lch()</code></li>
-        <li><code>oklab()</code> and <code>oklch()</code></li>
-        <li><code>hwb()</code> and wide-gamut <code>color()</code></li>
-        <li>Color operations and CSS color expressions</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <h3>⚡ Command-line workflow</h3>
-      <ul>
-        <li>Compile one file or build a directory</li>
-        <li>Check and lint source files</li>
-        <li>Format files and validate formatting</li>
-        <li>Watch files and recompile on changes</li>
-        <li>Inspect diagnostics and compile statistics</li>
-      </ul>
-    </td>
-    <td width="50%">
-      <h3>🛠️ Developer tooling</h3>
-      <ul>
-        <li>Language Server Protocol (LSP)</li>
-        <li>VS Code language support</li>
-        <li>Embedded Rust and WebAssembly crates</li>
-        <li>Workspace tests, benchmarks, and CI builds</li>
-      </ul>
-    </td>
-  </tr>
-</table>
+### 🧩 Language features
+- Variables and nested selectors
+- Mixins and functions
+- Conditional directives and loops
+- Module directives such as \`@use\` and \`@forward\`
+- Selector extension with \`@extend\`
+- Indented \`.vass\` and braced \`.vcss\` syntaxes
 
-### 🧰 Built-in language areas
+### 🎨 Modern CSS color support
+The project includes support for modern CSS color spaces and functions, including:
+- \`lab()\` and \`lch()\`
+- \`oklab()\` and \`oklch()\`
+- \`hwb()\`
+- Wide-gamut \`color()\`
+- Color expressions such as \`color-mix()\`
 
-The repository's language tooling recognizes module namespaces including:
+### ⚡ CLI and workflow
+- Compile a single stylesheet
+- Build entry stylesheets from a directory tree
+- Check source files for errors
+- Format source files and check formatting
+- Watch files and recompile after changes
+- Inspect diagnostic explanations and compilation statistics
+- Start the language server
+- Generate shell completions
 
-- \`math\` — mathematical helpers
-- \`color\` — color manipulation and color-space functions
-- \`string\` — string helpers
-- \`list\` — list operations
-- \`map\` — map operations
-- \`selector\` — selector helpers
-- \`meta\` — language and metadata helpers
+### 🛠️ Editor and integration tooling
+- Language Server Protocol implementation
+- VS Code syntax highlighting and snippets
+- IntelliSense, diagnostics, hover, and navigation support
+- Rust embedded integration crate
+- WebAssembly crate and bindings
 
-The supported built-in surface is evolving. Use the CLI and editor tooling from the same checkout, and consult the source/docs for the exact functions available in a given revision.
+The exact supported behavior is tied to the current source revision. See the [architecture guide](docs/architecture.md) and [production-readiness report](docs/development/production-readiness.md).
 
 ## 🚀 Quick Start
 
@@ -142,7 +101,7 @@ The supported built-in surface is evolving. Use the CLI and editor tooling from 
 
 | Requirement | Version / detail |
 | --- | --- |
-| Rust | **1.99 or newer** (workspace MSRV) |
+| Rust | **1.99 or newer** (declared workspace MSRV) |
 | Rust components | \`rustfmt\` and \`clippy\` |
 | Git | Required to clone the repository |
 
@@ -163,33 +122,33 @@ cargo build --release --locked -p vass
 
 The executable is created at:
 
-| Operating system | Executable |
+| Operating system | Executable path |
 | --- | --- |
 | Linux / macOS | \`target/release/vass\` |
 | Windows | \`target\\release\\vass.exe\` |
 
-Check the build:
+Verify the executable:
 
+**Linux / macOS**
 \`\`\`bash
 ./target/release/vass --version
 ./target/release/vass --help
 \`\`\`
 
-On Windows Command Prompt:
-
+**Windows Command Prompt**
 \`\`\`cmd
 target\\release\\vass.exe --version
 target\\release\\vass.exe --help
 \`\`\`
 
 > [!TIP]
-> There is no published crates.io package, npm package, or GitHub Release to install from at this time. Building from source is the supported way to try the current CLI.
+> VASS does not currently publish a crates.io package, npm package, or GitHub Release. Building the CLI from this repository is the available way to try it.
 
 ## 🧩 Language at a Glance
 
 ### ✍️ Indented syntax — \`.vass\`
 
-Create a file named \`main.vass\`:
+Create \`main.vass\`:
 
 \`\`\`vass
 $brand: oklch(65% 0.18 255)
@@ -212,7 +171,7 @@ vass compile main.vass --output main.css
 
 ### 🧱 Braced syntax — \`.vcss\`
 
-Create a file named \`main.vcss\`:
+Create \`main.vcss\`:
 
 \`\`\`scss
 $brand: oklch(65% 0.18 255);
@@ -235,9 +194,7 @@ Compile it with the same command:
 vass compile main.vcss --output main.css
 \`\`\`
 
-### 🧠 More language concepts
-
-VASS supports a growing set of Sass-inspired constructs:
+### 🧠 Language concepts
 
 | Concept | Example |
 | --- | --- |
@@ -250,67 +207,67 @@ VASS supports a growing set of Sass-inspired constructs:
 | Modules | \`@use\` and \`@forward\` |
 | Extension | \`@extend\` |
 
-This is a feature overview, not a promise of complete Sass compatibility. Check the [migration notes](docs/src/migrating.md) for differences and compatibility guidance.
+This is a feature overview, not a claim of full Sass compatibility. Consult the [migration guide](docs/src/migrating.md) for syntax differences and migration notes.
 
 ## ⌨️ CLI Toolbox
 
-The \`vass\` command provides focused tools for everyday stylesheet work.
+The \`vass\` executable exposes the following command groups:
 
 | Command | Purpose | Example |
 | --- | --- | --- |
 | \`compile\` | Compile one source file to CSS | \`vass compile main.vass --output main.css\` |
 | \`run\` | Alias for \`compile\` | \`vass run main.vass\` |
 | \`build\` | Build entry stylesheets in a directory | \`vass build src/ --out-dir dist/\` |
-| \`check\` | Check source for errors without writing CSS | \`vass check src/\` |
-| \`lint\` | Lint command (currently an alias of \`check\`) | \`vass lint main.vass\` |
-| \`fmt\` | Format source files | \`vass fmt --write main.vass\` |
+| \`check\` | Check files for errors without writing CSS | \`vass check src/\` |
+| \`lint\` | Alias of the check command | \`vass lint main.vass\` |
+| \`fmt\` | Format VASS source files | \`vass fmt --write main.vass\` |
 | \`exec\` | Evaluate inline VASS code | \`vass exec --help\` |
 | \`explain\` | Explain a diagnostic code | \`vass explain E0001\` |
-| \`list\` | List built-in modules, functions, and variables | \`vass list\` |
+| \`list\` | List built-in modules and members | \`vass list --help\` |
 | \`stats\` | Print compilation statistics | \`vass stats main.vass\` |
-| \`watch\` | Recompile when a file changes | \`vass watch main.vass --output main.css\` |
+| \`watch\` | Watch a file and recompile changes | \`vass watch main.vass --output main.css\` |
 | \`lsp\` | Start the language server over stdio | \`vass lsp --stdio\` |
-| \`init\` | Initialize a VASS project | \`vass init --help\` |
+| \`init\` | Initialize a new project | \`vass init --help\` |
 | \`doctor\` | Diagnose the VASS installation | \`vass doctor\` |
 | \`completions\` | Generate shell completions | \`vass completions --help\` |
 | \`version\` | Print detailed version information | \`vass version\` |
 
-### 🎛️ Useful compiler options
+### 🎛️ Common compiler options
 
 \`\`\`bash
-# Write compiled CSS to a file
+# Compile to a CSS file
 vass compile main.vass --output dist/main.css
 
-# Print CSS to stdout
+# Print CSS to standard output
 vass compile main.vass
 
-# Produce compressed CSS
+# Compile with compressed output
 vass compile main.vass --minify
 
-# Choose an output style
+# Select an output style
 vass compile main.vass --style expanded
 vass compile main.vass --style compressed
 
-# Build all entry stylesheets in a directory
+# Build entry stylesheets into a directory
 vass build src/ --out-dir dist/
 
-# Check source without generating output
+# Check source without writing CSS
 vass check src/
 
-# Check whether files are already formatted
+# Check formatting without changing files
 vass fmt --check main.vass components.vcss
 
 # Format files in place
 vass fmt --write main.vass components.vcss
 
-# Recompile when a stylesheet changes
+# Watch and recompile a stylesheet
 vass watch main.vass --output dist/main.css
 \`\`\`
 
-Run \`vass --help\` or \`vass <command> --help\` for the options supported by the exact CLI build you are using.
+Run \`vass --help\` or \`vass <command> --help\` to see the options supported by your build.
 
 > [!WARNING]
-> \`--source-map\` is not implemented yet. The \`repl\` and plugin-management command groups are also present as explicit unsupported paths; they do not provide a working interactive REPL or plugin runtime.
+> **Not implemented:** \`--source-map\` currently returns an unsupported-feature error. The interactive \`repl\` and plugin-management command paths are also not implemented; the presence of a command name does not mean the feature is available.
 
 ## 🖥️ Editor Experience
 
@@ -318,44 +275,44 @@ Run \`vass --help\` or \`vass <command> --help\` for the options supported by th
 
 VASS includes a VS Code language-support extension in [\`editors/vscode/\`](editors/vscode/).
 
-| Capability | What it provides |
+| Capability | Description |
 | --- | --- |
-| 📄 File support | \`.vass\` and \`.vcss\` language registrations |
+| 📄 File support | Registers \`.vass\` and \`.vcss\` languages |
 | 🎨 Syntax highlighting | Dedicated TextMate grammars for both syntaxes |
 | 🧩 Snippets | Syntax-aware snippets for indented and braced files |
-| 💡 IntelliSense | Completions for language features and CSS |
+| 💡 IntelliSense | Language and CSS completions |
 | 🩺 Diagnostics | Errors and warnings in the Problems panel |
 | 💬 Hover | Contextual documentation |
 | 🧭 Navigation | Go to definition and outline symbols |
 | 🪄 Formatting | Document formatting through the language server |
-| 🛠️ Settings | Server path, server arguments, and trace level |
+| ⚙️ Settings | Server path, arguments, and trace level |
 
-The extension launches \`vass lsp --stdio\`. Build the CLI first, make sure the executable is available on your \`PATH\`, or configure \`vass.server.path\` to point to its full path.
+The extension starts the language server using \`vass lsp --stdio\`. Build the CLI first, then make the executable available on your \`PATH\` or set \`vass.server.path\` to its full path.
 
-Useful extension settings:
+| Setting | Purpose |
+| --- | --- |
+| \`vass.server.path\` | Path to \`vass\` or \`vass.exe\` |
+| \`vass.server.args\` | Server arguments; default is \`["lsp", "--stdio"]\` |
+| \`vass.trace.server\` | LSP trace level: \`off\`, \`messages\`, or \`verbose\` |
 
-- \`vass.server.path\` — path to \`vass\` or \`vass.exe\`.
-- \`vass.server.args\` — language-server arguments (default: \`["lsp", "--stdio"]\`).
-- \`vass.trace.server\` — LSP trace level: \`off\`, \`messages\`, or \`verbose\`.
-
-See the [VS Code extension guide](editors/vscode/README.md) for setup details and editor-specific behavior.
+See the [VS Code extension README](editors/vscode/README.md) for detailed extension behavior.
 
 > [!NOTE]
-> The extension source and metadata are included in this repository. The current production-readiness report records that a full interactive VS Code runtime session has not yet been verified.
+> The extension source and metadata are present in this repository. The current readiness report says a complete interactive VS Code runtime session has not yet been verified.
 
 ### 🔌 Other editors
 
-The language server uses the Language Server Protocol over standard input/output. An editor with an LSP client can launch:
+Any editor with an LSP client may be able to connect through standard input/output:
 
 \`\`\`bash
 vass lsp --stdio
 \`\`\`
 
-Editor configuration varies by client. The server currently supports stdio transport.
+Client setup varies by editor. The current server transport is stdio.
 
 ## 🏗️ Architecture
 
-VASS is a **15-member Cargo workspace** with separate crates for language processing, editor support, integration layers, and tooling.
+VASS is organized as a **15-member Cargo workspace**. Source passes through the parser, evaluator, and transpiler, while the CLI and integration crates expose functionality to different consumers.
 
 \`\`\`mermaid
 flowchart TD
@@ -393,26 +350,26 @@ flowchart TD
 
 ### 🔄 Compilation pipeline
 
-1. **Parse** — source text is detected as indented or braced syntax and converted into syntax structures.
-2. **Evaluate** — variables, expressions, modules, and language constructs are evaluated.
-3. **Transpile** — the evaluated stylesheet is serialized as CSS.
-4. **Deliver** — the CLI, LSP, embedded interface, or WASM interface exposes the relevant functionality to its consumer.
+1. **Parse** — detect the source syntax and build syntax structures.
+2. **Evaluate** — resolve values, expressions, modules, and language constructs.
+3. **Transpile** — serialize the evaluated stylesheet into CSS.
+4. **Expose** — make functionality available through the CLI, LSP, embedded, or WASM layer.
 
-Learn more in the [architecture overview](docs/architecture.md), [codebase map](docs/architecture/codebase-map.md), and [crate dependency guide](docs/architecture/crate-dependencies.md).
+Read the [architecture overview](docs/architecture.md), [codebase map](docs/architecture/codebase-map.md), and [crate dependency guide](docs/architecture/crate-dependencies.md).
 
 ## 🧪 Testing & Quality
 
-VASS uses Rust's workspace tooling for formatting, static analysis, compilation checks, tests, and coverage.
+The project uses Cargo workspace tooling for formatting, static analysis, compilation checks, and tests.
 
 ### ✅ Full local verification
 
-From the repository root:
+Run from the repository root:
 
 \`\`\`bash
 ./scripts/verify.sh
 \`\`\`
 
-The verification script runs the repository's core quality gates:
+The verification script runs the core quality gates:
 
 \`\`\`bash
 cargo fmt --all -- --check
@@ -424,15 +381,15 @@ cargo test --workspace --locked
 ### 🎯 Focused development checks
 
 \`\`\`bash
-# Targeted package checks
+# Check selected packages
 ./scripts/dev-check.sh parser
 ./scripts/dev-check.sh evaluator
 ./scripts/dev-check.sh cli
 
-# Run the complete test suite
+# Run all workspace tests
 cargo test --workspace --locked
 
-# Test one package
+# Run tests for one crate
 cargo test -p vass-parser --locked
 
 # Stable line coverage
@@ -442,108 +399,92 @@ cargo test -p vass-parser --locked
 ./scripts/coverage-branch.sh
 \`\`\`
 
-Line coverage and branch coverage are measured separately. The project does not combine them into one score. See the [testing strategy](docs/testing-strategy.md) and [coverage policy](docs/coverage-policy.md).
+Line and branch coverage are measured separately and must not be combined into one percentage. Read the [testing strategy](docs/testing-strategy.md) and [coverage policy](docs/coverage-policy.md).
 
 ### 🌍 Continuous Integration
 
-The CI workflow is configured to run checks, tests, documentation builds, and release-mode builds. Its build matrix includes:
+The configured CI workflow includes checking, tests, documentation builds, coverage jobs, and release-target builds.
 
-| Target | CI runner |
+| Target | Runner |
 | --- | --- |
 | Linux x86_64 | Ubuntu |
 | Windows x86_64 (MSVC) | Windows |
 | macOS x86_64 | macOS |
 | macOS ARM64 | macOS |
 
-Explore the [CI workflow](.github/workflows/ci.yml) and the [release workflow](.github/workflows/release.yml). A configured workflow is not the same as a published release; see the current [readiness report](docs/development/production-readiness.md) for verified evidence and remaining gaps.
+Explore the [CI workflow](.github/workflows/ci.yml) and [release workflow](.github/workflows/release.yml). A configured release workflow is not proof that a release has been published; check the [current release list](https://github.com/vass-css/vass/releases) and the [readiness assessment](docs/development/production-readiness.md).
 
 ## 📚 Documentation
 
-Start with the guide that matches what you want to do:
-
-| Guide | Description |
+| Guide | What you will find |
 | --- | --- |
 | 🚀 [Getting started](docs/src/getting-started.md) | Build the CLI and compile your first stylesheet |
-| 🔁 [Migration guide](docs/src/migrating.md) | Understand syntax differences and migration considerations |
-| 🏛️ [Architecture](docs/architecture.md) | Learn how source becomes CSS |
-| 🗺️ [Codebase map](docs/architecture/codebase-map.md) | Navigate workspace crates and directories |
-| 🔗 [Crate dependencies](docs/architecture/crate-dependencies.md) | Understand internal package boundaries |
+| 🔁 [Migration guide](docs/src/migrating.md) | Syntax differences and migration considerations |
+| 🏛️ [Architecture](docs/architecture.md) | How source becomes CSS |
+| 🗺️ [Codebase map](docs/architecture/codebase-map.md) | Workspace crates and directory layout |
+| 🔗 [Crate dependencies](docs/architecture/crate-dependencies.md) | Internal package boundaries |
 | 🧰 [Development setup](docs/development/development-setup.md) | Configure a local development environment |
-| ⚡ [Build performance](docs/development/build-performance.md) | Read measured Rust build timings and workflow notes |
-| 🧪 [Testing strategy](docs/testing-strategy.md) | Find test locations and commands |
-| 📊 [Coverage policy](docs/coverage-policy.md) | Understand line and branch coverage |
-| 📏 [Quality standards](docs/quality-standards.md) | Formatting, Clippy, compilation, and test requirements |
-| 🚦 [Production-readiness report](docs/development/production-readiness.md) | Review verified checks and known blockers |
+| ⚡ [Build performance](docs/development/build-performance.md) | Measured Rust build timings |
+| 🧪 [Testing strategy](docs/testing-strategy.md) | Test organization and commands |
+| 📊 [Coverage policy](docs/coverage-policy.md) | Line and branch coverage policy |
+| 📏 [Quality standards](docs/quality-standards.md) | Formatting, Clippy, checks, and tests |
+| 🚦 [Production readiness](docs/development/production-readiness.md) | Verification evidence and remaining blockers |
 
 ## 🗂️ Repository Structure
 
 \`\`\`text
 vass/
-├── .github/
-│   └── workflows/       # CI, docs, release, security, benchmarks
-├── bench/               # Criterion benchmarks
+├── .github/workflows/       # CI, docs, release, security, benchmarks
+├── bench/                   # Criterion benchmarks
 ├── bins/
-│   ├── vass/            # Main CLI
-│   └── vass-lsp-server/ # Standalone LSP server
-├── crates/
-│   ├── vass-core/
-│   ├── vass-parser/
-│   ├── vass-evaluator/
-│   ├── vass-transpiler/
-│   ├── vass-io/
-│   ├── vass-linter/
-│   ├── vass-fmt/
-│   ├── vass-lsp/
-│   ├── vass-embedded/
-│   ├── vass-wasm/
-│   └── vass-plugins/
-├── docs/                # User and engineering documentation
-├── editors/
-│   └── vscode/          # VS Code language-support extension
-├── examples/            # Example stylesheets
-├── packaging/           # Packaging and distribution support
-├── scripts/             # Development, verification, and coverage scripts
-├── tests/               # Fixtures and integration tests
-├── tools/
-│   └── xtask/           # Repository maintenance tasks
-├── Cargo.toml           # Workspace configuration
+│   ├── vass/                # Main CLI
+│   └── vass-lsp-server/     # Standalone LSP server
+├── crates/                  # Language and integration crates
+├── docs/                    # User and engineering documentation
+├── editors/vscode/          # VS Code language-support extension
+├── examples/                # Example stylesheets
+├── packaging/               # Packaging and distribution support
+├── scripts/                 # Development, verification, coverage
+├── tests/                   # Fixtures and integration tests
+├── tools/xtask/             # Repository maintenance tasks
+├── Cargo.toml               # Workspace configuration
 ├── Cargo.lock
 ├── rust-toolchain.toml
 └── README.md
 \`\`\`
 
-## 🧭 Project Status & Roadmap
+## 🧭 Project Status
 
-VASS is under active development. The following table separates implemented workflows from known gaps.
+This project is actively developed. The following summary reflects the repository's documented evidence, not a blanket production-readiness claim.
 
-| Area | Current status |
+| Area | Status |
 | --- | --- |
-| Core parser, evaluator, and CSS output | Implemented and covered by workspace tests |
-| CLI compile/build/check/format/watch commands | Implemented |
-| LSP implementation and VS Code extension source | Present; full VS Code runtime verification remains open |
-| WebAssembly crate | Build and Node.js smoke-test evidence documented; browser runtime remains unverified |
+| Parser, evaluator, and CSS output | Implemented; workspace tests are present |
+| CLI compile/build/check/format/watch | Implemented |
+| LSP implementation | Present; full editor runtime verification remains open |
+| VS Code extension | Source and metadata present; runtime verification remains open |
+| WebAssembly | Build and Node.js smoke-test evidence documented; browser runtime remains unverified |
 | Source-map generation | Not implemented |
 | Interactive REPL | Not implemented |
-| Plugin execution and management | Not implemented |
+| Plugin execution | Not implemented |
 | crates.io / npm publication | Not currently published |
 | GitHub Release downloads | No published release currently available |
 
-The [production-readiness report](docs/development/production-readiness.md) is the source of truth for verification scope, test evidence, platform checks, and outstanding blockers. Passing a local build or a CI job does not automatically mean every interface is production-ready.
+The [production-readiness report](docs/development/production-readiness.md) is the source of truth for verification scope, test evidence, and remaining blockers. A passing local build or an individual CI job does not establish that every interface is production-ready.
 
 ## 🤝 Contributing
 
-Contributions, bug reports, documentation improvements, and thoughtful feature proposals are welcome! 💜
+Contributions, bug reports, documentation fixes, and carefully scoped feature proposals are welcome! 💜
 
 1. Read the [contribution guide](CONTRIBUTING.md).
 2. Review [AGENTS.md](AGENTS.md) for workspace and toolchain conventions.
-3. Open an [issue](https://github.com/vass-css/vass/issues) to discuss bugs or proposals.
-4. Keep changes focused and include tests for behavior changes.
+3. Open an [issue](https://github.com/vass-css/vass/issues) to discuss a bug or proposal.
+4. Add or update tests when changing behavior.
 5. Run \`./scripts/verify.sh\` before submitting a pull request.
 
 Please preserve the declared MSRV, avoid unnecessary dependencies, and do not weaken existing tests or quality gates.
 
 ### Community & project policies
-
 - 🐛 [Report a bug / request a feature](https://github.com/vass-css/vass/issues)
 - 💬 [GitHub Discussions](https://github.com/vass-css/vass/discussions)
 - 🧑‍💻 [Contributing guide](CONTRIBUTING.md)
@@ -552,11 +493,11 @@ Please preserve the declared MSRV, avoid unnecessary dependencies, and do not we
 
 ## 🔐 Security
 
-Please follow the instructions in [SECURITY.md](SECURITY.md) when reporting a potential security vulnerability. Avoid posting sensitive vulnerability details in public issues.
+Follow [SECURITY.md](SECURITY.md) to report a potential vulnerability. Avoid posting sensitive vulnerability details in public issues.
 
 ## 📄 License
 
-VASS is licensed under the **Apache License 2.0**. See the [LICENSE](LICENSE) file for the full license text.
+VASS is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for the complete license text.
 
 ---
 
@@ -569,5 +510,5 @@ VASS is licensed under the **Apache License 2.0**. See the [LICENSE](LICENSE) fi
     &nbsp;·&nbsp;
     <a href="CONTRIBUTING.md">🤝 Contribute</a>
   </p>
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:EC4899,50:6366F1,100:06B6D4&height=110&section=footer&animation=twinkling" width="100%" alt="Animated VASS footer">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:EC4899,50:6366F1,100:06B6D4&height=100&section=footer&animation=twinkling" width="100%" alt="Animated VASS footer">
 </div>
