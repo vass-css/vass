@@ -394,7 +394,11 @@ fn shell_path(path: &Path) -> String {
   {
     let bytes = value.as_bytes();
     if bytes.len() >= 3 && bytes[1] == b':' && bytes[2] == b'/' {
-      return format!("/{}/{}", (bytes[0] as char).to_ascii_lowercase(), &value[3..]);
+      return format!(
+        "/{}/{}",
+        (bytes[0] as char).to_ascii_lowercase(),
+        &value[3..]
+      );
     }
   }
   value
@@ -428,7 +432,10 @@ fn run_blocks_fixture(rel: &str, _kind: &str) -> (Status, Option<String>) {
   let dir = base.parent().unwrap_or(Path::new("")).to_path_buf();
   let mut env: HashMap<String, String> = HashMap::new();
   env.insert("vass".to_string(), shell_binary());
-  env.insert("tests".to_string(), shell_quote(&shell_path(Path::new(ROOT))));
+  env.insert(
+    "tests".to_string(),
+    shell_quote(&shell_path(Path::new(ROOT))),
+  );
   env.insert("dir".to_string(), shell_quote(&shell_path(&dir)));
   env.insert("tmp".to_string(), String::new());
 
