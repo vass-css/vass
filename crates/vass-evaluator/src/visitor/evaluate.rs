@@ -1214,7 +1214,8 @@ impl Evaluator {
         *node = original.with_source(source_file.clone());
       }
       children.extend(
-        sub.into_iter()
+        sub
+          .into_iter()
           .map(|child| child.with_source(source_file.clone())),
       );
     }
