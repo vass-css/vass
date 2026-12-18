@@ -9,7 +9,7 @@ mod commands;
 
 /// VASS - A modern CSS preprocessor
 #[derive(Parser, Debug)]
-#[command(name = "vass")]
+#[command(name = "vass", bin_name = "vass")]
 #[command(author, version, about, long_about = None)]
 struct Cli {
   #[command(subcommand)]
