@@ -51,10 +51,7 @@ fn repl_keeps_variables_between_submissions() {
 
 #[test]
 fn indented_repl_submits_on_a_blank_line() {
-  let output = run_repl(
-    &["--indented"],
-    ".card\n  color: red\n\n:quit\n",
-  );
+  let output = run_repl(&["--indented"], ".card\n  color: red\n\n:quit\n");
   assert!(
     output.status.success(),
     "{}",
@@ -89,7 +86,11 @@ fn repl_reset_discards_prior_session_definitions() {
     &[],
     "$brand: rebeccapurple;\n:reset\n.card { color: red; }\n:quit\n",
   );
-  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
   let stdout = String::from_utf8_lossy(&output.stdout);
   assert!(stdout.contains("VASS session reset."), "{stdout}");
   assert!(stdout.contains("color: red;"), "{stdout}");
