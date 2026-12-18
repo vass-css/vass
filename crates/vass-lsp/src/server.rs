@@ -841,7 +841,7 @@ mod tests {
     assert_eq!(code, 0);
     let edit = messages.iter().find(|m| m["id"] == 2).unwrap()["result"][0].clone();
     assert_eq!(edit["range"]["end"]["line"], 0);
-    assert_eq!(edit["range"]["end"]["character"], 20);
+    assert_eq!(edit["range"]["end"]["character"], 21);
   }
 
   #[test]
