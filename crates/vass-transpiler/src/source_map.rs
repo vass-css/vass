@@ -249,12 +249,21 @@ fn collect_child(
       output,
     ),
     CssChild::Decl(decl, line) => {
-      if let Some(source) = source.as_ref() {
-        push_mapping(
+      if let Some(source) = source.as_ref()
+        && push_mapping(
           &decl.prop,
           source,
           *line,
           &[decl.prop.as_str()],
+          generated_css,
+          generated_cursor,
+          output,
+        )
+      {
+        push_declaration_value_mapping(
+          &decl.prop,
+          source,
+          *line,
           generated_css,
           generated_cursor,
           output,
@@ -299,13 +308,32 @@ fn push_mapping(
   generated_css: &str,
   generated_cursor: &mut usize,
   output: &mut Vec<Mapping>,
-) {
+) -> bool {
   let Some((generated_line, generated_column)) =
     find_generated_position(generated_css, generated_needle, generated_cursor)
   else {
-    return;
+    return false;
   };
   let original_column = source_column(&source.content, original_line, source_needles);
+  push_mapping_at_column(
+    generated_line,
+    generated_column,
+    source,
+    original_line,
+    original_column,
+    output,
+  );
+  true
+}
+
+fn push_mapping_at_column(
+  generated_line: usize,
+  generated_column: u32,
+  source: &Arc<CssSourceFile>,
+  original_line: u32,
+  original_column: u32,
+  output: &mut Vec<Mapping>,
+) {
   output.push(Mapping {
     generated_line,
     generated_column,
@@ -313,6 +341,78 @@ fn push_mapping(
     original_line: original_line.saturating_sub(1),
     original_column,
   });
+}
+
+fn push_declaration_value_mapping(
+  property: &str,
+  source: &Arc<CssSourceFile>,
+  original_line: u32,
+  generated_css: &str,
+  generated_cursor: &mut usize,
+  output: &mut Vec<Mapping>,
+) {
+  let Some((generated_line, generated_column)) =
+    find_generated_value_position(generated_css, generated_cursor)
+  else {
+    return;
+  };
+  let original_column = declaration_value_column(&source.content, original_line, property)
+    .unwrap_or_else(|| source_column(&source.content, original_line, &[property]));
+  push_mapping_at_column(
+    generated_line,
+    generated_column,
+    source,
+    original_line,
+    original_column,
+    output,
+  );
+}
+
+fn find_generated_value_position(
+  generated_css: &str,
+  cursor: &mut usize,
+) -> Option<(usize, u32)> {
+  let remaining = generated_css.get(*cursor..)?;
+  let line_end = remaining.find('\n').unwrap_or(remaining.len());
+  let line = &remaining[..line_end];
+  let colon = line.find(':')?;
+  let after_colon = *cursor + colon + 1;
+  let value_offset = generated_css
+    .get(after_colon..)?
+    .char_indices()
+    .find(|(_, character)| !character.is_whitespace())
+    .map(|(offset, _)| after_colon + offset)?;
+  *cursor = value_offset;
+
+  let prefix = generated_css.get(..value_offset)?;
+  let generated_line = prefix.bytes().filter(|byte| *byte == b'\n').count();
+  let generated_column = prefix
+    .rsplit('\n')
+    .next()
+    .unwrap_or_default()
+    .encode_utf16()
+    .count()
+    .min(u32::MAX as usize) as u32;
+  Some((generated_line, generated_column))
+}
+
+fn declaration_value_column(source: &str, line: u32, property: &str) -> Option<u32> {
+  let line_text = source.lines().nth(line.checked_sub(1)? as usize)?;
+  let property_start = line_text.find(property)?;
+  let after_property = property_start + property.len();
+  let colon = line_text.get(after_property..)?.find(':')? + after_property;
+  let after_colon = colon + 1;
+  let value_start = line_text
+    .get(after_colon..)?
+    .char_indices()
+    .find(|(_, character)| !character.is_whitespace())
+    .map(|(offset, _)| after_colon + offset)?;
+  Some(
+    line_text[..value_start]
+      .encode_utf16()
+      .count()
+      .min(u32::MAX as usize) as u32,
+  )
 }
 
 fn find_generated_position(
