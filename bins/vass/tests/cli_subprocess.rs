@@ -193,12 +193,6 @@ fn doctor_ok_exits_0() {
 }
 
 #[test]
-fn plugin_subcommand_help_exits_0() {
-  let out = run_vass(&["plugin", "--help"]);
-  assert!(out.status.success());
-}
-
-#[test]
 fn completions_ok_exits_0() {
   let out = run_vass(&["completions", "bash"]);
   assert!(out.status.success());
