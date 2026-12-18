@@ -33,7 +33,7 @@
 ---
 
 > [!IMPORTANT]
-> **VASS is under active development and is not production-ready yet.** It is not a drop-in replacement for Sass. Source-map generation, a working interactive REPL, and plugin execution are not implemented. There are currently no published crates.io/npm packages or GitHub Releases. Build the CLI from source and read the [production-readiness report](docs/development/production-readiness.md) before adopting VASS in a production workflow.
+> **VASS is under active development and is not production-ready yet.** It is not a drop-in replacement for Sass. Source maps currently provide line-level mappings, and the interactive REPL is available. Plugin execution is intentionally outside the supported VASS 1.x scope. There are currently no published crates.io/npm packages or GitHub Releases. Build the CLI from source and read the [production-readiness report](docs/development/production-readiness.md) before adopting VASS in a production workflow.
 
 ## 🌌 What is VASS?
 
@@ -248,6 +248,9 @@ vass compile main.vass --minify
 vass compile main.vass --style expanded
 vass compile main.vass --style compressed
 
+# Write a Source Map v3 sidecar (output.css.map)
+vass compile main.vass --output dist/main.css --source-map
+
 # Build entry stylesheets into a directory
 vass build src/ --out-dir dist/
 
@@ -342,7 +345,7 @@ flowchart TD
 | `vass-lsp` | Language Server Protocol implementation |
 | `vass-embedded` | Embedded Rust integration layer |
 | `vass-wasm` | WebAssembly interface |
-| `vass-plugins` | Placeholder crate; plugin execution is not implemented |
+| `vass-plugins` | Reserved internal prototype; not exposed by the CLI or supported in VASS 1.x |
 | `vass` | Main command-line application |
 | `vass-lsp-server` | Standalone language-server executable |
 | `bench` | Criterion benchmarks |
