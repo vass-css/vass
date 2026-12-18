@@ -368,10 +368,7 @@ fn push_declaration_value_mapping(
   );
 }
 
-fn find_generated_value_position(
-  generated_css: &str,
-  cursor: &mut usize,
-) -> Option<(usize, u32)> {
+fn find_generated_value_position(generated_css: &str, cursor: &mut usize) -> Option<(usize, u32)> {
   let remaining = generated_css.get(*cursor..)?;
   let line_end = remaining.find('\n').unwrap_or(remaining.len());
   let line = &remaining[..line_end];
