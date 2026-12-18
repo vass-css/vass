@@ -13,7 +13,10 @@ pub const SEVERITY_WARNING: u32 = 2;
 
 /// Convert a 1-based lexer character column into a zero-based LSP UTF-16 column.
 fn codepoint_column_to_utf16(source: &str, line: u32, column: u32) -> u32 {
-  let raw_line = source.split('\n').nth(line.saturating_sub(1) as usize).unwrap_or("");
+  let raw_line = source
+    .split('\n')
+    .nth(line.saturating_sub(1) as usize)
+    .unwrap_or("");
   let line_text = raw_line.strip_suffix('\r').unwrap_or(raw_line);
   line_text
     .chars()
@@ -32,7 +35,11 @@ fn lsp_pos(line: u32, column: u32, source: Option<&str>) -> [u32; 2] {
 
 fn span_to_range(span: &vass_core::token::Span, source: Option<&str>) -> Value {
   let s = lsp_pos(span.start.line, span.start.column, source);
-  let e = lsp_pos(span.end.line, span.end.column.max(span.start.column + 1), source);
+  let e = lsp_pos(
+    span.end.line,
+    span.end.column.max(span.start.column + 1),
+    source,
+  );
   serde_json::json!({
       "start": { "line": s[0], "character": s[1] },
       "end": { "line": e[0], "character": e[1] },
@@ -135,7 +142,8 @@ fn error_to_lsp(e: &vass_core::error::Error, severity: u32, source: &str) -> Val
         .span
         .as_ref()
         .map(|span| {
-          let note_source = if n.file.as_deref().is_none() || n.file.as_deref() == e.file.as_deref() {
+          let note_source =
+            if n.file.as_deref().is_none() || n.file.as_deref() == e.file.as_deref() {
             Some(source)
           } else {
             None
