@@ -370,6 +370,61 @@ mod source_map_tests {
   use tempfile::tempdir;
 
   #[test]
+  fn source_map_source_path_is_relative_to_the_css_directory() {
+    let temp = tempdir().unwrap();
+    let input = temp.path().join("src").join("components").join("button.vcss");
+    let output = temp.path().join("dist").join("css").join("button.css");
+    std::fs::create_dir_all(input.parent().unwrap()).unwrap();
+    std::fs::write(&input, ".button { color: red; }").unwrap();
+    std::fs::create_dir_all(output.parent().unwrap()).unwrap();
+
+    let source_name = relative_source_name(&input, &output).unwrap();
+    assert_eq!(source_name, "../../src/components/button.vcss");
+  }
+
+  #[test]
+  fn source_map_paths_encode_spaces_and_unicode() {
+    assert_eq!(
+      path_url_component("../src/my file- বাংলা.vass"),
+      "../src/my%20file-%20%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE.vass"
+    );
+    let output = Path::new("dist/main.css");
+    assert_eq!(
+      source_map_path(output),
+      PathBuf::from("dist/main.css.map")
+    );
+  }
+
+  #[test]
+  fn output_pair_replaces_existing_css_and_map_together() {
+    let temp = tempdir().unwrap();
+    let css = temp.path().join("main.css");
+    let map = temp.path().join("main.css.map");
+    std::fs::write(&css, "old css").unwrap();
+    std::fs::write(&map, "old map").unwrap();
+
+    write_output_pair(&css, b"new css", &map, b"new map").unwrap();
+
+    assert_eq!(std::fs::read(&css).unwrap(), b"new css");
+    assert_eq!(std::fs::read(&map).unwrap(), b"new map");
+  }
+
+  #[test]
+  fn output_pair_refuses_non_file_targets_without_destroying_existing_output() {
+    let temp = tempdir().unwrap();
+    let css = temp.path().join("main.css");
+    let map = temp.path().join("main.css.map");
+    std::fs::write(&css, "previous css").unwrap();
+    std::fs::create_dir(&map).unwrap();
+    std::fs::write(map.join("marker"), "keep").unwrap();
+
+    assert!(write_output_pair(&css, b"new css", &map, b"new map").is_err());
+
+    assert_eq!(std::fs::read_to_string(css).unwrap(), "previous css");
+    assert_eq!(std::fs::read_to_string(map.join("marker")).unwrap(), "keep");
+  }
+
+  #[test]
   fn compile_writes_css_and_source_map_sidecar() {
     let temp = tempdir().unwrap();
     let input = temp.path().join("source.vass");
@@ -386,7 +441,7 @@ mod source_map_tests {
     assert!(css.contains("sourceMappingURL=style.css.map"));
     assert_eq!(map["version"], 3);
     assert_eq!(map["file"], "style.css");
-    assert_eq!(map["sources"][0], "source.vass");
+    assert_eq!(map["sources"][0], "../source.vass");
     assert_eq!(map["sourcesContent"][0], ".card\n  color: red\n");
     assert!(!map["mappings"].as_str().unwrap().is_empty());
   }
