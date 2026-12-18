@@ -30,7 +30,7 @@ function parseResults(text, label) {
   return results;
 }
 
-function compareResults(baseline, candidate, maxRegressionPercent = 50) {
+function compareResults(baseline, candidate, maxRegressionPercent = 25) {
   if (!Number.isFinite(maxRegressionPercent) || maxRegressionPercent < 0) {
     throw new Error("MAX_REGRESSION_PERCENT must be a non-negative number");
   }
@@ -63,7 +63,7 @@ function main() {
       "Usage: node check-regression.cjs <baseline-output> <candidate-output>",
     );
   }
-  const maxRegressionPercent = Number(process.env.MAX_REGRESSION_PERCENT || "50");
+  const maxRegressionPercent = Number(process.env.MAX_REGRESSION_PERCENT || "25");
   const baseline = parseResults(
     fs.readFileSync(baselinePath, "utf8"),
     "base revision",
