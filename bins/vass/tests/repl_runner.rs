@@ -113,7 +113,11 @@ fn repl_loads_a_prelude_file_before_accepting_input() {
 
   let path = prelude.to_string_lossy().into_owned();
   let output = run_repl(&["--file", &path], ":quit\n");
-  assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
   let stdout = String::from_utf8_lossy(&output.stdout);
   assert!(stdout.contains(".card"), "{stdout}");
   assert!(stdout.contains("rebeccapurple"), "{stdout}");
