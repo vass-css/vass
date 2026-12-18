@@ -331,7 +331,7 @@ pub fn analyze(source: &str) -> Index {
           "kind": symbol_lsp_kind(sym_kind),
           "range": {
               "start": { "line": line_no, "character": name_col },
-              "end": { "line": line_no, "character": line.len() as u32 },
+              "end": { "line": line_no, "character": line.encode_utf16().count() as u32 },
           },
           "selectionRange": {
               "start": { "line": line_no, "character": name_col },
