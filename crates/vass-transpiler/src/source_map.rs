@@ -46,11 +46,7 @@ pub fn generate(
 /// CSS AST source wrappers identify the correct source for each emitted node.
 /// Original columns and generated columns are encoded as UTF-16 code units,
 /// as required by source-map consumers in JavaScript tooling.
-pub fn generate_multi(
-  sheet: &CssStylesheet,
-  output_name: &str,
-  generated_css: &str,
-) -> String {
+pub fn generate_multi(sheet: &CssStylesheet, output_name: &str, generated_css: &str) -> String {
   let mut collected = Vec::new();
   let mut generated_cursor = 0usize;
   for node in &sheet.nodes {
@@ -199,14 +195,7 @@ fn collect_node(
     }
     CssNode::Comment(text, line) => {
       if let Some(source) = inherited_source.as_ref() {
-        push_multiline_mapping(
-          text,
-          source,
-          *line,
-          generated_css,
-          generated_cursor,
-          output,
-        );
+        push_multiline_mapping(text, source, *line, generated_css, generated_cursor, output);
       }
     }
     CssNode::Raw(text, line) => {
@@ -355,7 +344,10 @@ fn find_generated_position(
   let prefix = generated_css.get(..byte_index)?;
   let line = prefix.bytes().filter(|byte| *byte == b'\n').count();
   let column_text = prefix.rsplit('\n').next().unwrap_or_default();
-  Some((line, column_text.encode_utf16().count().min(u32::MAX as usize) as u32))
+  Some((
+    line,
+    column_text.encode_utf16().count().min(u32::MAX as usize) as u32,
+  ))
 }
 
 fn source_column(source: &str, line: u32, needles: &[&str]) -> u32 {
@@ -404,7 +396,10 @@ fn encode_mappings(mappings: &[(Mapping, i64)], generated_line_count: usize) -> 
       let generated_column = mapping.generated_column as i64;
       encode_vlq(generated_column - previous_generated_column, &mut encoded);
       encode_vlq(*source_index - previous_source, &mut encoded);
-      encode_vlq(mapping.original_line as i64 - previous_original_line, &mut encoded);
+      encode_vlq(
+        mapping.original_line as i64 - previous_original_line,
+        &mut encoded,
+      );
       encode_vlq(
         mapping.original_column as i64 - previous_original_column,
         &mut encoded,
@@ -583,14 +578,8 @@ mod tests {
       value["sources"],
       json!(["src/_colors.vcss", "src/main.vcss"])
     );
-    assert_eq!(
-      value["sourcesContent"][0],
-      ".red {\n  color: red;\n}\n"
-    );
-    assert_eq!(
-      value["sourcesContent"][1],
-      ".blue {\n  color: blue;\n}\n"
-    );
+    assert_eq!(value["sourcesContent"][0], ".red {\n  color: red;\n}\n");
+    assert_eq!(value["sourcesContent"][1], ".blue {\n  color: blue;\n}\n");
     assert!(value["mappings"].as_str().unwrap().contains("G"));
   }
 
@@ -636,7 +625,12 @@ mod tests {
       ".a{color:red}.b{color:blue}\n",
     );
     let value: serde_json::Value = serde_json::from_str(&map).unwrap();
-    let first_line = value["mappings"].as_str().unwrap().split(';').next().unwrap();
+    let first_line = value["mappings"]
+      .as_str()
+      .unwrap()
+      .split(';')
+      .next()
+      .unwrap();
     assert!(first_line.matches(',').count() >= 5);
   }
 
