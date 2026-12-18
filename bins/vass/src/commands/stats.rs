@@ -194,6 +194,28 @@ mod tests {
     assert_eq!(s.comments, 1);
   }
 
+  #[test]
+  fn test_stats_visits_source_mapped_nodes_and_children() {
+    use std::sync::Arc;
+    use vass_core::ast::css::CssSourceFile;
+
+    let source = Arc::new(CssSourceFile::new("src/module.vcss", ".module { color: red; }"));
+    let node = CssNode::Rule {
+      selector: ".module".to_string(),
+      children: vec![CssChild::decl("color", "red").with_source(source.clone())],
+      group: 0,
+      open_line: 1,
+      close_line: 1,
+    }
+    .with_source(source);
+
+    let mut stats = Stats::default();
+    stats.visit_nodes(&[node]);
+
+    assert_eq!(stats.rules, 1);
+    assert_eq!(stats.declarations, 1);
+  }
+
   #[tokio::test]
   async fn test_stats_run_nonexistent_file() {
     let result = run(Args {
