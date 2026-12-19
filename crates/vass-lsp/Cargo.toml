@@ -15,7 +15,6 @@ vass-parser.workspace = true
 vass-evaluator.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
