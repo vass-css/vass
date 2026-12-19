@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $BinaryPath = (Resolve-Path $BinaryPath).Path
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
@@ -41,7 +42,7 @@ if (-not $compiler) {
 
 $allowedArchitecture = if ($Architecture -eq "x64") { "x64compatible" } else { "arm64" }
 $setupExe = Join-Path $OutputDirectory "VASS-$Version-windows-$Architecture-setup.exe"
-& $compiler "/DAppVersion=$Version" "/DAppArchitecture=$Architecture" "/DAllowedArchitecture=$allowedArchitecture" "/DBinaryPath=$BinaryPath" "/O$OutputDirectory" "packaging/windows/vass.iss"
+& $compiler "/DAppVersion=$Version" "/DAppArchitecture=$Architecture" "/DAllowedArchitecture=$allowedArchitecture" "/DBinaryPath=$BinaryPath" "/O$OutputDirectory" (Join-Path $PSScriptRoot "vass.iss")
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setupExe)) {
     throw "Inno Setup failed to produce $setupExe"
 }
@@ -73,15 +74,25 @@ if (Test-Path $stage) {
     Remove-Item $stage -Recurse -Force
 }
 New-Item -ItemType Directory -Force $stage | Out-Null
-Copy-Item $BinaryPath (Join-Path $stage "vass.exe")
-Copy-Item "README.md", "LICENSE" $stage
-Copy-Item "packaging/windows/msi-postinstall.ps1", (Join-Path $stage "postinstall.ps1")
-Copy-Item "packaging/windows/msi-preremove.ps1", (Join-Path $stage "preremove.ps1")
+Copy-Item -LiteralPath $BinaryPath -Destination (Join-Path $stage "vass.exe") -Force
+Copy-Item -LiteralPath @(
+    (Join-Path $repoRoot "README.md"),
+    (Join-Path $repoRoot "LICENSE")
+) -Destination $stage -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "msi-postinstall.ps1") -Destination (Join-Path $stage "postinstall.ps1") -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "msi-preremove.ps1") -Destination (Join-Path $stage "preremove.ps1") -Force
+
+foreach ($requiredFile in @("vass.exe", "README.md", "LICENSE", "postinstall.ps1", "preremove.ps1")) {
+    $requiredPath = Join-Path $stage $requiredFile
+    if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+        throw "MSI staging file is missing: $requiredPath"
+    }
+}
 
 $env:ARCH = if ($Architecture -eq "x64") { "amd64" } else { "arm64" }
 $env:MSI_ARCH = $Architecture
 $env:VERSION = $Version
-$msiConfig = (Resolve-Path "packaging/windows/nfpm.msi.yaml").Path
+$msiConfig = (Resolve-Path (Join-Path $PSScriptRoot "nfpm.msi.yaml")).Path
 Push-Location $stage
 try {
     & $nFpm package --config $msiConfig --packager msi --target $OutputDirectory
@@ -108,8 +119,11 @@ if (Test-Path $portableStage) {
     Remove-Item $portableStage -Recurse -Force
 }
 New-Item -ItemType Directory -Force $portableStage | Out-Null
-Copy-Item $BinaryPath (Join-Path $portableStage "vass.exe")
-Copy-Item "README.md", "LICENSE" $portableStage
+Copy-Item -LiteralPath $BinaryPath -Destination (Join-Path $portableStage "vass.exe") -Force
+Copy-Item -LiteralPath @(
+    (Join-Path $repoRoot "README.md"),
+    (Join-Path $repoRoot "LICENSE")
+) -Destination $portableStage -Force
 $zip = Join-Path $OutputDirectory "VASS-$Version-windows-$Architecture-portable.zip"
 Compress-Archive -Path (Join-Path $portableStage "*") -DestinationPath $zip -Force
 
