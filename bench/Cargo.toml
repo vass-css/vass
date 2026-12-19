@@ -9,9 +9,9 @@ path = "src/lib.rs"
 
 [dependencies]
 vass-parser.workspace = true
-vass-transpiler.workspace = true
-
+[dev-dependencies]
 vass-evaluator.workspace = true
+vass-transpiler.workspace = true
 
 [[bench]]
 name = "compiler"
