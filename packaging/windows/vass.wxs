@@ -26,7 +26,7 @@
       <Component Id="VassExecutableComponent" Guid="*">
         <File
           Id="VassExecutableFile"
-          Source="$(var.SourceDir)\\vass.exe"
+          Source="$(var.SourceDir)/vass.exe"
           KeyPath="yes" />
         <Environment
           Id="VassSystemPath"
@@ -41,14 +41,14 @@
       <Component Id="VassReadmeComponent" Guid="*">
         <File
           Id="VassReadmeFile"
-          Source="$(var.SourceDir)\\README.md"
+          Source="$(var.SourceDir)/README.md"
           KeyPath="yes" />
       </Component>
 
       <Component Id="VassLicenseComponent" Guid="*">
         <File
           Id="VassLicenseFile"
-          Source="$(var.SourceDir)\\LICENSE"
+          Source="$(var.SourceDir)/LICENSE"
           KeyPath="yes" />
       </Component>
     </ComponentGroup>
