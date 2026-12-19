@@ -159,12 +159,12 @@ if (Test-Path -LiteralPath $installLog) {
     Remove-Item -LiteralPath $installLog -Force
 }
 
-# Use an explicitly quoted native-process command line. Start-Process waits for the
-# Windows Installer client process and preserves the directory property containing spaces.
+# Let the MSI's authored ProgramFiles6432Folder choose the native Program Files
+# directory for the selected x64/Arm64 package. Do not override INSTALLFOLDER.
+# Start-Process waits for Windows Installer and keeps the MSI/log paths correctly quoted.
 $quotedMsi = '"' + $msi.Replace('"', '""') + '"'
 $quotedInstallLog = '"' + $installLog.Replace('"', '""') + '"'
-$quotedInstallDir = '"' + $msiInstallDir.Replace('"', '""') + '"'
-$msiArguments = "/i $quotedMsi /qn /norestart /L*V! $quotedInstallLog INSTALLFOLDER=$quotedInstallDir"
+$msiArguments = "/i $quotedMsi /qn /norestart /L*V! $quotedInstallLog"
 $msiInstallProcess = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\msiexec.exe") -ArgumentList $msiArguments -Wait -PassThru -WindowStyle Hidden
 $msiInstallExitCode = $msiInstallProcess.ExitCode
 
