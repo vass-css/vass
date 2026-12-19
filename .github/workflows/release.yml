@@ -79,7 +79,7 @@ jobs:
       - name: Resolve version
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v*" ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
             VERSION="0.0.0-${GITHUB_RUN_NUMBER}"
@@ -106,7 +106,7 @@ jobs:
           mkdir -p dist
           bash packaging/linux/build-packages.sh \
             "target/${{ matrix.target }}/release/vass" "$VASS_VERSION" \
-            "{{ none }}" dist
+            "${{ matrix.arch }}" dist
           sudo apt-get update
           sudo apt-get install --yes rpm
           DEB="$(find dist -maxdepth 1 -name 'vass_*.deb' -print -quit)"
@@ -190,7 +190,7 @@ jobs:
           set -euo pipefail
           cd dist
           test -n "$(find . -maxdepth 1 -name 'SHA256SUMS-*.txt' -print -quit)"
-          cat SHA256SUNS-*.txt > SHA256SUMS.txt
+          cat SHA256SUMS-*.txt > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
           rm SHA256SUMS-*.txt
           sha256sum SHA256SUMS.txt > SHA256SUMS.txt.sha256
