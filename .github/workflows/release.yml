@@ -1,255 +1,240 @@
-name: Release
-
-# Triggers on version tags (v0.2.1, v1.0.0, ...) or manual run.
-# Every release asset is checksummed and gets a free Sigstore build
-# provenance attestation.
+name: Release and Packaging
 
 on:
+  pull_request:
+    paths: ["Cargo.toml", "Cargo.lock", "packaging/**", ".github/workflows/release.yml"]
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 permissions: {}
-
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   validate:
-    name: Validate release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
-
-      - name: Validate npm installer and metadata
+      - name: Validate npm packaging
         run: |
           node packaging/npm/scripts/check-version.js
           node --check packaging/npm/bin/vass.js
+          node --check packaging/npm/scripts/postinstall.js
           node --test packaging/npm/scripts/postinstall.test.js
           npm pack --dry-run --prefix packaging/npm
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Validate shell scripts
+        run: |
+          bash -n packaging/linux/build-packages.sh
+          bash -n packaging/macos/build-packages.sh
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           components: rustfmt, clippy
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-      - name: Run Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Check workspace
-        run: cargo check --workspace --all-targets --locked
-
-      - name: Run tests
-        run: cargo test --workspace --locked
-
-      - name: Build documentation
-        run: cargo doc --workspace --no-deps --locked
-
-      - name: Install cargo-audit
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo check --workspace --all-targets --locked
+      - run: cargo test --workspace --locked
+      - run: cargo doc --workspace --no-deps --locked
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # cargo-audit
         with:
           tool: cargo-audit
-
-      - name: Audit dependencies
-        run: cargo audit
+      - run: cargo audit
 
   build:
-    name: Build ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
     needs: validate
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            exe: vass
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            exe: vass
-            musl: true
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            exe: vass.exe
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            exe: vass
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            exe: vass
+          - { os: ubuntu-24.04, family: linux, target: x86_64-unknown-linux-gnu, arch: amd64, musl: false }
+          - { os: ubuntu-24.04-arm, family: linux, target: aarch64-unknown-linux-gnu, arch: arm64, musl: false }
+          - { os: ubuntu-24.04, family: linux, target: x86_64-unknown-linux-musl, arch: amd64, musl: true }
+          - { os: ubuntu-24.04-arm, family: linux, target: aarch64-unknown-linux-musl, arch: arm64, musl: true }
+          - { os: windows-2025, family: windows, target: x86_64-pc-windows-msvc, arch: x64 }
+          - { os: windows-11-arm, family: windows, target: aarch64-pc-windows-msvc, arch: arm64 }
+          - { os: macos-15-intel, family: macos, target: x86_64-apple-darwin, arch: x64 }
+          - { os: macos-15, family: macos, target: aarch64-apple-darwin, arch: arm64 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Validate release version
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: node packaging/npm/scripts/check-version.js "$RELEASE_TAG"
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
-
       - name: Install musl linker
-        if: matrix.musl == true
+        if: matrix.family == 'linux' && matrix.musl
         run: |
           sudo apt-get update
           sudo apt-get install --yes musl-tools
-
-      - name: Build
+      - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }} --locked
-
-      - name: Package (unix)
-        if: runner.os != 'Windows'
+      - name: Resolve version
+        shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v*" ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION="manual-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            VERSION="0.0.0-${GITHUB_RUN_NUMBER}"
           fi
-          STAGE="vass-${VERSION}-${{ matrix.target }}"
-          BINARY="vass-${{ matrix.target }}"
-          mkdir "$STAGE"
-          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "$STAGE/"
-          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "$BINARY"
-          cp README.md LICENSE "$STAGE/"
-          zip -r "$STAGE.zip" "$STAGE"
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            shasum -a 256 "$STAGE.zip" "$BINARY" > "$STAGE.zip.sha256"
-          else
-            sha256sum "$STAGE.zip" "$BINARY" > "$STAGE.zip.sha256"
-          fi
+          echo "VASS_VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Package (windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
+      - name: Setup Go
+        if: matrix.family == 'linux' && matrix.musl
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.25.x"
+      - name: Install nFPM
+        if: matrix.family == 'linux' && matrix.musl
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') {
-            $version = $env:GITHUB_REF_NAME -replace '^v',''
-          } else {
-            $version = "manual-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
-          }
-          $stage = "vass-$version-${{ matrix.target }}"
-          $binary = "vass-${{ matrix.target }}.exe"
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.exe }}" $stage
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.exe }}" $binary
-          Copy-Item README.md $stage
-          Copy-Item LICENSE $stage
-          Compress-Archive -Path $stage -DestinationPath "$stage.zip"
-          $zipHash = (Get-FileHash "$stage.zip" -Algorithm SHA256).Hash.ToLower()
-          $binaryHash = (Get-FileHash $binary -Algorithm SHA256).Hash.ToLower()
-          "$zipHash  $stage.zip`n$binaryHash  $binary" | Out-File -Encoding ascii "$stage.zip.sha256"
+          mkdir -p "$RUNNER_TEMP/bin"
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/nfpm" --version
+      - name: Build and install-test Linux packages
+        if: matrix.family == 'linux' && matrix.musl
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          bash packaging/linux/build-packages.sh \
+            "target/${{ matrix.target }}/release/vass" "$VASS_VERSION" \
+            "{{ none }}" dist
+          sudo apt-get update
+          sudo apt-get install --yes rpm
+          DEB="$(find dist -maxdepth 1 -name 'vass_*.deb' -print -quit)"
+          RPM="$(find dist -maxdepth 1 -name 'vass-*.rpm' -print -quit)"
+          APK="$(find dist -maxdepth 1 -name 'vass-*.apk' -print -quit)"
+          test -s "$DEB" && test -s "$RPM" && test -s "$APK"
+          sudo dpkg -i "$DEB"
+          vass --version
+          sudo dpkg -r vass
+          sudo rpm -i "$RPM"
+          vass --version
+          sudo rpm -e vass
+          docker run --rm -v "$GITHUB_WORKSPACE/dist:/dist:ro" alpine:3.23 \
+            sh -eu -c 'apk add --no-cache --allow-untrusted /dist/vass-*.apk; /usr/bin/vass --version; apk del vass'
+          TAR="$(find dist -maxdepth 1 -name 'vass-*.tar.gz' -print -quit)"
+          test -s "$TAR"
+          mkdir -p "$RUNNER_TEMP/vass-portable"
+          tar -xzf "$TAR" -C "$RUNNER_TEMP/vass-portable"
+          "$RUNNER_TEMP/vass-portable/vass" --version
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Build GNU Linux portable archive
+        if: matrix.family == 'linux' && !matrix.musl
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/stage
+          install -m 0755 "target/${{ matrix.target }}/release/vass" dist/stage/vass
+          install -m 0644 README.md LICENSE dist/stage/
+          cp "target/${{ matrix.target }}/release/vass" "dist/vass-${{ matrix.target }}"
+          tar -C dist/stage -czf "dist/vass-$VASS_VERSION-linux-${{ matrix.arch }}-gnu.tar.gz" .
+          rm -rf dist/stage
+          (cd dist && sha256sum vass-* > "SHA256SUMS-linux-${{ matrix.arch }}-gnu.txt")
+
+      - name: Build and install-test macOS PKG and DMG
+        if: matrix.family == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          bash packaging/macos/build-packages.sh \
+            "target/${{ matrix.target }}/release/vass" "$VASS_VERSION" dist
+          sudo installer -pkg "dist/VASS-$VASS_VERSION-macos-${{ matrix.arch }}.pkg" -target /
+          /usr/local/bin/vass --version
+          sudo rm -f /usr/local/bin/vass
+          sudo pkgutil --forget org.vass-css.vass >/dev/null || true
+          MOUNT="$(mktemp -d)"
+          hdiutil attach "dist/VASS-$VASS_VERSION-macos-${{ matrix.arch }}.dmg" \
+            -nobrowse -quiet -mountpoint "$MOUNT"
+          "$MOUNT/vass" --version
+          hdiutil detach "$MOUNT" -quiet
+          rmdir "$MOUNT"
+
+      - name: Build and install-test Windows EXE and MSI
+        if: matrix.family == 'windows'
+        shell: pwsh
+        run: ./packaging/windows/build-and-test.ps1 -BinaryPath "target/${{ matrix.target }}/release/vass.exe" -Version "$env:VASS_VERSION" -Architecture "${{ matrix.arch }}" -OutputDirectory "dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.target }}
-          path: |
-            *.zip
-            vass-${{ matrix.target }}*
-            *.sha256
+          path: dist/*
           if-no-files-found: error
+          retention-days: 14
 
   release:
-    name: Publish GitHub Release
     needs: build
     if: ${{ startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: write
       id-token: write
       attestations: write
     steps:
-      - name: Download all packages
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
           path: dist
           merge-multiple: true
-
-      - name: Combine checksums into SHA256SUMS.txt
+      - name: Verify checksums and create release manifest
         run: |
+          set -euo pipefail
           cd dist
-          cat *.sha256 > SHA256SUMS.txt
+          test -n "$(find . -maxdepth 1 -name 'SHA256SUMS-*.txt' -print -quit)"
+          cat SHA256SUNS-*.txt > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          rm -f *.sha256
+          rm SHA256SUMS-*.txt
           sha256sum SHA256SUMS.txt > SHA256SUMS.txt.sha256
-          cat SHA256SUMS.txt
-
-      - name: Attest build provenance (free, Sigstore)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            dist/*.zip
-            dist/vass-x86_64-unknown-linux-gnu
-            dist/vass-x86_64-unknown-linux-musl
-            dist/vass-x86_64-pc-windows-msvc.exe
-            dist/vass-x86_64-apple-darwin
-            dist/vass-aarch64-apple-darwin
-            dist/SHA256SUMS.txt
-            dist/SHA256SUMS.txt.sha256
+          subject-path: dist/*
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --draft --title "VASS $GITHUB_REF_NAME" --generate-notes
+
+      - name: Verify uploaded assets and publish Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          release_args=()
-          if [[ "${GITHUB_REF_NAME#v}" == *-* ]]; then
-            release_args+=(--prerelease)
-          fi
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Vass $GITHUB_REF_NAME" \
-            --generate-notes \
-            "${release_args[@]}" \
-            dist/*
-
+          set -euo pipefail
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq '.id')"
+          EXPECTED="$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')"
+          FOUND="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq '.[].name' | wc -l | tr -d ' ')"
+          test "$EXPECTED" = "$FOUND" || { echo "Asset count mismatch: expected $EXPECTED, found $FOUND" >&2; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --method PATCH -F draft=false
 
   publish-npm:
-    name: Publish npm Package
     needs: release
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js and npm registry
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
           registry-url: "https://registry.npmjs.org"
-
-      - name: Validate package and tag versions
-        run: node packaging/npm/scripts/check-version.js "$GITHUB_REF_NAME"
-
-      - name: Publish package with provenance
+      - run: node packaging/npm/scripts/check-version.js "$GITHUB_REF_NAME"
+      - name: Publish npm package with provenance
         working-directory: packaging/npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
-            echo "::error::Configure the repository secret NPM_TOKEN before publishing vass-css."
+            echo "::error::Configure repository secret NPM_TOKEN before publishing vass-css."
             exit 1
           fi
           npm publish --access public --provenance
