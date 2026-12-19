@@ -3,7 +3,10 @@
   #define AppVersion "1.0.0"
 #endif
 #ifndef AppArchitecture
-  #define AppArchitecture "x64compatible"
+  #define AppArchitecture "x64"
+#endif
+#ifndef AllowedArchitecture
+  #define AllowedArchitecture "x64compatible"
 #endif
 #ifndef BinaryPath
   #define BinaryPath "..\\..\\target\\x86_64-pc-windows-msvc\\release\\vass.exe"
@@ -14,19 +17,19 @@ AppId={{A45A4C27-CA7E-4E51-93A2-4D9A0D6B6A11}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=VASS Contributors
-DefaultDirName={autopf}\\VASS
+DefaultDirName={autopf}\VASS
 DefaultGroupName=VASS
 DisableProgramGroupPage=yes
-OutputDir=..\\..\\dist
+OutputDir=..\..\dist
 OutputBaseFilename=VASS-{#AppVersion}-windows-{#AppArchitecture}-setup
 SetupArchitecture=x64
-ArchitecturesAllowed={#AppArchitecture}
-ArchitecturesInstallIn64BitMode={#AppArchitecture}
+ArchitecturesAllowed={#AllowedArchitecture}
+ArchitecturesInstallIn64BitMode={#AllowedArchitecture}
 PrivilegesRequired=admin
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\\vass.exe
+UninstallDisplayIcon={app}\vass.exe
 
 [Files]
 Source: "{#BinaryPath}"; DestDir: "{app}"; Flags: ignoreversion
@@ -36,7 +39,14 @@ Name: "addtopath"; Description: "Add VASS to the system PATH"; Flags: checkedonc
 
 [Code]
 const
-  EnvironmentKey = 'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment';
+  EnvironmentKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+function NormalizePathEntry(const Value: String): String;
+begin
+  Result := Trim(Value);
+  while (Length(Result) > 3) and (Result[Length(Result)] = '\') do
+    Delete(Result, Length(Result), 1);
+end;
 
 function PathContainsEntry(const PathValue, Entry: String): Boolean;
 var
@@ -50,8 +60,8 @@ begin
     Position := StartAt;
     while (Position <= Length(PathValue)) and (PathValue[Position] <> ';') do
       Position := Position + 1;
-    Token := Trim(Copy(PathValue, StartAt, Position - StartAt));
-    if CompareText(ExcludeTrailingPathDelimiter(Token), ExcludeTrailingPathDelimiter(Entry)) = 0 then
+    Token := NormalizePathEntry(Copy(PathValue, StartAt, Position - StartAt));
+    if CompareText(Token, NormalizePathEntry(Entry)) = 0 then
     begin
       Result := True;
       Exit;
@@ -74,7 +84,7 @@ begin
       Position := Position + 1;
     Token := Trim(Copy(PathValue, StartAt, Position - StartAt));
     if (Token <> '') and
-       (CompareText(ExcludeTrailingPathDelimiter(Token), ExcludeTrailingPathDelimiter(Entry)) <> 0) then
+       (CompareText(NormalizePathEntry(Token), NormalizePathEntry(Entry)) <> 0) then
     begin
       if Result <> '' then
         Result := Result + ';';
