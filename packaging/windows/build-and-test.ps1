@@ -9,6 +9,9 @@ $ErrorActionPreference = "Stop"
 $BinaryPath = (Resolve-Path $BinaryPath).Path
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
+$targetTriple = if ($Architecture -eq "x64") { "x86_64-pc-windows-msvc" } else { "aarch64-pc-windows-msvc" }
+$rawBinaryName = "vass-$targetTriple.exe"
+Copy-Item $BinaryPath (Join-Path $OutputDirectory $rawBinaryName) -Force
 if (-not (Test-Path $BinaryPath)) { throw "VASS binary not found: $BinaryPath" }
 
 # Use official, version-pinned installers and verify Inno Setup Authenticode before execution.
