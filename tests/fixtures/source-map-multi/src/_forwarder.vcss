@@ -1,0 +1,4 @@
+@forward "tokens";
+.forwarded {
+  color: green;
+}

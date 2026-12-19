@@ -1,0 +1,4 @@
+$accent: red;
+.token {
+  color: $accent;
+}

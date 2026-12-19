@@ -5,7 +5,7 @@ docs, go-to-definition, outline symbols and document formatting for the
 **VASS CSS preprocessor** (`.vass` indented syntax and `.vcss` braced
 syntax), powered by the VASS Language Server (`vass lsp`).
 
-## What's new in 0.2.1
+## Language support
 
 - **File icons** — `.vass` and `.vcss` files get Sass-style pink icons in
   the Explorer, tabs and search results (staircase = indented syntax,
@@ -80,21 +80,20 @@ highlighted accurately:
 ### Option A — from the VSIX (recommended)
 
 ```powershell
-code --install-extension vass-vscode-0.2.1.vsix
+code --install-extension vass-vscode-1.0.0.vsix
 ```
 
 (Or open the Extensions view `Ctrl+Shift+X`, choose
 `…` > `Install from VSIX…`, and pick the file.)
 
-Upgrades cleanly over 0.2.0 — same extension identity
-(`basslang.vass-vscode`).
+The extension identifier is `vasslang.vass-vscode` (publisher `vasslang`, extension `vass-vscode`).
 
 ### Option B — from the source folder
 
 Copy this folder into your VS Code extensions directory and restart VS Code:
 
 ```powershell
-Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\basslang.vass-vscode-0.2.1"
+Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\vasslang.vass-vscode-1.0.0"
 ```
 
 No `npm install` is needed — the extension has **zero dependencies**.
@@ -135,14 +134,6 @@ No `npm install` is needed — the extension has **zero dependencies**.
 - Icons not visible after updating — run **Developer: Reload Window**
   once so VS Code re-registers the languages.
 
-## Previous versions note
+## Language server compatibility
 
-Versions of this extension (or of any editor integration) that launched
-`vass lsp --stdio` against an older VASS build failed with:
-
-```
-error: unexpected argument '--stdio' found
-```
-
-VASS `0.2.x` accepts `--stdio` (it is equivalent to `--transport stdio`),
-so both launch styles work. Update the compiler and restart the server.
+The extension launches `vass lsp --stdio` by default. Make sure the VASS CLI on your `PATH` (or configured in `vass.server.path`) is built from a compatible project revision. Use `vass.server.args` to override the transport arguments when integrating a custom server build.

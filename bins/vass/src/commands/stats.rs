@@ -32,6 +32,9 @@ impl Stats {
   fn visit_nodes(&mut self, nodes: &[CssNode]) {
     for node in nodes {
       match node {
+        CssNode::SourceMapped { node, .. } => {
+          self.visit_nodes(std::slice::from_ref(node.as_ref()));
+        }
         CssNode::Rule {
           selector, children, ..
         } => {
@@ -55,6 +58,9 @@ impl Stats {
   fn visit_children(&mut self, children: &[CssChild]) {
     for child in children {
       match child {
+        CssChild::SourceMapped { child, .. } => {
+          self.visit_children(std::slice::from_ref(child.as_ref()));
+        }
         CssChild::Decl(..) => self.declarations += 1,
         CssChild::Comment(..) => self.comments += 1,
       }
@@ -186,6 +192,31 @@ mod tests {
     let children = vec![CssChild::Comment("test".to_string(), 1)];
     s.visit_children(&children);
     assert_eq!(s.comments, 1);
+  }
+
+  #[test]
+  fn test_stats_visits_source_mapped_nodes_and_children() {
+    use std::sync::Arc;
+    use vass_core::ast::css::CssSourceFile;
+
+    let source = Arc::new(CssSourceFile::new(
+      "src/module.vcss",
+      ".module { color: red; }",
+    ));
+    let node = CssNode::Rule {
+      selector: ".module".to_string(),
+      children: vec![CssChild::decl("color", "red").with_source(source.clone())],
+      group: 0,
+      open_line: 1,
+      close_line: 1,
+    }
+    .with_source(source);
+
+    let mut stats = Stats::default();
+    stats.visit_nodes(&[node]);
+
+    assert_eq!(stats.rules, 1);
+    assert_eq!(stats.declarations, 1);
   }
 
   #[tokio::test]

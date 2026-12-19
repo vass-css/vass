@@ -1,0 +1,3 @@
+.card
+  color: oklch(65% 0.18 255)
+  content: "বাংলা"

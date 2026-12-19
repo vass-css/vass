@@ -19,7 +19,6 @@ vass-parser.workspace = true
 vass-evaluator.workspace = true
 vass-transpiler.workspace = true
 vass-io.workspace = true
-vass-plugins.workspace = true
 vass-lsp.workspace = true
 clap.workspace = true
 clap_complete.workspace = true

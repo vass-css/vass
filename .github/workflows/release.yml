@@ -23,17 +23,46 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+
+      - name: Validate npm installer and metadata
+        run: |
+          node packaging/npm/scripts/check-version.js
+          node --check packaging/npm/bin/vass.js
+          node --test packaging/npm/scripts/postinstall.test.js
+          npm pack --dry-run --prefix packaging/npm
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
-          components: rustfmt
+          components: rustfmt, clippy
 
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Check workspace
+        run: cargo check --workspace --all-targets --locked
+
       - name: Run tests
         run: cargo test --workspace --locked
+
+      - name: Build documentation
+        run: cargo doc --workspace --no-deps --locked
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: cargo-audit
+
+      - name: Audit dependencies
+        run: cargo audit
 
   build:
     name: Build ${{ matrix.target }}
@@ -48,6 +77,10 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             exe: vass
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            exe: vass
+            musl: true
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             exe: vass.exe
@@ -72,6 +105,12 @@ jobs:
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
+
+      - name: Install musl linker
+        if: matrix.musl == true
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes musl-tools
 
       - name: Build
         run: cargo build --release --target ${{ matrix.target }} --locked
@@ -150,6 +189,7 @@ jobs:
         run: |
           cd dist
           cat *.sha256 > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
           rm -f *.sha256
           sha256sum SHA256SUMS.txt > SHA256SUMS.txt.sha256
           cat SHA256SUMS.txt
@@ -160,6 +200,7 @@ jobs:
           subject-path: |
             dist/*.zip
             dist/vass-x86_64-unknown-linux-gnu
+            dist/vass-x86_64-unknown-linux-musl
             dist/vass-x86_64-pc-windows-msvc.exe
             dist/vass-x86_64-apple-darwin
             dist/vass-aarch64-apple-darwin
@@ -180,3 +221,35 @@ jobs:
             --generate-notes \
             "${release_args[@]}" \
             dist/*
+
+
+  publish-npm:
+    name: Publish npm Package
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js and npm registry
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Validate package and tag versions
+        run: node packaging/npm/scripts/check-version.js "$GITHUB_REF_NAME"
+
+      - name: Publish package with provenance
+        working-directory: packaging/npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::error::Configure the repository secret NPM_TOKEN before publishing vass-css."
+            exit 1
+          fi
+          npm publish --access public --provenance

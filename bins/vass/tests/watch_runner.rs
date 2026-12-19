@@ -11,6 +11,17 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+#[cfg(windows)]
+const CTRL_BREAK_EVENT: u32 = 1;
+
+#[cfg(windows)]
+#[link(name = "Kernel32")]
+unsafe extern "system" {
+  fn GenerateConsoleCtrlEvent(ctrl_event: u32, process_group_id: u32) -> i32;
+}
 use std::time::{Duration, Instant};
 
 use regex::Regex;
@@ -38,15 +49,21 @@ impl Watch {
   fn new(input_name: &str, workdir: &Path) -> std::io::Result<Self> {
     let log_path = workdir.join("watch.log");
     let log_file = fs::File::create(&log_path)?;
-    let child = Command::new(bass_bin())
+    let mut command = Command::new(bass_bin());
+    command
       .arg("watch")
       .arg(input_name)
       .arg("--poll-interval")
       .arg("50")
       .current_dir(workdir)
       .stdout(log_file.try_clone()?)
-      .stderr(Stdio::from(log_file.try_clone()?))
-      .spawn()?;
+      .stderr(Stdio::from(log_file.try_clone()?));
+    #[cfg(windows)]
+    {
+      use std::os::windows::process::CommandExt;
+      command.creation_flags(CREATE_NEW_PROCESS_GROUP);
+    }
+    let child = command.spawn()?;
     Ok(Self {
       log_path,
       log_file: Some(log_file),
@@ -78,6 +95,14 @@ impl Watch {
       {
         unsafe {
           let _ = libc::kill(child.id() as libc::pid_t, libc::SIGINT);
+        }
+      }
+      #[cfg(windows)]
+      {
+        // The watcher runs in its own console process group, so CTRL+BREAK
+        // targets only the child and cannot interrupt the test runner.
+        unsafe {
+          let _ = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, child.id());
         }
       }
       let rc = wait_for_exit(&mut child, Duration::from_secs(8));

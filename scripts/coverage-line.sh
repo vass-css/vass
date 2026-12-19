@@ -13,4 +13,6 @@ echo "==> running stable line coverage (cargo-tarpaulin)"
 cargo tarpaulin --workspace --out lcov --engine Llvm \
   --target-dir target/tarpaulin --output-dir target/coverage
 
+bash ./scripts/check-coverage.sh line target/coverage/lcov.info
+
 echo "==> stable line coverage complete (see target/coverage/lcov.info)"

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Placeholder for future VASS plugin support"
+description = "Reserved internal prototype; plugin runtime is outside VASS 1.x scope"
 keywords = ["css", "preprocessor", "plugin"]
 categories = ["web-programming"]
 

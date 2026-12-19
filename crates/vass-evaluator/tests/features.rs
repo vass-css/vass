@@ -714,6 +714,36 @@ fn evaluate_file(entry: &std::path::Path) -> String {
 }
 
 #[test]
+fn imported_source_map_wrappers_preserve_extend_and_placeholder_semantics() {
+  let dir = tempdir();
+  std::fs::write(
+    dir.join("_base.vcss"),
+    ".button {\n  color: red;\n}\n%shared {\n  padding: 1px;\n}\n",
+  )
+  .unwrap();
+  std::fs::write(
+    dir.join("main.vcss"),
+    "@import \"base.vcss\";\n.cta {\n  @extend .button;\n}\n",
+  )
+  .unwrap();
+
+  let out = evaluate_file(&dir.join("main.vcss"));
+  assert!(
+    out.contains(".button, .cta {"),
+    "an imported selector must remain visible to @extend: {out}"
+  );
+  assert!(
+    !out.contains("%shared"),
+    "placeholder rules imported from another source must still be removed: {out}"
+  );
+  assert!(
+    out.contains("color: red;"),
+    "imported declarations must remain: {out}"
+  );
+  std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn use_user_module_with_namespace() {
   let dir = tempdir();
   std::fs::write(

@@ -2,6 +2,27 @@
 //!
 //! The flat tree the evaluator produces; the transpiler serializes it.
 
+use std::sync::Arc;
+
+/// A source file retained for Source Map v3 generation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CssSourceFile {
+  /// Source path or URL as it should appear in the generated source map.
+  pub name: String,
+  /// Original UTF-8 source text.
+  pub content: String,
+}
+
+impl CssSourceFile {
+  /// Construct source metadata for one stylesheet input.
+  pub fn new(name: impl Into<String>, content: impl Into<String>) -> Self {
+    Self {
+      name: name.into(),
+      content: content.into(),
+    }
+  }
+}
+
 /// A parsed-and-evaluated CSS stylesheet
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CssStylesheet {
@@ -26,6 +47,13 @@ pub enum CssChild {
   Decl(CssDecl, u32),
   /// A preserved comment; the u32 is the source line the comment starts on
   Comment(String, u32),
+  /// A child emitted by a different source file (for example a nested import).
+  SourceMapped {
+    /// Source file that produced the wrapped child.
+    source: Arc<CssSourceFile>,
+    /// Original child node.
+    child: Box<CssChild>,
+  },
 }
 
 /// A node in the output CSS
@@ -66,9 +94,34 @@ pub enum CssNode {
   /// Raw passthrough text (`@import "...";`, `@charset "UTF-8";`); the u32
   /// is the source line it starts on
   Raw(String, u32),
+  /// A node emitted by a different source file (for example an `@use` module).
+  SourceMapped {
+    /// Source file that produced the wrapped node.
+    source: Arc<CssSourceFile>,
+    /// Original CSS node.
+    node: Box<CssNode>,
+  },
+}
+
+impl CssNode {
+  /// Attach the originating source file to a CSS node.
+  pub fn with_source(self, source: Arc<CssSourceFile>) -> Self {
+    Self::SourceMapped {
+      source,
+      node: Box::new(self),
+    }
+  }
 }
 
 impl CssChild {
+  /// Attach the originating source file to a CSS child.
+  pub fn with_source(self, source: Arc<CssSourceFile>) -> Self {
+    Self::SourceMapped {
+      source,
+      child: Box::new(self),
+    }
+  }
+
   /// Convenience constructor for a declaration child (end line unknown)
   pub fn decl(prop: impl Into<String>, value: impl Into<String>) -> CssChild {
     CssChild::Decl(
@@ -95,5 +148,18 @@ mod tests {
       }
       other => panic!("unexpected: {:?}", other),
     }
+  }
+
+  #[test]
+  fn source_metadata_wraps_nodes_without_changing_css_payload() {
+    let source = Arc::new(CssSourceFile::new(
+      "src/input.vcss",
+      ".card { color: red; }",
+    ));
+    let child = CssChild::decl("color", "red").with_source(source.clone());
+    assert!(matches!(child, CssChild::SourceMapped { .. }));
+    let node = CssNode::Comment("/* note */".into(), 1).with_source(source.clone());
+    assert!(matches!(node, CssNode::SourceMapped { .. }));
+    assert_eq!(source.name, "src/input.vcss");
   }
 }

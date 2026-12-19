@@ -16,19 +16,26 @@ use vass_parser::{Syntax, parse};
 use vass_transpiler::{OutputStyle, render};
 use wasm_bindgen::prelude::*;
 
-/// Internal compile function: parse (braces first, then indented), evaluate,
-/// and render with the given output style.
+/// Internal compile function: select syntax from the source form, parse,
+/// evaluate, and render with the given output style.
 fn compile_inner(source: &str, output_style: OutputStyle) -> Result<String, Error> {
-  // Try brace syntax first, then indented syntax.
-  let sheet = parse(source, Syntax::Braces).or_else(|_| parse(source, Syntax::Indented))?;
+  // In the absence of a filename, braces are the reliable syntax marker.
+  // Indented VASS intentionally has no braces, and the brace parser may
+  // otherwise accept it as an empty stylesheet without reporting an error.
+  let syntax = if source.contains('{') || source.contains('}') {
+    Syntax::Braces
+  } else {
+    Syntax::Indented
+  };
+  let sheet = parse(source, syntax)?;
   let css = vass_evaluator::evaluate_stylesheet(&sheet)?;
   Ok(render(&css, output_style))
 }
 
 /// Compile VASS source to CSS using expanded output style.
 ///
-/// The syntax is auto-detected: brace syntax (`.vcss`) is tried first,
-/// falling back to indented syntax (`.vass`).
+/// The syntax is auto-detected: brace syntax (`.vcss`) is selected when the
+/// source contains braces; otherwise indented syntax (`.vass`) is selected.
 #[wasm_bindgen]
 pub fn compile(source: &str) -> Result<String, JsValue> {
   compile_inner(source, OutputStyle::Expanded).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -37,8 +44,7 @@ pub fn compile(source: &str) -> Result<String, JsValue> {
 /// Compile VASS source to CSS with a specific output style.
 ///
 /// `style` must be `"expanded"` or `"compressed"`.
-/// The syntax is auto-detected: brace syntax (`.vcss`) is tried first,
-/// falling back to indented syntax (`.vass`).
+/// The syntax is auto-detected from the source's brace delimiters.
 #[wasm_bindgen]
 pub fn compile_with_style(source: &str, style: &str) -> Result<String, JsValue> {
   let output_style = match style {
@@ -131,5 +137,45 @@ mod tests {
   fn compile_wasm_wrapper_braces() {
     let result = compile(".a { color: red; }").unwrap();
     assert_eq!(result, ".a {\n  color: red;\n}\n");
+  }
+}
+
+#[cfg(all(test, target_arch = "wasm32"))]
+mod browser_runtime_tests {
+  use super::*;
+  use wasm_bindgen_test::*;
+
+  wasm_bindgen_test_configure!(run_in_browser);
+
+  #[wasm_bindgen_test]
+  fn browser_compiles_braced_stylesheets() {
+    let css = compile(".card { color: red; }").unwrap();
+    assert_eq!(css, ".card {\n  color: red;\n}\n");
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_compiles_indented_stylesheets() {
+    let css = compile(".card\n  color: red\n").unwrap();
+    assert_eq!(css, ".card {\n  color: red;\n}\n");
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_supports_compressed_output() {
+    let css = compile_with_style(".card { color: red; }", "compressed").unwrap();
+    assert_eq!(css, ".card{color:red}\n");
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_returns_a_javascript_error_for_invalid_style() {
+    let error = compile_with_style(".card { color: red; }", "pretty").unwrap_err();
+    assert_eq!(
+      error.as_string().as_deref(),
+      Some("invalid style: expected 'expanded' or 'compressed'")
+    );
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_propagates_invalid_stylesheet_errors() {
+    assert!(compile(".card { color: ; }").is_err());
   }
 }

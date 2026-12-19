@@ -19,4 +19,18 @@ mod tests {
       parse_only: false,
     };
   }
+  #[tokio::test]
+  async fn lint_command_delegates_valid_files_to_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("valid.vass");
+    std::fs::write(&file, ".card\n  color: red\n").unwrap();
+
+    run(Args {
+      files: vec![file.to_string_lossy().into_owned()],
+      format: super::super::check::Format::Simple,
+      parse_only: false,
+    })
+    .await
+    .unwrap();
+  }
 }

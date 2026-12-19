@@ -32,6 +32,7 @@ jobs:
           node --check packaging/npm/scripts/postinstall.js
           node --check packaging/npm/scripts/stage-license.js
           node --check packaging/npm/scripts/unstage-license.js
+          node --test packaging/npm/scripts/postinstall.test.js
           mkdir -p "$RUNNER_TEMP"
           (cd packaging/npm && npm pack --pack-destination "$RUNNER_TEMP")
 
@@ -107,15 +108,87 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --locked
 
+  platform-tests:
+    name: Native tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Run native workspace tests
+        run: cargo test --workspace --locked
+
+      - name: Run native CLI smoke test
+        run: cargo run --locked -p vass -- --version
+
+  source-map-consumer:
+    name: Independent Source Map Consumer
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Install independent Source Map consumer
+        run: npm install --prefix "$RUNNER_TEMP/source-map-consumer" --no-save --package-lock=false source-map-js@1.3.0
+
+      - name: Compile nested Unicode fixture with Source Map
+        shell: bash
+        run: |
+          css="target/source-map-consumer-check/dist/components/button styles.css"
+          mkdir -p "$(dirname "$css")"
+          cargo run --locked -p vass -- compile \
+            "tests/fixtures/source-map-consumer/src/components/button styles.vass" \
+            --output "$css" --source-map
+          NODE_PATH="$RUNNER_TEMP/source-map-consumer/node_modules" \
+            node scripts/verify-source-map-consumer.cjs \
+              "$css.map" "$css" \
+              "tests/fixtures/source-map-consumer/src/components/button styles.vass"
+
+          multi_css="target/source-map-multi-consumer/dist/bundle.css"
+          mkdir -p "$(dirname "$multi_css")"
+          cargo run --locked -p vass -- compile \
+            "tests/fixtures/source-map-multi/src/main.vcss" \
+            --output "$multi_css" --source-map
+          NODE_PATH="$RUNNER_TEMP/source-map-consumer/node_modules" \
+            node scripts/verify-multi-source-map-consumer.cjs \
+              "$multi_css.map" "$multi_css" \
+              "tests/fixtures/source-map-multi/src/_tokens.vcss" \
+              "tests/fixtures/source-map-multi/src/_forwarder.vcss" \
+              "tests/fixtures/source-map-multi/src/legacy.vcss" \
+              "tests/fixtures/source-map-multi/src/main.vcss"
+
   build:
     name: Build
     runs-on: ${{ matrix.os }}
-    needs: test
+    needs: [test, platform-tests]
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            musl: true
           - os: windows-latest
             target: x86_64-pc-windows-msvc
           - os: macos-latest
@@ -130,6 +203,12 @@ jobs:
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
+
+      - name: Install musl linker
+        if: matrix.musl == true
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes musl-tools
 
       - name: Build
         run: cargo build --release --target ${{ matrix.target }} --locked
@@ -154,6 +233,103 @@ jobs:
 
       - name: Build documentation
         run: cargo doc --workspace --no-deps --locked
+
+
+
+  vscode-e2e:
+    name: VS Code Extension Runtime E2E
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Build VASS language server
+        run: cargo build --locked -p vass
+
+      - name: Install VS Code test runner
+        working-directory: editors/vscode
+        run: npm install --no-save --package-lock=false @vscode/test-electron@2.5.2 mocha@10.8.2
+
+      - name: Run VS Code extension-host tests
+        working-directory: editors/vscode
+        env:
+          VASS_SERVER_PATH: ${{ github.workspace }}/target/debug/vass
+        run: xvfb-run -a node test/runTest.js
+
+  embedded-consumer-e2e:
+    name: Embedded Compiler Consumer E2E
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Run embedded library and external-consumer tests
+        run: cargo test --locked -p vass-embedded
+
+  wasm-browser:
+    name: WASM Browser Runtime
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust and WebAssembly target
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked
+
+      - name: Run browser runtime tests
+        run: wasm-pack test --headless --chrome crates/vass-wasm
+
+  coverage-policy:
+    name: Coverage Threshold Policy
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test LCOV threshold enforcement
+        run: |
+          report="$RUNNER_TEMP/coverage-policy-test.lcov"
+          cat > "$report" <<'LCOV'
+          TN:
+          SF:src/sample.rs
+          DA:1,3
+          DA:2,0
+          DA:3,7
+          BRDA:1,0,0,1
+          BRDA:2,0,1,0
+          end_of_record
+          LCOV
+          VASS_MIN_LINE_COVERAGE=66 bash scripts/check-coverage.sh line "$report"
+          VASS_MIN_BRANCH_COVERAGE=50 bash scripts/check-coverage.sh branch "$report"
+          if VASS_MIN_LINE_COVERAGE=67 bash scripts/check-coverage.sh line "$report"; then
+            echo "Coverage threshold test failed: an insufficient line report passed."
+            exit 1
+          fi
+          if VASS_MIN_BRANCH_COVERAGE=51 bash scripts/check-coverage.sh branch "$report"; then
+            echo "Coverage threshold test failed: an insufficient branch report passed."
+            exit 1
+          fi
 
   coverage-line:
     name: Stable Line Coverage

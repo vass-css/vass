@@ -1,0 +1,5 @@
+@use "forwarder";
+@import "legacy.vcss";
+.main {
+  color: forwarder.$accent;
+}

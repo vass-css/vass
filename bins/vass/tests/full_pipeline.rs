@@ -901,7 +901,14 @@ fn evaluator_interpolation_selector() {
 
 // ── vass-transpiler: source_map ──
 #[test]
-fn transpiler_source_map_none() {
+fn transpiler_source_map_empty_stylesheet() {
   let sheet = vass_core::ast::css::CssStylesheet { nodes: vec![] };
-  assert_eq!(vass_transpiler::source_map::generate(&sheet), None);
+  let map = vass_transpiler::source_map::generate(&sheet, "", "empty.vass", "empty.css", "");
+  let value: serde_json::Value = serde_json::from_str(&map).unwrap();
+
+  assert_eq!(value["version"], 3);
+  assert_eq!(value["file"], "empty.css");
+  assert_eq!(value["sources"][0], "empty.vass");
+  assert_eq!(value["sourcesContent"][0], "");
+  assert_eq!(value["mappings"], "");
 }

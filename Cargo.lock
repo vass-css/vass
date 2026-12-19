@@ -889,7 +889,6 @@ dependencies = [
  "vass-io",
  "vass-lsp",
  "vass-parser",
- "vass-plugins",
  "vass-transpiler",
 ]
 
@@ -920,12 +919,11 @@ name = "vass-embedded"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
- "serde",
  "thiserror",
- "tokio",
  "vass-core",
  "vass-evaluator",
- "vass-io",
+ "vass-parser",
+ "vass-transpiler",
 ]
 
 [[package]]
@@ -1026,6 +1024,7 @@ name = "vass-transpiler"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
+ "serde_json",
  "thiserror",
  "vass-core",
 ]

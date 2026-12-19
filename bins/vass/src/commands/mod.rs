@@ -12,7 +12,6 @@ pub mod init;
 pub mod lint;
 pub mod list;
 pub mod lsp;
-pub mod plugin;
 pub mod repl;
 pub mod stats;
 pub mod version;

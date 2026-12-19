@@ -1,4 +1,4 @@
-name: Benchmarks
+name: Benchmark Regression
 
 on:
   workflow_dispatch:
@@ -8,16 +8,75 @@ on:
       - "crates/vass-*/src/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - ".github/workflows/benchmark.yml"
 
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: never
+  MAX_REGRESSION_PERCENT: "25"
+
 jobs:
-  compile:
+  regression:
+    name: Same-runner baseline comparison
     runs-on: ubuntu-latest
+    env:
+      BASE_REF: ${{ github.event.pull_request.base.sha || format('origin/{0}', github.event.repository.default_branch) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
-      - run: cargo bench --package vass-bench --no-run
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+
+      - name: Test benchmark regression checker
+        run: node --test bench/scripts/check-regression.test.cjs
+
+      - name: Resolve base revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse --verify "${BASE_REF}^{commit}"
+
+      - name: Measure base revision with candidate benchmark harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_DIR="$RUNNER_TEMP/vass-benchmark-base"
+          BASE_LOG="$RUNNER_TEMP/vass-benchmark-base.log"
+          git worktree add --detach "$BASE_DIR" "$BASE_REF"
+
+          # Run the same benchmark harness against the base source so the
+          # comparison is not affected by changes to the measurement code.
+          rm -rf "$BASE_DIR/bench"
+          cp -a "$GITHUB_WORKSPACE/bench" "$BASE_DIR/bench"
+
+          (
+            cd "$BASE_DIR"
+            cargo bench --locked --package vass-bench
+          ) 2>&1 | tee "$BASE_LOG"
+
+          grep -q '^VASS_BENCH_RESULT ' "$BASE_LOG"
+          grep '^VASS_BENCH_RESULT ' "$BASE_LOG" > "$RUNNER_TEMP/vass-benchmark-base.results"
+
+      - name: Measure candidate revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo bench --locked --package vass-bench 2>&1 | tee "$RUNNER_TEMP/vass-benchmark-candidate.log"
+          grep -q '^VASS_BENCH_RESULT ' "$RUNNER_TEMP/vass-benchmark-candidate.log"
+          grep '^VASS_BENCH_RESULT ' "$RUNNER_TEMP/vass-benchmark-candidate.log" > "$RUNNER_TEMP/vass-benchmark-candidate.results"
+
+      - name: Enforce benchmark regression budget
+        run: |
+          node bench/scripts/check-regression.cjs \
+            "$RUNNER_TEMP/vass-benchmark-base.results" \
+            "$RUNNER_TEMP/vass-benchmark-candidate.results"

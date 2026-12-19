@@ -9,7 +9,7 @@ mod commands;
 
 /// VASS - A modern CSS preprocessor
 #[derive(Parser, Debug)]
-#[command(name = "vass")]
+#[command(name = "vass", bin_name = "vass")]
 #[command(author, version, about, long_about = None)]
 struct Cli {
   #[command(subcommand)]
@@ -47,8 +47,6 @@ enum Commands {
   Repl(commands::repl::Args),
   /// Initialize a new VASS project
   Init(commands::init::Args),
-  /// Manage plugins
-  Plugin(commands::plugin::Args),
   /// Diagnose the VASS installation
   Doctor(commands::doctor::Args),
   /// Generate shell completions
@@ -98,7 +96,6 @@ async fn main() -> anyhow::Result<()> {
     Commands::Lsp(args) => commands::lsp::run(args).await,
     Commands::Repl(args) => commands::repl::run(args).await,
     Commands::Init(args) => commands::init::run(args).await,
-    Commands::Plugin(args) => commands::plugin::run(args).await,
     Commands::Doctor(args) => commands::doctor::run(args).await,
     Commands::Completions(args) => commands::completions::run(args, Cli::command()),
     Commands::Version(args) => commands::version::run(args).await,
