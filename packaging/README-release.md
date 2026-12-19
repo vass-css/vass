@@ -172,7 +172,7 @@ The npm package name's registry ownership and publication status are not verifie
 
 ## Current native package matrix (release pipeline update)
 
-Windows MSI files are generated exclusively by the pinned WiX Toolset CLI v7.0.1. The Windows build accepts the WiX v7 OSMF EULA directly for that invocation with `-acceptEula wix7`; no nFPM MSI or WiX alternative MSI builder is used. The WiX CLI is installed as the pinned .NET tool `wix` 7.0.1 (requires .NET 8). nFPM remains limited to Linux musl package generation.
+Windows MSI files are generated exclusively by the pinned WiX Toolset CLI v7.0.1. The Windows build accepts the WiX v7 OSMF EULA directly for that invocation with `-acceptEula wix7`; no nFPM MSI or WiX alternative MSI builder is used. The WiX CLI is installed as the pinned .NET tool `wix` 7.0.1. Because that CLI targets .NET 8, CI runs it on the supported .NET 10 runtime with `DOTNET_ROLL_FORWARD=Major`; .NET 8 itself is not installed or used. nFPM remains limited to Linux musl package generation.
 
 The current packaging workflow is being extended to build native packages from the Rust workspace on matching GitHub-hosted operating-system and architecture runners.
 
