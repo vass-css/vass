@@ -32,7 +32,8 @@ jobs:
           node --check packaging/npm/bin/vass.js
           node --check packaging/npm/scripts/postinstall.js
           node --test packaging/npm/scripts/postinstall.test.js
-          npm --prefix packaging/npm pack --dry-run
+          cd packaging/npm
+          npm pack --dry-run
       - name: Validate release tag matches package version
         if: startsWith(github.ref, 'refs/tags/v')
         run: node packaging/npm/scripts/check-version.js "$GITHUB_REF_NAME"
