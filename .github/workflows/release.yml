@@ -142,12 +142,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          BINARY="target/${{ matrix.target }}/release/vass"
+          "$BINARY" --version
           mkdir -p dist/stage
-          install -m 0755 "target/${{ matrix.target }}/release/vass" dist/stage/vass
+          install -m 0755 "$BINARY" dist/stage/vass
           install -m 0644 README.md LICENSE dist/stage/
-          cp "target/${{ matrix.target }}/release/vass" "dist/vass-${{ matrix.target }}"
+          cp "$BINARY" "dist/vass-${{ matrix.target }}"
           tar -C dist/stage -czf "dist/vass-$VASS_VERSION-linux-${{ matrix.arch }}-gnu.tar.gz" .
           rm -rf dist/stage
+          PORTABLE_DIR="$RUNNER_TEMP/vass-portable-gnu"
+          mkdir -p "$PORTABLE_DIR"
+          tar -xzf "dist/vass-$VASS_VERSION-linux-${{ matrix.arch }}-gnu.tar.gz" -C "$PORTABLE_DIR"
+          "$PORTABLE_DIR/vass" --version
+          test -s "dist/vass-${{ matrix.target }}"
           (cd dist && sha256sum vass-* > "SHA256SUMS-linux-${{ matrix.arch }}-gnu.txt")
 
       - name: Build and install-test macOS PKG and DMG
