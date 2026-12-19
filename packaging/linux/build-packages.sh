@@ -23,8 +23,16 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
   exit 2
 fi
 case "$ARCH" in
-  amd64|arm64) ;;
-  *) echo "unsupported package architecture: $ARCH" >&2; exit 2 ;;
+  amd64)
+    TARGET_TRIPLE="x86_64-unknown-linux-musl"
+    ;;
+  arm64)
+    TARGET_TRIPLE="aarch64-unknown-linux-musl"
+    ;;
+  *)
+    echo "unsupported package architecture: $ARCH" >&2
+    exit 2
+    ;;
 esac
 command -v nfpm >/dev/null || { echo "nfpm is required (v2.49.0 in CI)" >&2; exit 2; }
 
@@ -33,6 +41,7 @@ trap 'rm -rf "$STAGE"' EXIT
 install -m 0755 "$BINARY" "$STAGE/vass"
 install -m 0644 "$REPO_ROOT/README.md" "$STAGE/README.md"
 install -m 0644 "$REPO_ROOT/LICENSE" "$STAGE/LICENSE"
+install -m 0755 "$BINARY" "$OUT/vass-$TARGET_TRIPLE"
 
 (
   cd "$STAGE"
