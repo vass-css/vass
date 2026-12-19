@@ -151,15 +151,32 @@ if ($pathAfterExeRemove.Contains($exeInstallDir, [StringComparison]::OrdinalIgno
 }
 
 # Verify WiX MSI install, CLI execution, system PATH registration and complete uninstall.
+# Pass the public INSTALLFOLDER directory property explicitly so the test and MSI use the same deterministic location.
+$msiInstallDir = Join-Path $env:ProgramFiles "VASS"
+$installedMsiExe = Join-Path $msiInstallDir "vass.exe"
 $installLog = Join-Path $env:RUNNER_TEMP "vass-wix-msi-install.log"
-& msiexec.exe /i $msi /qn /norestart /l*v $installLog
+& msiexec.exe /i $msi "INSTALLFOLDER=$msiInstallDir" /qn /norestart /l*v $installLog
 $msiInstallExitCode = $LASTEXITCODE
 if ($msiInstallExitCode -notin @(0, 3010)) {
+    if (Test-Path -LiteralPath $installLog) {
+        Get-Content -LiteralPath $installLog -Tail 120
+    }
     throw "WiX MSI install failed: $msiInstallExitCode. See $installLog"
 }
 
-$installedMsiExe = Join-Path $env:ProgramFiles "VASS\vass.exe"
 if (-not (Test-Path -LiteralPath $installedMsiExe -PathType Leaf)) {
+    Write-Output "WiX MSI install returned $msiInstallExitCode but the expected file is absent."
+    Write-Output "INSTALLFOLDER requested: $msiInstallDir"
+    $programFilesX86ForDiagnostic = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
+    foreach ($candidateRoot in @($env:ProgramFiles, $programFilesX86ForDiagnostic, $env:ProgramW6432)) {
+        if ($candidateRoot -and (Test-Path -LiteralPath (Join-Path $candidateRoot "VASS"))) {
+            Get-ChildItem -LiteralPath (Join-Path $candidateRoot "VASS") -Force | Format-Table FullName, Length
+        }
+    }
+    if (Test-Path -LiteralPath $installLog) {
+        Write-Output "===== WiX MSI verbose installation log (tail) ====="
+        Get-Content -LiteralPath $installLog -Tail 160
+    }
     throw "WiX MSI did not install vass.exe: $installedMsiExe"
 }
 & $installedMsiExe --version
@@ -167,7 +184,6 @@ if ($LASTEXITCODE -ne 0) {
     throw "WiX MSI-installed binary did not return success for --version."
 }
 $pathAfterMsiInstall = (Get-ItemProperty -Path $systemPathKey -Name Path).Path
-$msiInstallDir = Split-Path -Parent $installedMsiExe
 if (-not $pathAfterMsiInstall.Contains($msiInstallDir, [StringComparison]::OrdinalIgnoreCase)) {
     throw "WiX MSI did not add VASS to the system PATH."
 }
