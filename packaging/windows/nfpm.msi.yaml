@@ -1,0 +1,36 @@
+name: vass
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: VASS Contributors
+description: VASS CSS preprocessor command-line application
+homepage: https://github.com/vass-css/vass
+license: Apache-2.0
+
+contents:
+  - src: ./vass.exe
+    dst: /Program Files/VASS/vass.exe
+    file_info:
+      mode: 0755
+  - src: ./README.md
+    dst: /Program Files/VASS/README.md
+    file_info:
+      mode: 0644
+  - src: ./LICENSE
+    dst: /Program Files/VASS/LICENSE
+    type: license
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: ./postinstall.ps1
+  preremove: ./preremove.ps1
+
+msi:
+  arch: ${MSI_ARCH}
+  product_name: VASS
+  manufacturer: VASS Contributors
+  install_dir: VASS
+  upgrade_code: "{A45A4C27-CA7E-4E51-93A2-4D9A0D6B6A11}"
+  minimal_ui: true
+  upgrade:
+    allow_downgrades: false
