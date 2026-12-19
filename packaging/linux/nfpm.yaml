@@ -1,0 +1,20 @@
+name: vass
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: devel
+priority: optional
+maintainer: VASS Contributors
+description: VASS is a Rust-powered CSS preprocessor for .vass and .vcss stylesheets.
+homepage: https://github.com/vass-css/vass
+license: Apache-2.0
+contents:
+  - src: ./vass
+    dst: /usr/bin/vass
+    file_info:
+      mode: 0755
+  - src: ./LICENSE
+    dst: /usr/share/licenses/vass/LICENSE
+    type: license
+  - src: ./README.md
+    dst: /usr/share/doc/vass/README.md
