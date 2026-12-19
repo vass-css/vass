@@ -71,6 +71,17 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     anyhow::bail!("File not found: {}", input.display());
   }
 
+  // Register process-shutdown handlers before emitting output or compiling.
+  // The CLI's watch test sends SIGINT as soon as it observes the initial
+  // compile message, so lazy registration inside the loop can miss that signal.
+  // Keeping these streams alive also ensures repeated polling never drops them.
+  #[cfg(unix)]
+  let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
+  #[cfg(windows)]
+  let mut ctrl_c = tokio::signal::windows::ctrl_c()?;
+  #[cfg(windows)]
+  let mut ctrl_break = tokio::signal::windows::ctrl_break()?;
+
   println!(
     "Watching {} -> {}  (Ctrl+C to stop)",
     input.display(),
@@ -103,22 +114,19 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
   let mut last = FileStamp::of(&input).expect("input exists, checked above");
 
-  // CTRL+C remains supported everywhere. Windows also listens for
-  // CTRL+BREAK so callers that use a dedicated process group can stop
-  // this watcher without sending a console-wide CTRL+C event.
-  #[cfg(windows)]
-  let mut ctrl_break = tokio::signal::windows::ctrl_break()?;
-
+  // CTRL+C is registered above on every supported platform. Windows also
+  // listens for CTRL+BREAK so callers using a dedicated process group can
+  // stop this watcher without sending a console-wide CTRL+C event.
   loop {
     #[cfg(windows)]
     let shutdown_signal = async {
       tokio::select! {
-        _ = tokio::signal::ctrl_c() => {},
+        _ = ctrl_c.recv() => {},
         _ = ctrl_break.recv() => {},
       }
     };
-    #[cfg(not(windows))]
-    let shutdown_signal = tokio::signal::ctrl_c();
+    #[cfg(unix)]
+    let shutdown_signal = interrupt.recv();
 
     tokio::select! {
       _ = tokio::time::sleep(tick) => {}
