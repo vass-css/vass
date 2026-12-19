@@ -12,7 +12,7 @@
     <MajorUpgrade DowngradeErrorMessage="A newer version of VASS is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
-    <StandardDirectory Id="ProgramFiles64Folder">
+    <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="VASS" />
     </StandardDirectory>
 
