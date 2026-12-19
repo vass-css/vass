@@ -1,44 +1,57 @@
 #!/usr/bin/env bash
+# Build a universal macOS installer from a universal (x86_64 + arm64) VASS binary.
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-  echo "usage: $0 <macos-binary> <version> <output-directory>" >&2
+  echo "usage: $0 <universal-macos-binary> <version> <output-directory>" >&2
   exit 2
 fi
 
 BINARY="$(realpath "$1")"
 VERSION="$2"
 OUT="$(mkdir -p "$3" && cd "$3" && pwd)"
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+
 [[ -x "$BINARY" ]] || { echo "missing executable: $BINARY" >&2; exit 2; }
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || {
-  echo "invalid version: $VERSION" >&2; exit 2;
+  echo "invalid version: $VERSION" >&2
+  exit 2
 }
 command -v pkgbuild >/dev/null
 command -v hdiutil >/dev/null
+command -v lipo >/dev/null
+
+ARCHS="$(lipo -archs "$BINARY")"
+[[ "$ARCHS" == *x86_64* && "$ARCHS" == *arm64* ]] || {
+  echo "expected a universal x86_64 + arm64 binary; found: $ARCHS" >&2
+  exit 2
+}
 
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
+
 PAYLOAD="$ROOT/payload"
 install -D -m 0755 "$BINARY" "$PAYLOAD/usr/local/bin/vass"
-install -D -m 0644 README.md "$PAYLOAD/usr/local/share/doc/vass/README.md"
-install -D -m 0644 LICENSE "$PAYLOAD/usr/local/share/doc/vass/LICENSE"
+install -D -m 0644 "$REPO_ROOT/README.md" "$PAYLOAD/usr/local/share/doc/vass/README.md"
+install -D -m 0644 "$REPO_ROOT/LICENSE" "$PAYLOAD/usr/local/share/doc/vass/LICENSE"
 
 pkgbuild \
   --root "$PAYLOAD" \
   --identifier "org.vass-css.vass" \
   --version "$VERSION" \
   --install-location "/" \
-  "$OUT/VASS-$VERSION-macos.pkg"
+  "$OUT/VASS-$VERSION-macos-universal.pkg"
 
 DMGROOT="$ROOT/dmg"
 mkdir -p "$DMGROOT"
 install -m 0755 "$BINARY" "$DMGROOT/vass"
-cp README.md LICENSE "$DMGROOT/"
+cp "$REPO_ROOT/README.md" "$REPO_ROOT/LICENSE" "$DMGROOT/"
 hdiutil create -volname "VASS $VERSION" -srcfolder "$DMGROOT" \
-  -ov -format UDZO "$OUT/VASS-$VERSION-macos.dmg"
+  -ov -format UDZO "$OUT/VASS-$VERSION-macos-universal.dmg"
 
 (
   cd "$OUT"
-  shasum -a 256 "VASS-$VERSION-macos.pkg" "VASS-$VERSION-macos.dmg" \
-    > "VASS-$VERSION-macos.packages.sha256"
+  shasum -a 256 "VASS-$VERSION-macos-universal.pkg" \
+    "VASS-$VERSION-macos-universal.dmg" > "SHA256SUMS-macos-universal.txt"
 )
+echo "PASS: universal macOS PKG and DMG created in $OUT"
