@@ -5,6 +5,7 @@
     Manufacturer="VASS Contributors"
     Version="$(var.VassVersion)"
     UpgradeCode="A45A4C27-CA7E-4E51-93A2-4D9A0D6B6A11"
+    Platform="$(var.VassPlatform)"
     Scope="perMachine">
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of VASS is already installed." />
@@ -14,6 +15,14 @@
       <Directory Id="INSTALLFOLDER" Name="VASS">
         <Component Id="VassExecutable" Guid="*">
           <File Id="VassExe" Source="$(var.VassBinary)" KeyPath="yes" />
+          <Environment
+            Id="VassPath"
+            Name="PATH"
+            Value="[INSTALLFOLDER]"
+            Part="last"
+            Action="set"
+            System="yes"
+            Permanent="no" />
         </Component>
       </Directory>
     </StandardDirectory>
