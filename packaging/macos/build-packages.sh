@@ -21,11 +21,21 @@ command -v pkgbuild >/dev/null
 command -v hdiutil >/dev/null
 ARCH="$(uname -m)"
 case "$ARCH" in
-  x86_64) ARCH_LABEL="x64" ;;
-  arm64) ARCH_LABEL="arm64" ;;
-  *) echo "unsupported macOS architecture: $ARCH" >&2; exit 2 ;;
+  x86_64)
+    ARCH_LABEL="x64"
+    TARGET_TRIPLE="x86_64-apple-darwin"
+    ;;
+  arm64)
+    ARCH_LABEL="arm64"
+    TARGET_TRIPLE="aarch64-apple-darwin"
+    ;;
+  *)
+    echo "unsupported macOS architecture: $ARCH" >&2
+    exit 2
+    ;;
 esac
 "$BINARY" --version >/dev/null
+install -m 0755 "$BINARY" "$OUT/vass-$TARGET_TRIPLE"
 
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
