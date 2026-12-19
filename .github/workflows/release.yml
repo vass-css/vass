@@ -155,7 +155,10 @@ jobs:
           sudo installer -pkg "dist/VASS-$VASS_VERSION-macos-${{ matrix.arch }}.pkg" -target /
           /usr/local/bin/vass --version
           sudo rm -f /usr/local/bin/vass
+          sudo rm -rf /usr/local/share/doc/vass
           sudo pkgutil --forget org.vass-css.vass >/dev/null || true
+          test ! -e /usr/local/bin/vass
+          test ! -e /usr/local/share/doc/vass
           MOUNT="$(mktemp -d)"
           hdiutil attach "dist/VASS-$VASS_VERSION-macos-${{ matrix.arch }}.dmg" \
             -nobrowse -quiet -mountpoint "$MOUNT"
