@@ -31,9 +31,10 @@ ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 
 PAYLOAD="$ROOT/payload"
-install -D -m 0755 "$BINARY" "$PAYLOAD/usr/local/bin/vass"
-install -D -m 0644 "$REPO_ROOT/README.md" "$PAYLOAD/usr/local/share/doc/vass/README.md"
-install -D -m 0644 "$REPO_ROOT/LICENSE" "$PAYLOAD/usr/local/share/doc/vass/LICENSE"
+mkdir -p "$PAYLOAD/usr/local/bin" "$PAYLOAD/usr/local/share/doc/vass"
+install -m 0755 "$BINARY" "$PAYLOAD/usr/local/bin/vass"
+install -m 0644 "$REPO_ROOT/README.md" "$PAYLOAD/usr/local/share/doc/vass/README.md"
+install -m 0644 "$REPO_ROOT/LICENSE" "$PAYLOAD/usr/local/share/doc/vass/LICENSE"
 
 pkgbuild \
   --root "$PAYLOAD" \
