@@ -967,7 +967,6 @@ name = "vass-evaluator"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
- "thiserror",
  "vass-core",
  "vass-parser",
  "vass-transpiler",
