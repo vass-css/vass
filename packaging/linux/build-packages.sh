@@ -61,7 +61,6 @@ tar -tzf "$OUT/vass-$VERSION-linux-$ARCH.tar.gz" >/dev/null
 
 (
   cd "$OUT"
-  find . -maxdepth 1 -type f -printf '%f\n' | sort > package-files.txt
   find . -maxdepth 1 -type f ! -name "SHA256SUMS-*.txt" -print0 |
     sort -z |
     xargs -0 sha256sum > "SHA256SUMS-linux-$ARCH.txt"
