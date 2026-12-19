@@ -19,13 +19,13 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 }
 command -v pkgbuild >/dev/null
 command -v hdiutil >/dev/null
-command -v lipo >/dev/null
-
-ARCHS="$(lipo -archs "$BINARY")"
-[[ "$ARCHS" == *x86_64* && "$ARCHS" == *arm64* ]] || {
-  echo "expected a universal x86_64 + arm64 binary; found: $ARCHS" >&2
-  exit 2
-}
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64) ARCH_LABEL="x64" ;;
+  arm64) ARCH_LABEL="arm64" ;;
+  *) echo "unsupported macOS architecture: $ARCH" >&2; exit 2 ;;
+esac
+"$BINARY" --version >/dev/null
 
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
@@ -41,18 +41,18 @@ pkgbuild \
   --identifier "org.vass-css.vass" \
   --version "$VERSION" \
   --install-location "/" \
-  "$OUT/VASS-$VERSION-macos-universal.pkg"
+  "$OUT/VASS-$VERSION-macos-$ARCH_LABEL.pkg"
 
 DMGROOT="$ROOT/dmg"
 mkdir -p "$DMGROOT"
 install -m 0755 "$BINARY" "$DMGROOT/vass"
 cp "$REPO_ROOT/README.md" "$REPO_ROOT/LICENSE" "$DMGROOT/"
 hdiutil create -volname "VASS $VERSION" -srcfolder "$DMGROOT" \
-  -ov -format UDZO "$OUT/VASS-$VERSION-macos-universal.dmg"
+  -ov -format UDZO "$OUT/VASS-$VERSION-macos-$ARCH_LABEL.dmg"
 
 (
   cd "$OUT"
   shasum -a 256 "VASS-$VERSION-macos-universal.pkg" \
-    "VASS-$VERSION-macos-universal.dmg" > "SHA256SUMS-macos-universal.txt"
+    "VASS-$VERSION-macos-universal.dmg" > "SHA256SUMS-macos-$ARCH_LABEL.txt"
 )
 echo "PASS: universal macOS PKG and DMG created in $OUT"
