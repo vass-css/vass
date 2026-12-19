@@ -95,8 +95,8 @@ jobs:
           fi
           echo "VASS_VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Setup Go for nFPM (Linux musl and Windows MSI)
-        if: (matrix.family == 'linux' && matrix.musl) || matrix.family == 'windows'
+      - name: Setup Go for nFPM (Linux musl packages only)
+        if: matrix.family == 'linux' && matrix.musl
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.27.x"
@@ -179,7 +179,7 @@ jobs:
           hdiutil detach "$MOUNT" -quiet
           rmdir "$MOUNT"
 
-      - name: Build and install-test Windows EXE and MSI
+      - name: Build and install-test Windows EXE (Inno Setup) and MSI (WiX)
         if: matrix.family == 'windows'
         shell: pwsh
         run: ./packaging/windows/build-and-test.ps1 -BinaryPath "target/${{ matrix.target }}/release/vass.exe" -Version "$env:VASS_VERSION" -Architecture "${{ matrix.arch }}" -OutputDirectory "dist"
