@@ -151,7 +151,6 @@ if ($pathAfterExeRemove.Contains($exeInstallDir, [StringComparison]::OrdinalIgno
 }
 
 # Verify WiX MSI install, CLI execution, system PATH registration and complete uninstall.
-# Pass the public INSTALLFOLDER directory property explicitly so the test and MSI use the same deterministic location.
 $msiInstallDir = Join-Path $env:ProgramFiles "VASS"
 $installedMsiExe = Join-Path $msiInstallDir "vass.exe"
 $installLog = Join-Path $env:RUNNER_TEMP "vass-wix-msi-install.log"
@@ -202,14 +201,36 @@ if (-not $pathAfterMsiInstall.Contains($msiInstallDir, [StringComparison]::Ordin
     throw "WiX MSI did not add VASS to the system PATH."
 }
 
+$runningVass = @(Get-Process -Name "vass" -ErrorAction SilentlyContinue)
+if ($runningVass.Count -gt 0) {
+    $processIds = ($runningVass | ForEach-Object { $_.Id }) -join ", "
+    throw "VASS CLI process is still running before MSI uninstall. Process IDs: $processIds"
+}
+
 $removeLog = Join-Path $env:RUNNER_TEMP "vass-wix-msi-remove.log"
-& msiexec.exe /x $msi /qn /norestart /l*v $removeLog
-$msiRemoveExitCode = $LASTEXITCODE
+if (Test-Path -LiteralPath $removeLog) {
+    Remove-Item -LiteralPath $removeLog -Force
+}
+$quotedRemoveLog = '"' + $removeLog.Replace('"', '""') + '"'
+$removeArguments = "/x $quotedMsi /qn /norestart /L*V! $quotedRemoveLog"
+$msiRemoveProcess = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\\msiexec.exe") -ArgumentList $removeArguments -Wait -PassThru -WindowStyle Hidden
+$msiRemoveExitCode = $msiRemoveProcess.ExitCode
 if ($msiRemoveExitCode -notin @(0, 3010)) {
+    if (Test-Path -LiteralPath $removeLog) {
+        Write-Output "===== Windows Installer uninstall log (tail) ====="
+        Get-Content -LiteralPath $removeLog -Tail 240
+    }
     throw "WiX MSI uninstall failed: $msiRemoveExitCode. See $removeLog"
 }
-if (Test-Path -LiteralPath $installedMsiExe) {
-    throw "WiX MSI uninstall left vass.exe behind."
+if (-not (Test-Path -LiteralPath $removeLog -PathType Leaf)) {
+    throw "Windows Installer returned $msiRemoveExitCode but did not create the requested uninstall log: $removeLog"
+}
+if (Test-Path -LiteralPath $installedMsiExe -PathType Leaf) {
+    Write-Output "WiX MSI uninstall returned $msiRemoveExitCode but vass.exe remains."
+    Get-Item -LiteralPath $installedMsiExe | Format-List FullName, Length, LastWriteTime, Attributes
+    Write-Output "===== Windows Installer uninstall log (tail) ====="
+    Get-Content -LiteralPath $removeLog -Tail 300
+    throw "WiX MSI uninstall left vass.exe behind: $installedMsiExe"
 }
 $pathAfterMsiRemove = (Get-ItemProperty -Path $systemPathKey -Name Path).Path
 if ($pathAfterMsiRemove.Contains($msiInstallDir, [StringComparison]::OrdinalIgnoreCase)) {
