@@ -206,6 +206,60 @@ test("selects the Windows executable name", async (t) => {
   assert.deepEqual(await fs.readFile(result.binaryPath), binary);
 });
 
+
+for (const scenario of [
+  {
+    name: "Linux ARM64 glibc",
+    platform: "linux",
+    arch: "arm64",
+    targetKey: "linux-arm64-gnu",
+    assetName: "vass-aarch64-unknown-linux-gnu",
+    report: { getReport: () => ({ header: { glibcVersionRuntime: "2.39" } }) },
+  },
+  {
+    name: "Linux ARM64 musl",
+    platform: "linux",
+    arch: "arm64",
+    targetKey: "linux-arm64-musl",
+    assetName: "vass-aarch64-unknown-linux-musl",
+    report: { getReport: () => ({ header: {} }) },
+  },
+  {
+    name: "Windows ARM64",
+    platform: "win32",
+    arch: "arm64",
+    targetKey: "win32-arm64",
+    assetName: "vass-aarch64-pc-windows-msvc.exe",
+  },
+]) {
+  test("selects and verifies " + scenario.name + " release binary", async (t) => {
+    const installRoot = await fs.mkdtemp(path.join(os.tmpdir(), "vass-postinstall-arm64-"));
+    t.after(() => fs.rm(installRoot, { recursive: true, force: true }));
+
+    const binary = Buffer.from("test VASS " + scenario.name + " executable");
+    const manifest = Buffer.from(sha256(binary) + "  " + scenario.assetName + "\\n");
+    const fetchImplementation = async (url) => {
+      if (String(url).endsWith("/SHA256SUMS.txt")) return makeResponse(manifest);
+      if (String(url).endsWith("/" + scenario.assetName)) return makeResponse(binary);
+      throw new Error("Unexpected test URL: " + url);
+    };
+
+    const result = await install({
+      platform: scenario.platform,
+      arch: scenario.arch,
+      version: "1.0.0",
+      installRoot,
+      report: scenario.report,
+      fetchImplementation,
+    });
+
+    assert.equal(result.targetKey, scenario.targetKey);
+    assert.equal(result.assetName, scenario.assetName);
+    assert.equal(result.actualChecksum, sha256(binary));
+    assert.deepEqual(await fs.readFile(result.binaryPath), binary);
+  });
+}
+
 test("refuses an invalid checksum without leaving a partial vendor binary", async (t) => {
   const installRoot = await fs.mkdtemp(path.join(os.tmpdir(), "vass-postinstall-bad-hash-"));
   t.after(() => fs.rm(installRoot, { recursive: true, force: true }));
