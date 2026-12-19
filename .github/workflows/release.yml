@@ -27,7 +27,8 @@ jobs:
           node --check packaging/npm/bin/vass.js
           node --check packaging/npm/scripts/postinstall.js
           node --test packaging/npm/scripts/postinstall.test.js
-          npm pack --dry-run --prefix packaging/npm
+          cd packaging/npm
+          npm pack --dry-run
       - name: Validate shell scripts
         run: |
           bash -n packaging/linux/build-packages.sh
