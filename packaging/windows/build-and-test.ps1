@@ -52,6 +52,9 @@ $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
 if (-not $dotnet) {
     throw ".NET SDK is required to install the pinned WiX CLI."
 }
+# WiX 7.0.1 targets .NET 8; run its framework-dependent CLI on the supported .NET 10 runtime.
+# The .NET 8 runtime reached end of support on 2026-11-10.
+$env:DOTNET_ROLL_FORWARD = "Major"
 $wixToolDirectory = Join-Path $env:RUNNER_TEMP "wix-cli-7.0.1"
 if (Test-Path -LiteralPath $wixToolDirectory) {
     Remove-Item -LiteralPath $wixToolDirectory -Recurse -Force
