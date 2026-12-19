@@ -237,7 +237,7 @@ for (const scenario of [
     t.after(() => fs.rm(installRoot, { recursive: true, force: true }));
 
     const binary = Buffer.from("test VASS " + scenario.name + " executable");
-    const manifest = Buffer.from(sha256(binary) + "  " + scenario.assetName + "\\n");
+    const manifest = Buffer.from(sha256(binary) + "  " + scenario.assetName + "\n");
     const fetchImplementation = async (url) => {
       if (String(url).endsWith("/SHA256SUMS.txt")) return makeResponse(manifest);
       if (String(url).endsWith("/" + scenario.assetName)) return makeResponse(binary);
