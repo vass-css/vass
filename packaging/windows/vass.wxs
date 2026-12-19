@@ -28,6 +28,11 @@
           Id="VassExecutableFile"
           Source="$(var.SourceDir)/vass.exe"
           KeyPath="yes" />
+        <!-- Explicit uninstall cleanup for the primary executable. -->
+        <RemoveFile
+          Id="RemoveVassExecutableOnUninstall"
+          Name="vass.exe"
+          On="uninstall" />
         <Environment
           Id="VassSystemPath"
           Name="PATH"
