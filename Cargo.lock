@@ -905,13 +905,8 @@ dependencies = [
 name = "vass-core"
 version = "1.0.0"
 dependencies = [
- "bitflags",
- "hashbrown 0.14.5",
- "indexmap",
  "serde",
  "smallvec",
- "smartstring",
- "thiserror",
 ]
 
 [[package]]
@@ -946,7 +941,6 @@ dependencies = [
  "pretty_assertions",
  "thiserror",
  "vass-core",
- "vass-parser",
 ]
 
 [[package]]
@@ -957,9 +951,6 @@ dependencies = [
  "pretty_assertions",
  "tempfile",
  "thiserror",
- "tokio",
- "tracing",
- "vass-core",
 ]
 
 [[package]]
@@ -967,10 +958,8 @@ name = "vass-linter"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
- "serde",
  "thiserror",
  "vass-core",
- "vass-parser",
 ]
 
 [[package]]
@@ -978,7 +967,6 @@ name = "vass-lsp"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
- "serde",
  "serde_json",
  "tempfile",
  "thiserror",
@@ -1003,7 +991,6 @@ version = "1.0.0"
 dependencies = [
  "pretty_assertions",
  "thiserror",
- "tracing",
  "vass-core",
 ]
 
@@ -1012,11 +999,9 @@ name = "vass-plugins"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
- "serde",
  "thiserror",
  "tracing",
  "vass-core",
- "vass-evaluator",
 ]
 
 [[package]]
@@ -1036,7 +1021,6 @@ dependencies = [
  "console_error_panic_hook",
  "js-sys",
  "serde",
- "serde-wasm-bindgen",
  "vass-core",
  "vass-evaluator",
  "vass-parser",
