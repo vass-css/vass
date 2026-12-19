@@ -44,10 +44,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4.0", features = ["derive"] }
 clap_complete = "4.0"
 indexmap = "2.0"
-hashbrown = "0.14"
 smallvec = "1.11"
-smartstring = "1.0"
-bitflags = "2.4"
 parking_lot = "0.12"
 
 pretty_assertions = "1.4"
