@@ -174,7 +174,7 @@ The current packaging workflow is being extended to build native packages from t
 
 | Operating system | Native targets | Output formats |
 | --- | --- | --- |
-| Linux | x86_64 and aarch64; GNU and musl binaries | `.deb`, `.rpm`, `.apk`, Arch Linux package, OpenWrt `.ipk`, portable `.tar.gz` |
+| Linux | x86_64 and aarch64; GNU and musl binaries | `.deb`, `.rpm`, `.apk`, Arch Linux package, portable `.tar.gz` |
 | Windows | x86_64 and aarch64 MSVC | Inno Setup `.exe`, nFPM `.msi`, portable `.zip`, standalone CLI binary |
 | macOS | Intel x86_64 and Apple Silicon aarch64 | `.pkg`, `.dmg`, standalone CLI binary |
 
@@ -189,7 +189,7 @@ The npm postinstall downloader selects the matching standalone CLI binary for Li
 
 ### Verification boundaries
 
-The Linux DEB/RPM/APK and portable archive paths, Windows EXE/MSI paths, and macOS PKG/DMG paths are configured for native install/run/remove or mount/run smoke tests. Arch Linux and OpenWrt IPK packages are generated and structurally checked; package-manager installation on those distributions is not claimed until separately tested.
+The Linux DEB/RPM/APK and portable archive paths, Windows EXE/MSI paths, and macOS PKG/DMG paths are configured for native install/run/remove or mount/run smoke tests. Arch Linux packages are generated and structurally checked; pacman installation is not claimed until separately tested.
 
 The supported operating systems are limited to Linux, Windows, and macOS. No other operating-system targets are built or published by this workflow. Authenticode signing and macOS notarization are also separate release requirements; SHA-256 checksums and Sigstore provenance do not replace operating-system code signing.
 
