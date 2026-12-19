@@ -143,12 +143,16 @@ The npm package source is in `packaging/npm`. It is named `vass-css`, declares N
 
 At installation, the package selects only one of these release binaries:
 
-| npm platform | Rust target                | Release asset                     |
-| ------------ | -------------------------- | --------------------------------- |
-| Linux x64    | `x86_64-unknown-linux-gnu` | `vass-x86_64-unknown-linux-gnu`   |
-| macOS x64    | `x86_64-apple-darwin`      | `vass-x86_64-apple-darwin`        |
-| macOS arm64  | `aarch64-apple-darwin`     | `vass-aarch64-apple-darwin`       |
-| Windows x64  | `x86_64-pc-windows-msvc`   | `vass-x86_64-pc-windows-msvc.exe` |
+| npm platform | Rust target | Release asset |
+| ------------ | ----------- | ------------- |
+| Linux x64 (glibc) | `x86_64-unknown-linux-gnu` | `vass-x86_64-unknown-linux-gnu` |
+| Linux x64 (musl) | `x86_64-unknown-linux-musl` | `vass-x86_64-unknown-linux-musl` |
+| Linux ARM64 (glibc) | `aarch64-unknown-linux-gnu` | `vass-aarch64-unknown-linux-gnu` |
+| Linux ARM64 (musl) | `aarch64-unknown-linux-musl` | `vass-aarch64-unknown-linux-musl` |
+| macOS x64 | `x86_64-apple-darwin` | `vass-x86_64-apple-darwin` |
+| macOS ARM64 | `aarch64-apple-darwin` | `vass-aarch64-apple-darwin` |
+| Windows x64 | `x86_64-pc-windows-msvc` | `vass-x86_64-pc-windows-msvc.exe` |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | `vass-aarch64-pc-windows-msvc.exe` |
 
 The installer downloads only the matching raw binary and `SHA256SUMS.txt` from the fixed GitHub release URL, follows HTTPS redirects only to its allowlisted GitHub asset hosts, and verifies the digest before installing the executable. It does not execute the binary during installation. Unsupported platforms, download failures, malformed manifests, and checksum mismatches stop installation with an error.
 
