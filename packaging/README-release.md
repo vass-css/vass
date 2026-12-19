@@ -164,3 +164,31 @@ cd packaging/npm && npm pack --dry-run
 ```
 
 The npm package name's registry ownership and publication status are not verified by this repository. Do not infer either from the package metadata or release workflow.
+
+
+## Current native package matrix (release pipeline update)
+
+The current packaging workflow is being extended to build native packages from the Rust workspace on matching GitHub-hosted operating-system and architecture runners.
+
+| Operating system | Native targets | Output formats |
+| --- | --- | --- |
+| Linux | x86_64 and aarch64; GNU and musl binaries | `.deb`, `.rpm`, `.apk`, Arch Linux package, OpenWrt `.ipk`, portable `.tar.gz` |
+| Windows | x86_64 and aarch64 MSVC | Inno Setup `.exe`, WiX `.msi`, portable `.zip`, standalone CLI binary |
+| macOS | Intel x86_64 and Apple Silicon aarch64 | `.pkg`, `.dmg`, standalone CLI binary |
+
+The npm postinstall downloader selects the matching standalone CLI binary for Linux x64/ARM64 (glibc or musl), Windows x64/ARM64, and macOS x64/ARM64. It verifies the SHA-256 digest from the release manifest before writing the executable.
+
+### CI and release lifecycle
+
+- Pull request runs create named workflow artifacts for review and manual testing. These are temporary CI artifacts, not public releases.
+- Native package builds execute on the matching OS/architecture runner. The workflow performs package installation or mount/run smoke tests where supported.
+- Version-tag runs validate the tag against Cargo and npm metadata, build all matrix targets, combine SHA-256 manifests, attest build provenance, create a draft GitHub Release, re-download the uploaded assets and verify checksums, then publish the release.
+- npm publication is a separate registry step and requires an owner-managed `NPM_TOKEN`. The token must never be committed to the repository.
+
+### Verification boundaries
+
+The Linux DEB/RPM/APK and portable archive paths, Windows EXE/MSI paths, and macOS PKG/DMG paths are configured for native install/run/remove or mount/run smoke tests. Arch Linux and OpenWrt IPK packages are generated and structurally checked; package-manager installation on those distributions is not claimed until separately tested.
+
+AppImage, Flatpak, Snap, FreeBSD, Homebrew, WinGet, Scoop, and Chocolatey are not included in this matrix. Authenticode signing and macOS notarization are also separate release requirements; SHA-256 checksums and Sigstore provenance do not replace operating-system code signing.
+
+**Status:** packaging workflow and scripts are under review in [PR #12](https://github.com/vass-css/vass/pull/12). Build and installation status must be taken from the latest Actions run for the exact PR head. No public release is claimed until a version tag has completed the release workflow successfully.
