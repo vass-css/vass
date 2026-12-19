@@ -62,7 +62,7 @@ hdiutil create -volname "VASS $VERSION" -srcfolder "$DMGROOT" \
 
 (
   cd "$OUT"
-  shasum -a 256 "VASS-$VERSION-macos-$ARCH_LABEL.pkg" \
+  shasum -a 256 "vass-$TARGET_TRIPLE" "VASS-$VERSION-macos-$ARCH_LABEL.pkg" \
     "VASS-$VERSION-macos-$ARCH_LABEL.dmg" > "SHA256SUMS-macos-$ARCH_LABEL.txt"
 )
 echo "PASS: macOS $ARCH_LABEL PKG and DMG created in $OUT"
