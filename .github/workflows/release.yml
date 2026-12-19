@@ -179,7 +179,7 @@ jobs:
           hdiutil detach "$MOUNT" -quiet
           rmdir "$MOUNT"
 
-      - name: Build and install-test Windows EXE (Inno Setup) and MSI (WiX)
+      - name: Build and install-test Windows EXE and MSI
         if: matrix.family == 'windows'
         shell: pwsh
         run: ./packaging/windows/build-and-test.ps1 -BinaryPath "target/${{ matrix.target }}/release/vass.exe" -Version "$env:VASS_VERSION" -Architecture "${{ matrix.arch }}" -OutputDirectory "dist"
