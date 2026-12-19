@@ -57,7 +57,7 @@ install -m 0755 "$BINARY" "$OUT/vass-$TARGET_TRIPLE"
 # Verify package metadata before producing the per-target checksum manifest.
 DEB="$(find "$OUT" -maxdepth 1 -type f -name "vass_*.deb" -print -quit)"
 RPM="$(find "$OUT" -maxdepth 1 -type f -name "vass-*.rpm" -print -quit)"
-APK="$(find "$OUT" -maxdepth 1 -type f -name "vass-*.apk" -print -quit)"
+APK="$(find "$OUT" -maxdepth 1 -type f -name "vass_*.apk" -print -quit)"
 ARCHPKG="$(find "$OUT" -maxdepth 1 -type f -name "vass-*.pkg.tar.*" -print -quit)"
 IPK="$(find "$OUT" -maxdepth 1 -type f -name "vass_*.ipk" -print -quit)"
 for package in "$DEB" "$RPM" "$APK" "$ARCHPKG" "$IPK"; do
