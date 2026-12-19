@@ -45,7 +45,6 @@ clap = { version = "4.0", features = ["derive"] }
 clap_complete = "4.0"
 indexmap = "2.0"
 smallvec = "1.11"
-parking_lot = "0.12"
 
 pretty_assertions = "1.4"
 
