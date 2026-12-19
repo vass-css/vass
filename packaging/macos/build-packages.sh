@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-  echo "usage: $0 <universal-macos-binary> <version> <output-directory>" >&2
+  echo "usage: $0 <macos-binary> <version> <output-directory>" >&2
   exit 2
 fi
 
