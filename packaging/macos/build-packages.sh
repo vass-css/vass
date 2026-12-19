@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a universal macOS installer from a universal (x86_64 + arm64) VASS binary.
+# Build native macOS PKG and DMG installers on an architecture-matched runner.
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -52,7 +52,7 @@ hdiutil create -volname "VASS $VERSION" -srcfolder "$DMGROOT" \
 
 (
   cd "$OUT"
-  shasum -a 256 "VASS-$VERSION-macos-universal.pkg" \
-    "VASS-$VERSION-macos-universal.dmg" > "SHA256SUMS-macos-$ARCH_LABEL.txt"
+  shasum -a 256 "VASS-$VERSION-macos-$ARCH_LABEL.pkg" \
+    "VASS-$VERSION-macos-$ARCH_LABEL.dmg" > "SHA256SUMS-macos-$ARCH_LABEL.txt"
 )
-echo "PASS: universal macOS PKG and DMG created in $OUT"
+echo "PASS: macOS $ARCH_LABEL PKG and DMG created in $OUT"
