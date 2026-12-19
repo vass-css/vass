@@ -191,6 +191,6 @@ The npm postinstall downloader selects the matching standalone CLI binary for Li
 
 The Linux DEB/RPM/APK and portable archive paths, Windows EXE/MSI paths, and macOS PKG/DMG paths are configured for native install/run/remove or mount/run smoke tests. Arch Linux and OpenWrt IPK packages are generated and structurally checked; package-manager installation on those distributions is not claimed until separately tested.
 
-AppImage, Flatpak, Snap, FreeBSD, Homebrew, WinGet, Scoop, and Chocolatey are not included in this matrix. Authenticode signing and macOS notarization are also separate release requirements; SHA-256 checksums and Sigstore provenance do not replace operating-system code signing.
+The supported operating systems are limited to Linux, Windows, and macOS. No other operating-system targets are built or published by this workflow. Authenticode signing and macOS notarization are also separate release requirements; SHA-256 checksums and Sigstore provenance do not replace operating-system code signing.
 
 **Status:** packaging workflow and scripts are under review in [PR #12](https://github.com/vass-css/vass/pull/12). Build and installation status must be taken from the latest Actions run for the exact PR head. No public release is claimed until a version tag has completed the release workflow successfully.
