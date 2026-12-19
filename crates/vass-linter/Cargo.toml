@@ -11,9 +11,7 @@ categories = ["development-tools"]
 
 [dependencies]
 vass-core.workspace = true
-vass-parser.workspace = true
 thiserror.workspace = true
-serde.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true
