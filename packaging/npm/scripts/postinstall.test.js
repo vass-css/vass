@@ -304,3 +304,23 @@ test("rejects an unsupported architecture before using the network", async () =>
   );
   assert.equal(requested, false);
 });
+
+test("rejects operating systems outside Linux, Windows, and macOS before network access", async () => {
+  for (const platform of ["freebsd", "openbsd", "android", "sunos"]) {
+    let requested = false;
+    await assert.rejects(
+      install({
+        platform,
+        arch: "x64",
+        version: "1.0.0",
+        fetchImplementation: async () => {
+          requested = true;
+          throw new Error("network should not be used");
+        },
+      }),
+      /Unsupported npm platform/,
+      platform,
+    );
+    assert.equal(requested, false, platform + " must be rejected before network access");
+  }
+});
