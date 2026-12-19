@@ -155,27 +155,41 @@ if ($pathAfterExeRemove.Contains($exeInstallDir, [StringComparison]::OrdinalIgno
 $msiInstallDir = Join-Path $env:ProgramFiles "VASS"
 $installedMsiExe = Join-Path $msiInstallDir "vass.exe"
 $installLog = Join-Path $env:RUNNER_TEMP "vass-wix-msi-install.log"
-& msiexec.exe /i $msi "INSTALLFOLDER=$msiInstallDir" /qn /norestart /l*v $installLog
-$msiInstallExitCode = $LASTEXITCODE
+if (Test-Path -LiteralPath $installLog) {
+    Remove-Item -LiteralPath $installLog -Force
+}
+
+# Use an explicitly quoted native-process command line. Start-Process waits for the
+# Windows Installer client process and preserves the directory property containing spaces.
+$quotedMsi = '"' + $msi.Replace('"', '""') + '"'
+$quotedInstallLog = '"' + $installLog.Replace('"', '""') + '"'
+$quotedInstallDir = '"' + $msiInstallDir.Replace('"', '""') + '"'
+$msiArguments = "/i $quotedMsi /qn /norestart /L*V! $quotedInstallLog INSTALLFOLDER=$quotedInstallDir"
+$msiInstallProcess = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\msiexec.exe") -ArgumentList $msiArguments -Wait -PassThru -WindowStyle Hidden
+$msiInstallExitCode = $msiInstallProcess.ExitCode
+
 if ($msiInstallExitCode -notin @(0, 3010)) {
     if (Test-Path -LiteralPath $installLog) {
-        Get-Content -LiteralPath $installLog -Tail 120
+        Get-Content -LiteralPath $installLog -Tail 160
     }
     throw "WiX MSI install failed: $msiInstallExitCode. See $installLog"
+}
+
+if (-not (Test-Path -LiteralPath $installLog -PathType Leaf)) {
+    throw "Windows Installer returned $msiInstallExitCode but did not create the requested verbose log: $installLog"
 }
 
 if (-not (Test-Path -LiteralPath $installedMsiExe -PathType Leaf)) {
     Write-Output "WiX MSI install returned $msiInstallExitCode but the expected file is absent."
     Write-Output "INSTALLFOLDER requested: $msiInstallDir"
+    Write-Output "===== Windows Installer verbose log (tail) ====="
+    Get-Content -LiteralPath $installLog -Tail 240
     $programFilesX86ForDiagnostic = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
     foreach ($candidateRoot in @($env:ProgramFiles, $programFilesX86ForDiagnostic, $env:ProgramW6432)) {
-        if ($candidateRoot -and (Test-Path -LiteralPath (Join-Path $candidateRoot "VASS"))) {
-            Get-ChildItem -LiteralPath (Join-Path $candidateRoot "VASS") -Force | Format-Table FullName, Length
+        if ($candidateRoot -and (Test-Path -LiteralPath $candidateRoot)) {
+            Get-ChildItem -LiteralPath $candidateRoot -Directory -Filter "VASS" -ErrorAction SilentlyContinue |
+                ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Force | Format-Table FullName, Length }
         }
-    }
-    if (Test-Path -LiteralPath $installLog) {
-        Write-Output "===== WiX MSI verbose installation log (tail) ====="
-        Get-Content -LiteralPath $installLog -Tail 160
     }
     throw "WiX MSI did not install vass.exe: $installedMsiExe"
 }
