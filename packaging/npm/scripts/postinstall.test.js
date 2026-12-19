@@ -225,6 +225,20 @@ for (const scenario of [
     report: { getReport: () => ({ header: {} }) },
   },
   {
+    name: "macOS Intel",
+    platform: "darwin",
+    arch: "x64",
+    targetKey: "darwin-x64",
+    assetName: "vass-x86_64-apple-darwin",
+  },
+  {
+    name: "macOS Apple Silicon",
+    platform: "darwin",
+    arch: "arm64",
+    targetKey: "darwin-arm64",
+    assetName: "vass-aarch64-apple-darwin",
+  },
+  {
     name: "Windows ARM64",
     platform: "win32",
     arch: "arm64",
