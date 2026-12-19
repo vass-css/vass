@@ -13,8 +13,6 @@ categories = ["web-programming"]
 vass-core.workspace = true
 vass-parser.workspace = true
 thiserror.workspace = true
-tracing.workspace = true
-indexmap.workspace = true
 
 [dev-dependencies]
 vass-parser.workspace = true
