@@ -213,7 +213,7 @@ if (Test-Path -LiteralPath $removeLog) {
 }
 $quotedRemoveLog = '"' + $removeLog.Replace('"', '""') + '"'
 $removeArguments = "/x $quotedMsi /qn /norestart /L*V! $quotedRemoveLog"
-$msiRemoveProcess = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\\msiexec.exe") -ArgumentList $removeArguments -Wait -PassThru -WindowStyle Hidden
+$msiRemoveProcess = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\msiexec.exe") -ArgumentList $removeArguments -Wait -PassThru -WindowStyle Hidden
 $msiRemoveExitCode = $msiRemoveProcess.ExitCode
 if ($msiRemoveExitCode -notin @(0, 3010)) {
     if (Test-Path -LiteralPath $removeLog) {
