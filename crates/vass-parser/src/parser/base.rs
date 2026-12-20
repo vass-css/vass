@@ -297,6 +297,60 @@ impl Parser {
     )
   }
 
+  /// Whether this parser is collecting the optional AST span index.
+  pub(crate) fn captures_ast_spans(&self) -> bool {
+    self.capture_ast_spans
+  }
+
+  /// Merge expression spans parsed from an interpolation snippet back into
+  /// this parser's original-source coordinate space.
+  pub(crate) fn append_nested_ast_spans(
+    &mut self,
+    nested_spans: Vec<AstNodeSpan>,
+    source_offset: usize,
+  ) {
+    if !self.capture_ast_spans || nested_spans.is_empty() {
+      return;
+    }
+
+    let id_base = self.next_ast_node_id;
+    let enclosing_id = self.ast_node_stack.last().map(|(id, _)| *id);
+    let count = nested_spans.len() as u32;
+    for entry in nested_spans {
+      let node_id = id_base.saturating_add(entry.node_id);
+      let parent_id = entry
+        .parent_id
+        .map(|parent| id_base.saturating_add(parent))
+        .or(enclosing_id);
+      let start_offset = source_offset.saturating_add(entry.span.start.offset);
+      let end_offset = source_offset.saturating_add(entry.span.end.offset);
+      self.ast_node_spans.push(AstNodeSpan {
+        node_id,
+        parent_id,
+        kind: entry.kind,
+        span: Span::from_positions(
+          self.position_at(start_offset),
+          self.position_at(end_offset),
+        ),
+      });
+    }
+    self.next_ast_node_id = id_base.saturating_add(count);
+  }
+
+  fn position_at(&self, offset: usize) -> Position {
+    let offset = offset.min(self.src.len());
+    let prefix = self.src.get(..offset).unwrap_or_default();
+    let line = prefix.chars().filter(|character| *character == '\\n').count() as u32 + 1;
+    let column = prefix
+      .rsplit('\\n')
+      .next()
+      .unwrap_or_default()
+      .chars()
+      .count() as u32
+      + 1;
+    Position::new(offset, line, column)
+  }
+
   /// Return spans in preorder identifier order.
   pub(crate) fn take_ast_node_spans(&mut self) -> Vec<AstNodeSpan> {
     let mut spans = std::mem::take(&mut self.ast_node_spans);
