@@ -221,7 +221,11 @@ mod tests {
         let captured: Vec<_> = parsed
           .node_spans
           .iter()
-          .map(|entry| source.get(entry.span.range()).unwrap_or("<invalid UTF-8 range>"))
+          .map(|entry| {
+            source
+              .get(entry.span.range())
+              .unwrap_or("<invalid UTF-8 range>")
+          })
           .collect();
         panic!("declaration span must exclude its trailing comment; captured spans: {captured:?}");
       });
