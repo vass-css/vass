@@ -82,11 +82,7 @@ pub async fn read_to_string_async(path: impl AsRef<Path>) -> Result<String> {
 }
 
 /// Compile source text with an explicit syntax and the shared evaluator.
-pub fn compile_string(
-  source: &str,
-  syntax: Syntax,
-  options: &CompileOptions,
-) -> Result<String> {
+pub fn compile_string(source: &str, syntax: Syntax, options: &CompileOptions) -> Result<String> {
   let stylesheet =
     vass_parser::parse(source, syntax).map_err(|error| Error::Parse(error.to_string()))?;
   let eval_options = EvalOptions {
@@ -158,11 +154,7 @@ pub async fn compile_to_file_async(
   Ok(())
 }
 
-fn compile_file_source(
-  source: &str,
-  path: &Path,
-  options: &CompileOptions,
-) -> Result<String> {
+fn compile_file_source(source: &str, path: &Path, options: &CompileOptions) -> Result<String> {
   let syntax = vass_parser::detect_syntax(path);
   let file_options = CompileOptions {
     entry: Some(path.to_path_buf()),
@@ -180,7 +172,8 @@ fn map_read_error(path: &Path, error: std::io::Error) -> Error {
 }
 
 fn output_parent(path: &Path) -> &Path {
-  path.parent()
+  path
+    .parent()
     .filter(|parent| !parent.as_os_str().is_empty())
     .unwrap_or_else(|| Path::new("."))
 }
@@ -192,7 +185,9 @@ fn create_output_parent(path: &Path) -> Result<()> {
 
 fn ensure_distinct_paths(input: &Path, output: &Path) -> Result<()> {
   if paths_equal(&comparison_path(input), &comparison_path(output)) {
-    return Err(Error::OutputWouldOverwriteInput(input.display().to_string()));
+    return Err(Error::OutputWouldOverwriteInput(
+      input.display().to_string(),
+    ));
   }
   Ok(())
 }
@@ -211,7 +206,8 @@ fn comparison_path(path: &Path) -> PathBuf {
 
 #[cfg(windows)]
 fn paths_equal(left: &Path, right: &Path) -> bool {
-  left.to_string_lossy()
+  left
+    .to_string_lossy()
     .eq_ignore_ascii_case(&right.to_string_lossy())
 }
 
