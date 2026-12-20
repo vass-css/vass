@@ -184,6 +184,29 @@ mod tests {
   }
 
   #[test]
+  fn test_grouped_expression_spans_include_opening_and_closing_delimiters() {
+    let source = ".root { value: (1 + [2]); }";
+    let parsed = parse_with_spans(source, Syntax::Braces).unwrap();
+
+    for expected in ["(1 + [2])", "[2]"] {
+      assert!(
+        parsed
+          .node_spans
+          .iter()
+          .filter(|entry| entry.kind == AstNodeKind::Expression)
+          .any(|entry| source.get(entry.span.range()) == Some(expected)),
+        "missing complete grouped expression span for {expected}"
+      );
+    }
+
+    assert_eq!(
+      parsed.stylesheet,
+      parse(source, Syntax::Braces).unwrap(),
+      "span-aware parse must not alter the language AST"
+    );
+  }
+
+  #[test]
   fn test_detect_syntax_vass() {
     let path = std::path::Path::new("test.vass");
     assert_eq!(detect_syntax(path), Syntax::Indented);
