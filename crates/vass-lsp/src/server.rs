@@ -1554,7 +1554,7 @@ mod tests {
         .any(|location| location["uri"] == second_uri)
     );
 
-    let highlights = by_id(3)["result"].as_array().unwrap();
+    let highlights = by_id(3)["result"].as_array().unwrap().clone();
     assert_eq!(highlights.len(), 2, "{highlights:?}");
     assert!(highlights.iter().any(|highlight| highlight["kind"] == 3));
     assert!(highlights.iter().any(|highlight| highlight["kind"] == 2));
@@ -1574,7 +1574,7 @@ mod tests {
         .all(|edit| edit["newText"] == "$primary")
     );
 
-    let workspace_symbols = by_id(6)["result"].as_array().unwrap();
+    let workspace_symbols = by_id(6)["result"].as_array().unwrap().clone();
     assert_eq!(workspace_symbols.len(), 1, "{workspace_symbols:?}");
     assert_eq!(workspace_symbols[0]["name"], "$tone");
 
@@ -1587,14 +1587,14 @@ mod tests {
     );
     assert_eq!(signature["activeParameter"], 2);
 
-    let folds = by_id(8)["result"].as_array().unwrap();
+    let folds = by_id(8)["result"].as_array().unwrap().clone();
     assert!(
       folds
         .iter()
         .any(|fold| fold["startLine"] == 1 && fold["endLine"] == 4)
     );
 
-    let selection = &by_id(9)["result"][0];
+    let selection = by_id(9)["result"][0].clone();
     assert_eq!(selection["range"]["start"]["character"], 9);
     assert_eq!(selection["range"]["end"]["character"], 14);
     assert!(
