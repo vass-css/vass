@@ -340,9 +340,9 @@ impl Parser {
   fn position_at(&self, offset: usize) -> Position {
     let offset = offset.min(self.src.len());
     let prefix = self.src.get(..offset).unwrap_or_default();
-    let line = prefix.chars().filter(|character| *character == '\\n').count() as u32 + 1;
+    let line = prefix.chars().filter(|character| *character == '\n').count() as u32 + 1;
     let column = prefix
-      .rsplit('\\n')
+      .rsplit('\n')
       .next()
       .unwrap_or_default()
       .chars()
