@@ -41,23 +41,19 @@ fn compile_inner(source: &str, output_style: OutputStyle) -> Result<String, Erro
   compile_inner_with_syntax(source, syntax, output_style)
 }
 
-fn parse_syntax(syntax: &str) -> Result<Syntax, JsValue> {
+fn parse_syntax(syntax: &str) -> Result<Syntax, &'static str> {
   match syntax {
     "indented" | "vass" => Ok(Syntax::Indented),
     "braces" | "vcss" => Ok(Syntax::Braces),
-    _ => Err(JsValue::from_str(
-      "invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'",
-    )),
+    _ => Err("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'"),
   }
 }
 
-fn parse_output_style(style: &str) -> Result<OutputStyle, JsValue> {
+fn parse_output_style(style: &str) -> Result<OutputStyle, &'static str> {
   match style {
     "expanded" => Ok(OutputStyle::Expanded),
     "compressed" => Ok(OutputStyle::Compressed),
-    _ => Err(JsValue::from_str(
-      "invalid style: expected 'expanded' or 'compressed'",
-    )),
+    _ => Err("invalid style: expected 'expanded' or 'compressed'"),
   }
 }
 
@@ -76,7 +72,7 @@ pub fn compile(source: &str) -> Result<String, JsValue> {
 /// The syntax is auto-detected from the source's brace delimiters.
 #[wasm_bindgen]
 pub fn compile_with_style(source: &str, style: &str) -> Result<String, JsValue> {
-  let output_style = parse_output_style(style)?;
+  let output_style = parse_output_style(style).map_err(JsValue::from_str)?;
   compile_inner(source, output_style).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
@@ -87,7 +83,7 @@ pub fn compile_with_style(source: &str, style: &str) -> Result<String, JsValue> 
 /// ambiguous source-content detection (for example braces inside strings).
 #[wasm_bindgen]
 pub fn compile_with_syntax(source: &str, syntax: &str) -> Result<String, JsValue> {
-  let syntax = parse_syntax(syntax)?;
+  let syntax = parse_syntax(syntax).map_err(JsValue::from_str)?;
   compile_inner_with_syntax(source, syntax, OutputStyle::Expanded)
     .map_err(|error| JsValue::from_str(&error.to_string()))
 }
@@ -102,7 +98,7 @@ pub fn compile_with_syntax_and_style(
   style: &str,
 ) -> Result<String, JsValue> {
   let syntax = parse_syntax(syntax)?;
-  let style = parse_output_style(style)?;
+  let style = parse_output_style(style).map_err(JsValue::from_str)?;
   compile_inner_with_syntax(source, syntax, style)
     .map_err(|error| JsValue::from_str(&error.to_string()))
 }
@@ -200,10 +196,17 @@ mod tests {
 
   #[test]
   fn explicit_syntax_rejects_unknown_names() {
-    let error = compile_with_syntax(".a { color: red; }", "guess").unwrap_err();
     assert_eq!(
-      error.as_string().as_deref(),
-      Some("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'")
+      parse_syntax("guess"),
+      Err("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'")
+    );
+  }
+
+  #[test]
+  fn explicit_output_style_rejects_unknown_names() {
+    assert_eq!(
+      parse_output_style("pretty"),
+      Err("invalid style: expected 'expanded' or 'compressed'")
     );
   }
 
@@ -251,6 +254,15 @@ mod browser_runtime_tests {
   #[wasm_bindgen_test]
   fn browser_propagates_invalid_stylesheet_errors() {
     assert!(compile(".card { color: ; }").is_err());
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_returns_a_javascript_error_for_invalid_syntax() {
+    let error = compile_with_syntax(".card { color: red; }", "guess").unwrap_err();
+    assert_eq!(
+      error.as_string().as_deref(),
+      Some("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'")
+    );
   }
 
   #[wasm_bindgen_test]
