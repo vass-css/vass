@@ -922,7 +922,9 @@ dependencies = [
  "tracing-subscriber",
  "vass-core",
  "vass-evaluator",
+ "vass-fmt",
  "vass-io",
+ "vass-linter",
  "vass-lsp",
  "vass-parser",
  "vass-transpiler",
@@ -989,6 +991,11 @@ dependencies = [
  "pretty_assertions",
  "tempfile",
  "thiserror",
+ "tokio",
+ "vass-core",
+ "vass-evaluator",
+ "vass-parser",
+ "vass-transpiler",
 ]
 
 
@@ -997,7 +1004,11 @@ name = "vass-linter"
 version = "1.0.0"
 dependencies = [
  "pretty_assertions",
+ "tempfile",
  "thiserror",
+ "vass-core",
+ "vass-evaluator",
+ "vass-parser",
 ]
 
 
@@ -1012,6 +1023,7 @@ dependencies = [
  "tracing",
  "vass-core",
  "vass-evaluator",
+ "vass-fmt",
  "vass-parser",
 ]
 

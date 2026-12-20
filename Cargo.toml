@@ -32,6 +32,8 @@ vass-evaluator = { path = "crates/vass-evaluator" }
 vass-transpiler = { path = "crates/vass-transpiler" }
 vass-io = { path = "crates/vass-io" }
 vass-lsp = { path = "crates/vass-lsp" }
+vass-fmt = { path = "crates/vass-fmt" }
+vass-linter = { path = "crates/vass-linter" }
 
 thiserror = "1.0"
 anyhow = "1.0"

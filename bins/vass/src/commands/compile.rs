@@ -601,4 +601,22 @@ mod source_map_tests {
     assert_eq!(map["sourcesContent"][0], ".card\n  color: red\n");
     assert!(!map["mappings"].as_str().unwrap().is_empty());
   }
+
+  #[test]
+  fn compile_writes_compressed_css_and_source_map_sidecar() {
+    let temp = tempdir().unwrap();
+    let input = temp.path().join("source.vcss");
+    let output = temp.path().join("dist").join("style.css");
+    std::fs::write(&input, ".card { color: red; }").unwrap();
+
+    compile_file_with_source_map(&input, &output, OutputStyle::Compressed).unwrap();
+    let css = std::fs::read_to_string(&output).unwrap();
+    let map: serde_json::Value =
+      serde_json::from_slice(&std::fs::read(source_map_path(&output)).unwrap()).unwrap();
+
+    assert!(css.starts_with(".card{color:red}\n"), "{css}");
+    assert!(css.contains("sourceMappingURL=style.css.map"), "{css}");
+    assert_eq!(map["version"], 3);
+    assert!(!map["mappings"].as_str().unwrap().is_empty());
+  }
 }

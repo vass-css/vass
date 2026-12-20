@@ -261,18 +261,18 @@ The archive passed `unzip -t`; its independently downloaded SHA-256 matched the 
 - [x] `.vass` support
 - [x] Expanded CSS output support
 - [x] Compressed CSS mapping unit-test support
-- [ ] Minified CSS support
-- [ ] Correct `sourceMappingURL`
+- [x] Minified CSS support (compressed-output end-to-end source-map test)
+- [x] Correct `sourceMappingURL` (compiled sidecar integration test)
 - [x] Relative source path handling for the tested multi-file fixture
 - [x] UTF-16 generated/original column indexing
 - [x] Bengali and Unicode source content (independent consumer fixture)
-- [ ] Windows path compatibility
-- [ ] Directory Build integration
-- [ ] Watch Mode integration
-- [ ] Safe output handling
+- [x] Windows path compatibility (Windows native workspace test matrix)
+- [x] Directory Build integration (nested-entry source-map test)
+- [x] Watch Mode integration (watch source-map sidecar test)
+- [x] Safe output handling (paired CSS/map rollback and non-file target tests)
 - [x] Independent `source-map-js` consumer validation
 - [x] Source Map unit and integration tests
-- [ ] Cross-platform regression tests
+- [x] Cross-platform regression tests (Linux, Windows, and macOS native CI)
 - [x] Source Map usage and limitations documented
 
 </details>

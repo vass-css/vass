@@ -7,6 +7,7 @@
 //! - Browser-based compilation
 //! - JavaScript interop
 //! - Playground support
+//! - Explicit `.vass`/`.vcss` syntax selection for ambiguous source text
 
 #![warn(missing_docs)]
 #![allow(dead_code)]
@@ -18,18 +19,42 @@ use wasm_bindgen::prelude::*;
 
 /// Internal compile function: select syntax from the source form, parse,
 /// evaluate, and render with the given output style.
+fn compile_inner_with_syntax(
+  source: &str,
+  syntax: Syntax,
+  output_style: OutputStyle,
+) -> Result<String, Error> {
+  let sheet = parse(source, syntax)?;
+  let css = vass_evaluator::evaluate_stylesheet(&sheet)?;
+  Ok(render(&css, output_style))
+}
+
+/// Compile using the legacy source-content syntax heuristic.
 fn compile_inner(source: &str, output_style: OutputStyle) -> Result<String, Error> {
-  // In the absence of a filename, braces are the reliable syntax marker.
-  // Indented VASS intentionally has no braces, and the brace parser may
-  // otherwise accept it as an empty stylesheet without reporting an error.
+  // This heuristic preserves the original API. Call compile_with_syntax from
+  // JavaScript when the source may contain braces inside strings/comments.
   let syntax = if source.contains('{') || source.contains('}') {
     Syntax::Braces
   } else {
     Syntax::Indented
   };
-  let sheet = parse(source, syntax)?;
-  let css = vass_evaluator::evaluate_stylesheet(&sheet)?;
-  Ok(render(&css, output_style))
+  compile_inner_with_syntax(source, syntax, output_style)
+}
+
+fn parse_syntax(syntax: &str) -> Result<Syntax, &'static str> {
+  match syntax {
+    "indented" | "vass" => Ok(Syntax::Indented),
+    "braces" | "vcss" => Ok(Syntax::Braces),
+    _ => Err("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'"),
+  }
+}
+
+fn parse_output_style(style: &str) -> Result<OutputStyle, &'static str> {
+  match style {
+    "expanded" => Ok(OutputStyle::Expanded),
+    "compressed" => Ok(OutputStyle::Compressed),
+    _ => Err("invalid style: expected 'expanded' or 'compressed'"),
+  }
 }
 
 /// Compile VASS source to CSS using expanded output style.
@@ -47,16 +72,35 @@ pub fn compile(source: &str) -> Result<String, JsValue> {
 /// The syntax is auto-detected from the source's brace delimiters.
 #[wasm_bindgen]
 pub fn compile_with_style(source: &str, style: &str) -> Result<String, JsValue> {
-  let output_style = match style {
-    "expanded" => OutputStyle::Expanded,
-    "compressed" => OutputStyle::Compressed,
-    _ => {
-      return Err(JsValue::from_str(
-        "invalid style: expected 'expanded' or 'compressed'",
-      ));
-    }
-  };
+  let output_style = parse_output_style(style).map_err(JsValue::from_str)?;
   compile_inner(source, output_style).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// Compile VASS source with an explicitly selected syntax and expanded output.
+///
+/// `syntax` accepts `"indented"` or `"vass"` for indented syntax, and
+/// `"braces"` or `"vcss"` for braced syntax. Explicit selection avoids
+/// ambiguous source-content detection (for example braces inside strings).
+#[wasm_bindgen]
+pub fn compile_with_syntax(source: &str, syntax: &str) -> Result<String, JsValue> {
+  let syntax = parse_syntax(syntax).map_err(JsValue::from_str)?;
+  compile_inner_with_syntax(source, syntax, OutputStyle::Expanded)
+    .map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+/// Compile VASS source with explicit syntax and output style.
+///
+/// `style` accepts `"expanded"` or `"compressed"`.
+#[wasm_bindgen]
+pub fn compile_with_syntax_and_style(
+  source: &str,
+  syntax: &str,
+  style: &str,
+) -> Result<String, JsValue> {
+  let syntax = parse_syntax(syntax)?;
+  let style = parse_output_style(style).map_err(JsValue::from_str)?;
+  compile_inner_with_syntax(source, syntax, style)
+    .map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
 /// Initialize the WASM module.
@@ -138,6 +182,39 @@ mod tests {
     let result = compile(".a { color: red; }").unwrap();
     assert_eq!(result, ".a {\n  color: red;\n}\n");
   }
+
+  #[test]
+  fn explicit_indented_syntax_handles_braces_inside_strings() {
+    let result = compile_inner_with_syntax(
+      ".a\n  content: \"{}\"\n",
+      Syntax::Indented,
+      OutputStyle::Expanded,
+    )
+    .unwrap();
+    assert!(result.contains("content: \"{}\";"), "{result}");
+  }
+
+  #[test]
+  fn explicit_syntax_rejects_unknown_names() {
+    assert_eq!(
+      parse_syntax("guess"),
+      Err("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'")
+    );
+  }
+
+  #[test]
+  fn explicit_output_style_rejects_unknown_names() {
+    assert_eq!(
+      parse_output_style("pretty"),
+      Err("invalid style: expected 'expanded' or 'compressed'")
+    );
+  }
+
+  #[test]
+  fn explicit_syntax_and_style_support_compressed_output() {
+    let result = compile_with_syntax_and_style(".a { color: red; }", "vcss", "compressed").unwrap();
+    assert_eq!(result, ".a{color:red}\n");
+  }
 }
 
 #[cfg(all(test, target_arch = "wasm32"))]
@@ -177,5 +254,20 @@ mod browser_runtime_tests {
   #[wasm_bindgen_test]
   fn browser_propagates_invalid_stylesheet_errors() {
     assert!(compile(".card { color: ; }").is_err());
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_returns_a_javascript_error_for_invalid_syntax() {
+    let error = compile_with_syntax(".card { color: red; }", "guess").unwrap_err();
+    assert_eq!(
+      error.as_string().as_deref(),
+      Some("invalid syntax: expected 'indented'/'vass' or 'braces'/'vcss'")
+    );
+  }
+
+  #[wasm_bindgen_test]
+  fn browser_supports_explicit_syntax_selection() {
+    let css = compile_with_syntax(".card\n  content: \"{}\"\n", "indented").unwrap();
+    assert!(css.contains("content: \"{}\";"));
   }
 }

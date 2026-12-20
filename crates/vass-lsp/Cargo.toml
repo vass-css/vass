@@ -10,6 +10,7 @@ keywords = ["css", "preprocessor", "lsp", "language-server"]
 categories = ["development-tools"]
 
 [dependencies]
+vass-fmt.workspace = true
 vass-core.workspace = true
 vass-parser.workspace = true
 vass-evaluator.workspace = true

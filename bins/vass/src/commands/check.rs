@@ -11,7 +11,7 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use clap::{Args as ClapArgs, ValueEnum};
-use vass_core::error::{Diagnostic, Error, Severity, color_enabled};
+use vass_core::error::{Diagnostic, Severity, color_enabled};
 
 /// Output layout for `check`
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -136,49 +136,13 @@ fn render_simple(groups: &BTreeMap<String, Vec<Diagnostic>>) {
 /// it found bracket problems the parse is skipped (they are the root
 /// cause — a cascade of parser errors on top would only bury them).
 fn check_file(path: &Path, parse_only: bool) -> Vec<Diagnostic> {
-  let mut out = Vec::new();
-  let p = path.display().to_string();
-
-  let source = match std::fs::read_to_string(path) {
-    Ok(s) => s,
-    Err(e) => {
-      out.push(Diagnostic::from_error(
-        &Error::io(format!("can't read `{p}`: {e}")).with_file(&p),
-      ));
-      return out;
-    }
-  };
-
-  let fix = |mut e: Error| {
-    if e.file.is_none() {
-      e.file = Some(p.clone());
-    }
-    Diagnostic::from_error(&e)
-  };
-
-  let scan = vass_parser::scan_balance(&source);
-  if scan.is_empty() {
-    let syntax = vass_parser::detect_syntax(path);
-    match vass_parser::parse(&source, syntax) {
-      Err(e) => out.push(fix(e)),
-      Ok(sheet) => {
-        if !parse_only {
-          let options = vass_evaluator::EvalOptions {
-            entry: Some(path.to_path_buf()),
-            load_paths: Vec::new(),
-            loader: None,
-          };
-          if let Err(e) = vass_evaluator::evaluate_with(&sheet, options) {
-            out.push(fix(e));
-          }
-        }
-      }
-    }
-  } else {
-    out.extend(scan.into_iter().map(fix));
-  }
-
-  out
+  vass_linter::lint_file(
+    path,
+    &vass_linter::LintOptions {
+      parse_only,
+      ..vass_linter::LintOptions::default()
+    },
+  )
 }
 
 /// Recursively collect `.vass`/`.vcss` files under `dir` (partials included

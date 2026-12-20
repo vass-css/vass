@@ -5,12 +5,17 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "File I/O, importers, and watcher for VASS CSS preprocessor"
+description = "Synchronous and asynchronous file compilation APIs for VASS"
 keywords = ["css", "preprocessor", "io", "importer"]
 categories = ["web-programming"]
 
 [dependencies]
+vass-core.workspace = true
+vass-parser.workspace = true
+vass-evaluator.workspace = true
+vass-transpiler.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true
