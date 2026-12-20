@@ -794,6 +794,10 @@ pub fn completions(index: &Index, source: &str, line: u32, character: u32) -> Ve
     .unwrap_or(0);
   let token = &before[token_start..];
 
+  if let Some(items) = css_property_completions(source, line, before, token_start, token) {
+    return items;
+  }
+
   // 1. `$` variable context (typing a variable mid-word or right after `$`)
   if token.starts_with('$') {
     let mut items: Vec<Value> = index
