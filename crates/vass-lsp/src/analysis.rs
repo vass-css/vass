@@ -62,6 +62,79 @@ pub struct IdentifierOccurrence {
   pub is_declaration: bool,
 }
 
+
+/// LSP semantic-token type indices, matching the legend advertised by the server.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SemanticTokenKind {
+  /// Namespace or module identifier.
+  Namespace = 0,
+  /// Element selector or generic type identifier.
+  Type = 1,
+  /// Class, ID, or placeholder selector.
+  Class = 2,
+  /// Enum-like value.
+  Enum = 3,
+  /// Interface-like identifier.
+  Interface = 4,
+  /// Struct-like identifier.
+  Struct = 5,
+  /// Type parameter.
+  TypeParameter = 6,
+  /// Function or mixin parameter.
+  Parameter = 7,
+  /// Sass-style variable.
+  Variable = 8,
+  /// CSS property name.
+  Property = 9,
+  /// Enum member.
+  EnumMember = 10,
+  /// Event identifier.
+  Event = 11,
+  /// Function call.
+  Function = 12,
+  /// Mixin invocation or method.
+  Method = 13,
+  /// Macro-like directive.
+  Macro = 14,
+  /// Language directive or boolean-like keyword.
+  Keyword = 15,
+  /// Modifier keyword.
+  Modifier = 16,
+  /// Comment.
+  Comment = 17,
+  /// Quoted string.
+  String = 18,
+  /// Numeric literal including a CSS unit.
+  Number = 19,
+  /// Regular expression.
+  Regexp = 20,
+  /// Operator or structural punctuation.
+  Operator = 21,
+  /// Decorator.
+  Decorator = 22,
+}
+
+/// One semantic token with a zero-based UTF-16 source range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SemanticToken {
+  /// Zero-based line number.
+  pub line: u32,
+  /// Zero-based UTF-16 start column.
+  pub start: u32,
+  /// Token length in UTF-16 code units.
+  pub length: u32,
+  /// LSP semantic-token type index.
+  pub token_type: SemanticTokenKind,
+  /// Bitset of LSP semantic-token modifiers.
+  pub modifiers: u32,
+}
+
+/// Semantic-token modifier bit: the token is a declaration.
+pub const SEMANTIC_MODIFIER_DECLARATION: u32 = 1 << 0;
+/// Semantic-token modifier bit: the token is a definition.
+pub const SEMANTIC_MODIFIER_DEFINITION: u32 = 1 << 1;
+
 /// The full index of a document
 #[derive(Debug, Clone, Default)]
 pub struct Index {
@@ -561,6 +634,324 @@ pub fn collect_occurrences(source: &str) -> Vec<IdentifierOccurrence> {
   occurrences
 }
 
+
+/// Collect semantic tokens for both braced VCSS and indented VASS syntax.
+///
+/// Token positions and lengths use UTF-16 code units as required by LSP.
+pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
+  let symbols = analyze(source).symbols;
+  let mut tokens = Vec::new();
+  let mut in_block_comment = false;
+
+  for (line_number, raw_line) in source.split('\n').enumerate() {
+    let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+    let line = if line_number == 0 {
+      line.strip_prefix('\u{feff}').unwrap_or(line)
+    } else {
+      line
+    };
+    let characters: Vec<(usize, char)> = line.char_indices().collect();
+    let mut index = 0usize;
+
+    let mut push_token = |start_byte: usize,
+                          end_byte: usize,
+                          token_type: SemanticTokenKind,
+                          modifiers: u32| {
+      if end_byte <= start_byte {
+        return;
+      }
+      let start = line[..start_byte].encode_utf16().count() as u32;
+      let end = line[..end_byte].encode_utf16().count() as u32;
+      tokens.push(SemanticToken {
+        line: line_number as u32,
+        start,
+        length: end.saturating_sub(start),
+        token_type,
+        modifiers,
+      });
+    };
+
+    while index < characters.len() {
+      let (start_byte, scalar) = characters[index];
+      if scalar.is_whitespace() {
+        index += 1;
+        continue;
+      }
+
+      if in_block_comment {
+        let mut end_index = index;
+        let mut closed = false;
+        while end_index < characters.len() {
+          if characters[end_index].1 == '*'
+            && characters.get(end_index + 1).map(|entry| entry.1) == Some('/')
+          {
+            end_index += 2;
+            closed = true;
+            break;
+          }
+          end_index += 1;
+        }
+        let end_byte = if end_index < characters.len() {
+          characters[end_index].0
+        } else {
+          line.len()
+        };
+        push_token(start_byte, end_byte, SemanticTokenKind::Comment, 0);
+        index = end_index;
+        if closed {
+          in_block_comment = false;
+        }
+        continue;
+      }
+
+      if scalar == '/'
+        && characters.get(index + 1).map(|entry| entry.1) == Some('/')
+      {
+        push_token(start_byte, line.len(), SemanticTokenKind::Comment, 0);
+        break;
+      }
+
+      if scalar == '/'
+        && characters.get(index + 1).map(|entry| entry.1) == Some('*')
+      {
+        let mut end_index = index + 2;
+        let mut closed = false;
+        while end_index < characters.len() {
+          if characters[end_index].1 == '*'
+            && characters.get(end_index + 1).map(|entry| entry.1) == Some('/')
+          {
+            end_index += 2;
+            closed = true;
+            break;
+          }
+          end_index += 1;
+        }
+        let end_byte = if end_index < characters.len() {
+          characters[end_index].0
+        } else {
+          line.len()
+        };
+        push_token(start_byte, end_byte, SemanticTokenKind::Comment, 0);
+        index = end_index;
+        in_block_comment = !closed;
+        continue;
+      }
+
+      if scalar == '"' || scalar == '\'' {
+        let delimiter = scalar;
+        let mut end_index = index + 1;
+        let mut escaped = false;
+        while end_index < characters.len() {
+          let current = characters[end_index].1;
+          if escaped {
+            escaped = false;
+          } else if current == '\\' {
+            escaped = true;
+          } else if current == delimiter {
+            end_index += 1;
+            break;
+          }
+          end_index += 1;
+        }
+        let end_byte = if end_index < characters.len() {
+          characters[end_index].0
+        } else {
+          line.len()
+        };
+        push_token(start_byte, end_byte, SemanticTokenKind::String, 0);
+        index = end_index;
+        continue;
+      }
+
+      if scalar == '$' {
+        let mut end_index = index + 1;
+        while end_index < characters.len() {
+          let current = characters[end_index].1;
+          if current.is_alphanumeric() || current == '_' || current == '-' {
+            end_index += 1;
+          } else {
+            break;
+          }
+        }
+        if end_index > index + 1 {
+          let end_byte = if end_index < characters.len() {
+            characters[end_index].0
+          } else {
+            line.len()
+          };
+          let start_column = line[..start_byte].encode_utf16().count() as u32;
+          let is_declaration = symbols.iter().any(|symbol| {
+            symbol.kind == SymbolKind::Variable
+              && symbol.name == line[start_byte + 1..end_byte]
+              && symbol.line == line_number as u32
+              && symbol.col.saturating_sub(1) == start_column
+          });
+          let modifiers = if is_declaration {
+            SEMANTIC_MODIFIER_DECLARATION | SEMANTIC_MODIFIER_DEFINITION
+          } else {
+            0
+          };
+          push_token(start_byte, end_byte, SemanticTokenKind::Variable, modifiers);
+          index = end_index;
+          continue;
+        }
+      }
+
+      if scalar == '@' {
+        let mut end_index = index + 1;
+        while end_index < characters.len() {
+          let current = characters[end_index].1;
+          if current.is_alphanumeric() || current == '_' || current == '-' {
+            end_index += 1;
+          } else {
+            break;
+          }
+        }
+        if end_index > index + 1 {
+          let end_byte = if end_index < characters.len() {
+            characters[end_index].0
+          } else {
+            line.len()
+          };
+          push_token(start_byte, end_byte, SemanticTokenKind::Keyword, 0);
+          index = end_index;
+          continue;
+        }
+      }
+
+      let is_numeric_start = scalar.is_ascii_digit()
+        || (scalar == '.'
+          && characters
+            .get(index + 1)
+            .is_some_and(|entry| entry.1.is_ascii_digit()));
+      if is_numeric_start {
+        let mut end_index = index + 1;
+        while end_index < characters.len() {
+          let current = characters[end_index].1;
+          let previous = characters[end_index - 1].1;
+          let numeric = current.is_ascii_digit()
+            || current == '.'
+            || current.is_ascii_alphabetic()
+            || current == '%'
+            || (matches!(current, '+' | '-') && matches!(previous, 'e' | 'E'));
+          if numeric {
+            end_index += 1;
+          } else {
+            break;
+          }
+        }
+        let end_byte = if end_index < characters.len() {
+          characters[end_index].0
+        } else {
+          line.len()
+        };
+        push_token(start_byte, end_byte, SemanticTokenKind::Number, 0);
+        index = end_index;
+        continue;
+      }
+
+      if scalar == '.' || scalar == '#' {
+        let next_is_identifier = characters.get(index + 1).is_some_and(|entry| {
+          entry.1.is_alphanumeric() || entry.1 == '_' || entry.1 == '-'
+        });
+        let previous_is_identifier = index > 0
+          && (characters[index - 1].1.is_alphanumeric()
+            || matches!(characters[index - 1].1, '_' | '-'));
+        if next_is_identifier && !previous_is_identifier {
+          let mut end_index = index + 2;
+          while end_index < characters.len() {
+            let current = characters[end_index].1;
+            if current.is_alphanumeric() || current == '_' || current == '-' {
+              end_index += 1;
+            } else {
+              break;
+            }
+          }
+          let end_byte = if end_index < characters.len() {
+            characters[end_index].0
+          } else {
+            line.len()
+          };
+          push_token(start_byte, end_byte, SemanticTokenKind::Class, 0);
+          index = end_index;
+          continue;
+        }
+      }
+
+      let is_identifier_start = scalar.is_alphabetic() || scalar == '_' || scalar == '-';
+      if is_identifier_start {
+        let mut end_index = index + 1;
+        while end_index < characters.len() {
+          let current = characters[end_index].1;
+          if current.is_alphanumeric() || current == '_' || current == '-' {
+            end_index += 1;
+          } else {
+            break;
+          }
+        }
+        let end_byte = if end_index < characters.len() {
+          characters[end_index].0
+        } else {
+          line.len()
+        };
+
+        let before = line[..start_byte].trim_end();
+        let after = line[end_byte..].trim_start();
+        let start_column = line[..start_byte].encode_utf16().count() as u32;
+        let is_property = before.chars().all(char::is_whitespace) && after.starts_with(':');
+        let is_function = after.starts_with('(');
+        let is_declaration = symbols.iter().any(|symbol| {
+          symbol.name == line[start_byte..end_byte]
+            && symbol.line == line_number as u32
+            && symbol.col == start_column
+            && matches!(symbol.kind, SymbolKind::Function | SymbolKind::Mixin)
+        });
+        let is_boolean = matches!(&line[start_byte..end_byte], "true" | "false" | "null");
+
+        let (token_type, modifiers) = if is_property {
+          (SemanticTokenKind::Property, 0)
+        } else if is_function {
+          let kind = if is_declaration {
+            SemanticTokenKind::Method
+          } else {
+            SemanticTokenKind::Function
+          };
+          let modifiers = if is_declaration {
+            SEMANTIC_MODIFIER_DECLARATION | SEMANTIC_MODIFIER_DEFINITION
+          } else {
+            0
+          };
+          (kind, modifiers)
+        } else if is_boolean {
+          (SemanticTokenKind::Keyword, 0)
+        } else {
+          (SemanticTokenKind::Type, 0)
+        };
+        push_token(start_byte, end_byte, token_type, modifiers);
+        index = end_index;
+        continue;
+      }
+
+      if matches!(
+        scalar,
+        '&' | '{' | '}' | ':' | ';' | ',' | '(' | ')' | '[' | ']'
+          | '+' | '-' | '*' | '/' | '%' | '>' | '<' | '=' | '!' | '|' | '~'
+      ) {
+        let end_byte = characters
+          .get(index + 1)
+          .map(|entry| entry.0)
+          .unwrap_or(line.len());
+        push_token(start_byte, end_byte, SemanticTokenKind::Operator, 0);
+      }
+
+      index += 1;
+    }
+  }
+
+  tokens.sort_by_key(|token| (token.line, token.start));
+  tokens
+}
+
 /// Return a document line using LSP's zero-based line index.
 ///
 /// Unlike `str::lines`, this also represents the empty final line after a
@@ -895,4 +1286,75 @@ mod tests {
     assert_eq!(mixin.kind, IdentifierKind::Callable);
     assert!(!mixin.is_declaration);
   }
+#[test]
+  fn semantic_tokens_classify_vcss_variables_properties_functions_and_selectors() {
+    let source = "$accent: #fff;\n.button {\n  color: $accent;\n  width: calc(100% - 2px);\n}\n";
+    let tokens = semantic_tokens(source);
+
+    assert!(tokens.iter().any(|token| {
+      token.token_type == SemanticTokenKind::Variable
+        && token.modifiers & SEMANTIC_MODIFIER_DECLARATION != 0
+    }));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Class));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Property));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Function));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Number));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Operator));
+  }
+
+  #[test]
+  fn semantic_tokens_preserve_comments_and_strings_without_fake_identifiers() {
+    let source = "$real: red;\n.a {\n  // $commented ghost(1)\n  content: \"$stringVar fake()\";\n  color: $real;\n}\n";
+    let tokens = semantic_tokens(source);
+
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Comment));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::String));
+    assert_eq!(
+      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Variable).count(),
+      2
+    );
+    assert_eq!(
+      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Function).count(),
+      0
+    );
+  }
+
+  #[test]
+  fn semantic_tokens_support_indented_vass_and_at_rules() {
+    let source = "$tone: red\n.card\n  @include surface($tone)\n  color: $tone\n";
+    let tokens = semantic_tokens(source);
+
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Keyword));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Method));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Property));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Variable));
+    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Class));
+  }
+
+  #[test]
+  fn semantic_tokens_use_utf16_positions_after_non_bmp_text() {
+    let source = ".a { content: \"😀\"; color: $accent; }\n";
+    let tokens = semantic_tokens(source);
+    let accent = tokens
+      .iter()
+      .find(|token| token.token_type == SemanticTokenKind::Variable && token.modifiers == 0)
+      .unwrap();
+    assert_eq!(accent.start, 27);
+    assert_eq!(accent.length, 7);
+  }
+
+  #[test]
+  fn semantic_tokens_keep_multiline_block_comment_state() {
+    let source = ".a {\n  /* comment starts\n     $fake: red;\n  */\n  color: $real;\n}\n";
+    let tokens = semantic_tokens(source);
+    assert!(tokens.iter().any(|token| {
+      token.token_type == SemanticTokenKind::Comment && token.line == 2
+    }));
+    assert_eq!(
+      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Variable).count(),
+      1
+    );
+  }
+
+
 }
