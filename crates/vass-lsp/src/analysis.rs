@@ -907,8 +907,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let is_property =
           declaration_prefix.chars().all(char::is_whitespace) && after.starts_with(':');
         let is_function = after.starts_with('(');
-        let is_url_function =
-          line[start_byte..end_byte].eq_ignore_ascii_case("url") && is_function;
+        let is_url_function = line[start_byte..end_byte].eq_ignore_ascii_case("url") && is_function;
         if is_url_function {
           pending_url_function = true;
         }
@@ -1452,8 +1451,7 @@ mod tests {
 
   #[test]
   fn semantic_tokens_classify_inline_declarations_and_placeholder_selectors() {
-    let source =
-      ".card{background:url(https://example.test/a.png);color:red;width:calc(100% - 2px);}\n%btn{padding:4px;}\n";
+    let source = ".card{background:url(https://example.test/a.png);color:red;width:calc(100% - 2px);}\n%btn{padding:4px;}\n";
     let tokens = semantic_tokens(source);
     let properties = tokens
       .iter()
@@ -1465,9 +1463,11 @@ mod tests {
     assert_eq!(properties[1].line, 0);
     assert_eq!(properties[2].line, 0);
     assert_eq!(properties[3].line, 1);
-    assert!(!tokens
-      .iter()
-      .any(|token| token.token_type == SemanticTokenKind::Comment));
+    assert!(
+      !tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Comment)
+    );
 
     let placeholder = tokens
       .iter()
