@@ -10,13 +10,18 @@ use super::base::Parser;
 
 /// Parse a `.vcss` (braces) stylesheet
 pub fn parse(source: &str) -> Result<Stylesheet> {
-  Ok(parse_with_spans(source)?.stylesheet)
+  let mut p = Parser::with_syntax(source, Syntax::Braces)?;
+  let body = p.parse_vcss_stmts(/* top */ true)?;
+  Ok(Stylesheet {
+    body,
+    syntax: Syntax::Braces,
+  })
 }
 
 /// Parse a brace-syntax stylesheet and return source spans for each statement
 /// and complete value-expression production.
 pub fn parse_with_spans(source: &str) -> Result<ParsedStylesheet> {
-  let mut p = Parser::with_syntax(source, Syntax::Braces)?;
+  let mut p = Parser::with_syntax_and_spans(source, Syntax::Braces)?;
   let body = p.parse_vcss_stmts(/* top */ true)?;
   let stylesheet = Stylesheet {
     body,
