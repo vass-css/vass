@@ -1,7 +1,7 @@
 //! The LSP server: state, dispatch loop and all request/notification
 //! handlers. Transport-agnostic — I/O is passed in as reader/writer.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::{BufRead, BufWriter, Write};
 use std::path::PathBuf;
 
@@ -23,31 +23,18 @@ fn lsp_range(start_line: u32, start_character: u32, end_line: u32, end_character
 
 /// Find every exact occurrence of a VASS identifier in a document.
 fn identifier_ranges(source: &str, identifier: &str) -> Vec<Value> {
-  let mut ranges = Vec::new();
-  let mut seen = HashSet::new();
-  let line_count = source.split('\n').count();
-
-  for line in 0..line_count {
-    let mut character = 0u32;
-    let line_text = analysis::line_text_at(source, line as u32).unwrap_or("");
-    for scalar in line_text.chars() {
-      if let Some((word, start, end)) = analysis::word_at(source, line as u32, character)
-        && word == identifier
-        && seen.insert((line as u32, start, end))
-      {
-        ranges.push(lsp_range(line as u32, start, line as u32, end));
-      }
-      character += scalar.len_utf16() as u32;
-    }
-  }
-
-  ranges.sort_by_key(|range| {
-    (
-      range["start"]["line"].as_u64().unwrap_or(0),
-      range["start"]["character"].as_u64().unwrap_or(0),
-    )
-  });
-  ranges
+  analysis::collect_occurrences(source)
+    .into_iter()
+    .filter(|occurrence| occurrence.name == identifier)
+    .map(|occurrence| {
+      lsp_range(
+        occurrence.line,
+        occurrence.start,
+        occurrence.line,
+        occurrence.end,
+      )
+    })
+    .collect()
 }
 
 /// Return the local declaration position for a supported VASS symbol.
@@ -1446,7 +1433,7 @@ mod tests {
     let mut server = Server::new();
     let uri = "file:///tmp/navigation.vcss";
     let second_uri = "file:///tmp/other.vcss";
-    let source = "$tone: red;\n.a {\n  color: $tone;\n  background: rgb(1, 2, 3);\n}\n";
+    let source = "$tone: red;\n.a {\n  color: $tone;\n  content: \"$tone\"; // $tone in a comment\n  background: rgb(1, 2, 3);\n}\n";
     let mut input = String::new();
     input.push_str(&request(1, "initialize", json!({ "capabilities": {} })));
     input.push_str(&notification("initialized", json!({})));
