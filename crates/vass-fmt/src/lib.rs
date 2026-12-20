@@ -7,6 +7,20 @@
 //!   one level each, two spaces per level), trim trailing whitespace,
 //!   collapse blank runs.
 
+/// Crate result type alias retained for API compatibility.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Formatter errors retained for API compatibility.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+  /// Formatting failed.
+  #[error("Format error: {0}")]
+  Format(String),
+  /// Parsing failed.
+  #[error("{0}")]
+  Parse(String),
+}
+
 /// Format a document. `braces` selects the `.vcss` style; `false` formats the
 /// indented `.vass` style.
 pub fn format_source(source: &str, braces: bool) -> String {
