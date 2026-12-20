@@ -213,17 +213,6 @@ impl Writer {
     self.just_emitted = true;
   }
 
-  /// Emit a raw (already final) line such as a comment
-  fn emit_raw(&mut self, text: &str) {
-    if self.pending_blank && !self.out.is_empty() {
-      self.out.push('\n');
-    }
-    self.pending_blank = false;
-    self.out.push_str(&self.indent());
-    self.out.push_str(text);
-    self.out.push('\n');
-    self.just_emitted = true;
-  }
 }
 
 /// Formatter for the braced syntax.
