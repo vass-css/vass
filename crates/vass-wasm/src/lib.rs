@@ -209,12 +209,7 @@ mod tests {
 
   #[test]
   fn explicit_syntax_and_style_support_compressed_output() {
-    let result = compile_with_syntax_and_style(
-      ".a { color: red; }",
-      "vcss",
-      "compressed",
-    )
-    .unwrap();
+    let result = compile_with_syntax_and_style(".a { color: red; }", "vcss", "compressed").unwrap();
     assert_eq!(result, ".a{color:red}\n");
   }
 }
