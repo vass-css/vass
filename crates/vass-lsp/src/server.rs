@@ -1645,7 +1645,7 @@ mod tests {
   fn semantic_tokens_full_protocol_encodes_sorted_utf16_delta_data() {
     let mut server = Server::new();
     let uri = "file:///tmp/semantic.vcss";
-    let source = "$accent: red;\\n.card { color: $accent; content: \\"😀\\"; }\\n";
+    let source = "$accent: red;\n.card { color: $accent; content: \"😀\"; }\n";
     let mut input = String::new();
     input.push_str(&request(1, "initialize", json!({ "capabilities": {} })));
     input.push_str(&notification("initialized", json!({})));
@@ -1754,7 +1754,7 @@ mod tests {
         "uri": uri,
         "languageId": "vass",
         "version": 1,
-        "text": "$tone: blue\\n.card\\n  color: $tone\\n"
+        "text": "$tone: blue\n.card\n  color: $tone\n"
       }}),
     ));
     input.push_str(&request(
@@ -1766,7 +1766,7 @@ mod tests {
       "textDocument/didChange",
       json!({
         "textDocument": { "uri": uri, "version": 2 },
-        "contentChanges": [{ "text": ".card\\n  color: red\\n" }]
+        "contentChanges": [{ "text": ".card\n  color: red\n" }]
       }),
     ));
     input.push_str(&request(
