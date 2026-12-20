@@ -1,6 +1,6 @@
 //! Brace syntax parser (`.vcss`, like VCSS)
 
-use vass_core::ast::input::Syntax;
+use vass_core::ast::input::{AstNodeKind, ParsedStylesheet, Syntax};
 use vass_core::ast::input::statement::{Statement, Stylesheet};
 use vass_core::error::Result;
 
@@ -10,11 +10,21 @@ use super::base::Parser;
 
 /// Parse a `.vcss` (braces) stylesheet
 pub fn parse(source: &str) -> Result<Stylesheet> {
+  Ok(parse_with_spans(source)?.stylesheet)
+}
+
+/// Parse a brace-syntax stylesheet and return source spans for each statement
+/// and complete value-expression production.
+pub fn parse_with_spans(source: &str) -> Result<ParsedStylesheet> {
   let mut p = Parser::with_syntax(source, Syntax::Braces)?;
   let body = p.parse_vcss_stmts(/* top */ true)?;
-  Ok(Stylesheet {
+  let stylesheet = Stylesheet {
     body,
     syntax: Syntax::Braces,
+  };
+  Ok(ParsedStylesheet {
+    stylesheet,
+    node_spans: p.take_ast_node_spans(),
   })
 }
 
@@ -44,7 +54,19 @@ impl Parser {
         _ => {}
       }
       let stmt_start = self.peek().clone();
-      let stmt = self.parse_vcss_stmt()?;
+      let start_pos = self.pos;
+      let node_id = self.begin_ast_node(AstNodeKind::Statement);
+      let stmt = match self.parse_vcss_stmt() {
+        Ok(stmt) => {
+          let span = self.consumed_span(start_pos);
+          self.finish_ast_node(node_id, span);
+          stmt
+        }
+        Err(error) => {
+          self.cancel_ast_node(node_id);
+          return Err(error);
+        }
+      };
       match &stmt {
         Statement::Comment { .. } => {}
         Statement::Use(_) | Statement::Forward(_) => {

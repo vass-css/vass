@@ -9,7 +9,7 @@ pub mod selector;
 pub mod stylesheet;
 
 pub use stylesheet::{parse_expr_snippet, parse_interp_text};
-pub use vass_core::ast::input::Syntax;
+pub use vass_core::ast::input::{AstNodeKind, AstNodeSpan, ParsedStylesheet, Syntax};
 pub use vass_core::ast::input::statement::Stylesheet;
 pub use vass_core::error::Result;
 
@@ -18,6 +18,14 @@ pub fn parse(source: &str, syntax: Syntax) -> Result<Stylesheet> {
   match syntax {
     Syntax::Indented => indented::parse(source),
     Syntax::Braces => braces::parse(source),
+  }
+}
+
+/// Parse source using syntax and retain statement/expression source spans.
+pub fn parse_with_spans(source: &str, syntax: Syntax) -> Result<ParsedStylesheet> {
+  match syntax {
+    Syntax::Indented => indented::parse_with_spans(source),
+    Syntax::Braces => braces::parse_with_spans(source),
   }
 }
 
@@ -43,6 +51,44 @@ mod tests {
   fn test_parse_indented() {
     let result = parse(".a\n  color: red\n", Syntax::Indented);
     assert!(result.is_ok());
+  }
+
+  #[test]
+  fn test_braces_ast_spans_cover_nested_statements_and_expressions() {
+    let source = ".root { color: \\\"বাংলা\\\"; .nested { width: 1px; } }";
+    let parsed = parse_with_spans(source, Syntax::Braces).unwrap();
+    let spans = &parsed.node_spans;
+
+    assert_eq!(spans.len(), 6);
+    for (expected_id, entry) in spans.iter().enumerate() {
+      assert_eq!(entry.node_id, expected_id as u32);
+      assert!(source.get(entry.span.range()).is_some(), "span must use UTF-8 byte boundaries");
+    }
+    assert_eq!(spans[0].kind, AstNodeKind::Statement);
+    assert_eq!(spans[0].parent_id, None);
+    assert_eq!(spans[1].parent_id, Some(0));
+    assert_eq!(spans[2].kind, AstNodeKind::Expression);
+    assert_eq!(spans[2].parent_id, Some(1));
+    assert_eq!(spans[3].parent_id, Some(0));
+    assert_eq!(spans[4].parent_id, Some(3));
+    assert_eq!(spans[5].parent_id, Some(4));
+  }
+
+  #[test]
+  fn test_indented_ast_spans_cover_nested_statements() {
+    let source = ".root\\n  color: red\\n  .nested\\n    width: 1px\\n";
+    let parsed = parse_with_spans(source, Syntax::Indented).unwrap();
+    let spans = &parsed.node_spans;
+    assert_eq!(spans.len(), 6);
+    assert_eq!(spans[0].parent_id, None);
+    assert_eq!(spans[1].parent_id, Some(0));
+    assert_eq!(spans[2].parent_id, Some(1));
+    assert_eq!(spans[3].parent_id, Some(0));
+    assert_eq!(spans[4].parent_id, Some(3));
+    assert_eq!(spans[5].parent_id, Some(4));
+    for entry in spans {
+      assert!(source.get(entry.span.range()).is_some());
+    }
   }
 
   #[test]

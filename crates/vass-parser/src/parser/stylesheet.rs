@@ -4,7 +4,7 @@
 //! comma list → space list → `or` → `and` → `not` → `==`/`!=` →
 //! `<`/`>`/`<=`/`>=` → `+`/`-` → `*`/`/`/`%` → unary → primary
 
-use vass_core::ast::input::Syntax;
+use vass_core::ast::input::{AstNodeKind, Syntax};
 use vass_core::ast::input::expression::{BinaryOp, CallArg, Expr, Param, StrPart, UnaryOp};
 use vass_core::ast::input::statement::{CallableDecl, IfChain, ImportTarget, Statement, UseRule};
 use vass_core::error::{Error, FixKind, Result};
@@ -42,6 +42,22 @@ impl Parser {
   /// Parse a full value: one or more space lists joined by commas
   /// (e.g. `1px solid #fff`, `Arial, sans-serif`)
   pub fn parse_value_expr(&mut self) -> Result<Expr> {
+    let start_pos = self.pos;
+    let node_id = self.begin_ast_node(AstNodeKind::Expression);
+    match self.parse_value_expr_inner() {
+      Ok(expr) => {
+        let span = self.consumed_span(start_pos);
+        self.finish_ast_node(node_id, span);
+        Ok(expr)
+      }
+      Err(error) => {
+        self.cancel_ast_node(node_id);
+        Err(error)
+      }
+    }
+  }
+
+  fn parse_value_expr_inner(&mut self) -> Result<Expr> {
     let mut items: Vec<Expr> = vec![self.parse_space_list()?];
     let mut trailing = false;
     while self.at(&Tok::Comma) {

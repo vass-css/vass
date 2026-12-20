@@ -1,6 +1,6 @@
 //! Shared parser infrastructure: token cursor and helpers
 
-use vass_core::ast::input::Syntax;
+use vass_core::ast::input::{AstNodeKind, AstNodeSpan, Syntax};
 use vass_core::error::{Error, Result};
 use vass_core::token::{Position, Span};
 
@@ -18,7 +18,13 @@ pub struct Parser {
   pub syntax: Syntax,
   /// A loud comment captured on a declaration line, to be emitted as its
   /// own statement on the next call (indented syntax trailing comments)
-  pub pending_comment: Option<(String, u32)>,
+  pub pending_comment: Option<(String, u32, Span)>,
+  /// Source spans collected for AST nodes while parsing.
+  pub(crate) ast_node_spans: Vec<AstNodeSpan>,
+  /// Active AST ancestry; each nested parser list adds its parent node.
+  ast_node_stack: Vec<(u32, AstNodeKind)>,
+  /// Next preorder identifier in this parser instance.
+  next_ast_node_id: u32,
 }
 
 impl Parser {
@@ -42,6 +48,9 @@ impl Parser {
       pos: 0,
       syntax,
       pending_comment: None,
+      ast_node_spans: Vec::new(),
+      ast_node_stack: Vec::new(),
+      next_ast_node_id: 0,
     })
   }
 
@@ -178,6 +187,70 @@ impl Parser {
   /// Raw source text from a byte offset to the start of `b`, trimmed
   pub fn raw_from(&self, start: usize, b: &Token) -> String {
     self.src[start..b.start].trim().to_string()
+  }
+
+  /// Begin an AST node and return its preorder identifier.
+  pub(crate) fn begin_ast_node(&mut self, kind: AstNodeKind) -> u32 {
+    let id = self.next_ast_node_id;
+    self.next_ast_node_id = self.next_ast_node_id.saturating_add(1);
+    self.ast_node_stack.push((id, kind));
+    id
+  }
+
+  /// Finish the currently active AST node with its exact source range.
+  pub(crate) fn finish_ast_node(&mut self, node_id: u32, span: Span) {
+    let (active_id, kind) = self
+      .ast_node_stack
+      .pop()
+      .expect("AST node stack must contain the node being completed");
+    debug_assert_eq!(active_id, node_id, "AST nodes must close in LIFO order");
+    let parent_id = self.ast_node_stack.last().map(|(id, _)| *id);
+    self.ast_node_spans.push(AstNodeSpan {
+      node_id,
+      parent_id,
+      kind,
+      span,
+    });
+  }
+
+  /// Cancel a node after a parse error; failed parses never expose a partial index.
+  pub(crate) fn cancel_ast_node(&mut self, node_id: u32) {
+    let (active_id, _) = self
+      .ast_node_stack
+      .pop()
+      .expect("AST node stack must contain the node being cancelled");
+    debug_assert_eq!(active_id, node_id, "AST nodes must close in LIFO order");
+  }
+
+  /// Record a node which was materialized after its token was consumed.
+  pub(crate) fn record_ast_node(&mut self, kind: AstNodeKind, span: Span) {
+    let node_id = self.next_ast_node_id;
+    self.next_ast_node_id = self.next_ast_node_id.saturating_add(1);
+    let parent_id = self.ast_node_stack.last().map(|(id, _)| *id);
+    self.ast_node_spans.push(AstNodeSpan {
+      node_id,
+      parent_id,
+      kind,
+      span,
+    });
+  }
+
+  /// Source range from the first token at start_pos through the last consumed token.
+  pub(crate) fn consumed_span(&self, start_pos: usize) -> Span {
+    let first = self.tokens.get(start_pos).unwrap_or_else(|| self.peek());
+    let last_index = self.pos.saturating_sub(1).max(start_pos);
+    let last = self.tokens.get(last_index).unwrap_or(first);
+    Span::from_positions(
+      Position::new(first.start, first.line, first.col),
+      Position::new(last.end, last.end_line, last.end_col),
+    )
+  }
+
+  /// Return spans in preorder identifier order.
+  pub(crate) fn take_ast_node_spans(&mut self) -> Vec<AstNodeSpan> {
+    let mut spans = std::mem::take(&mut self.ast_node_spans);
+    spans.sort_by_key(|entry| entry.node_id);
+    spans
   }
 
   /// A syntax error anchored at the current token
