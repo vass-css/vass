@@ -9,8 +9,8 @@ pub mod selector;
 pub mod stylesheet;
 
 pub use stylesheet::{parse_expr_snippet, parse_interp_text};
-pub use vass_core::ast::input::{AstNodeKind, AstNodeSpan, ParsedStylesheet, Syntax};
 pub use vass_core::ast::input::statement::Stylesheet;
+pub use vass_core::ast::input::{AstNodeKind, AstNodeSpan, ParsedStylesheet, Syntax};
 pub use vass_core::error::Result;
 
 /// Parse `source` using `syntax`
@@ -62,7 +62,10 @@ mod tests {
     assert_eq!(spans.len(), 6);
     for (expected_id, entry) in spans.iter().enumerate() {
       assert_eq!(entry.node_id, expected_id as u32);
-      assert!(source.get(entry.span.range()).is_some(), "span must use UTF-8 byte boundaries");
+      assert!(
+        source.get(entry.span.range()).is_some(),
+        "span must use UTF-8 byte boundaries"
+      );
     }
     assert_eq!(spans[0].kind, AstNodeKind::Statement);
     assert_eq!(spans[0].parent_id, None);
