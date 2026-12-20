@@ -215,8 +215,7 @@ mod tests {
       .node_spans
       .iter()
       .find(|entry| {
-        entry.kind == AstNodeKind::Statement
-          && source.get(entry.span.range()) == Some("color: red")
+        entry.kind == AstNodeKind::Statement && source.get(entry.span.range()) == Some("color: red")
       })
       .expect("declaration span must exclude its trailing comment");
     let comment = parsed
