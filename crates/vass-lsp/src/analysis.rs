@@ -62,7 +62,6 @@ pub struct IdentifierOccurrence {
   pub is_declaration: bool,
 }
 
-
 /// LSP semantic-token type indices, matching the legend advertised by the server.
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -634,7 +633,6 @@ pub fn collect_occurrences(source: &str) -> Vec<IdentifierOccurrence> {
   occurrences
 }
 
-
 /// Collect semantic tokens for both braced VCSS and indented VASS syntax.
 ///
 /// Token positions and lengths use UTF-16 code units as required by LSP.
@@ -653,23 +651,21 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
     let characters: Vec<(usize, char)> = line.char_indices().collect();
     let mut index = 0usize;
 
-    let mut push_token = |start_byte: usize,
-                          end_byte: usize,
-                          token_type: SemanticTokenKind,
-                          modifiers: u32| {
-      if end_byte <= start_byte {
-        return;
-      }
-      let start = line[..start_byte].encode_utf16().count() as u32;
-      let end = line[..end_byte].encode_utf16().count() as u32;
-      tokens.push(SemanticToken {
-        line: line_number as u32,
-        start,
-        length: end.saturating_sub(start),
-        token_type,
-        modifiers,
-      });
-    };
+    let mut push_token =
+      |start_byte: usize, end_byte: usize, token_type: SemanticTokenKind, modifiers: u32| {
+        if end_byte <= start_byte {
+          return;
+        }
+        let start = line[..start_byte].encode_utf16().count() as u32;
+        let end = line[..end_byte].encode_utf16().count() as u32;
+        tokens.push(SemanticToken {
+          line: line_number as u32,
+          start,
+          length: end.saturating_sub(start),
+          token_type,
+          modifiers,
+        });
+      };
 
     while index < characters.len() {
       let (start_byte, scalar) = characters[index];
@@ -704,16 +700,12 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         continue;
       }
 
-      if scalar == '/'
-        && characters.get(index + 1).map(|entry| entry.1) == Some('/')
-      {
+      if scalar == '/' && characters.get(index + 1).map(|entry| entry.1) == Some('/') {
         push_token(start_byte, line.len(), SemanticTokenKind::Comment, 0);
         break;
       }
 
-      if scalar == '/'
-        && characters.get(index + 1).map(|entry| entry.1) == Some('*')
-      {
+      if scalar == '/' && characters.get(index + 1).map(|entry| entry.1) == Some('*') {
         let mut end_index = index + 2;
         let mut closed = false;
         while end_index < characters.len() {
@@ -851,9 +843,9 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
       }
 
       if scalar == '.' || scalar == '#' {
-        let next_is_identifier = characters.get(index + 1).is_some_and(|entry| {
-          entry.1.is_alphanumeric() || entry.1 == '_' || entry.1 == '-'
-        });
+        let next_is_identifier = characters
+          .get(index + 1)
+          .is_some_and(|entry| entry.1.is_alphanumeric() || entry.1 == '_' || entry.1 == '-');
         let previous_is_identifier = index > 0
           && (characters[index - 1].1.is_alphanumeric()
             || matches!(characters[index - 1].1, '_' | '-'));
@@ -940,8 +932,27 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
 
       if matches!(
         scalar,
-        '&' | '{' | '}' | ':' | ';' | ',' | '(' | ')' | '[' | ']'
-          | '+' | '-' | '*' | '/' | '%' | '>' | '<' | '=' | '!' | '|' | '~'
+        '&'
+          | '{'
+          | '}'
+          | ':'
+          | ';'
+          | ','
+          | '('
+          | ')'
+          | '['
+          | ']'
+          | '+'
+          | '-'
+          | '*'
+          | '/'
+          | '%'
+          | '>'
+          | '<'
+          | '='
+          | '!'
+          | '|'
+          | '~'
       ) {
         let end_byte = characters
           .get(index + 1)
@@ -1292,7 +1303,7 @@ mod tests {
     assert_eq!(mixin.kind, IdentifierKind::Callable);
     assert!(!mixin.is_declaration);
   }
-#[test]
+  #[test]
   fn semantic_tokens_classify_vcss_variables_properties_functions_and_selectors() {
     let source = "$accent: #fff;\n.button {\n  color: $accent;\n  width: calc(100% - 2px);\n}\n";
     let tokens = semantic_tokens(source);
@@ -1301,11 +1312,31 @@ mod tests {
       token.token_type == SemanticTokenKind::Variable
         && token.modifiers & SEMANTIC_MODIFIER_DECLARATION != 0
     }));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Class));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Property));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Function));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Number));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Operator));
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Class)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Property)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Function)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Number)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Operator)
+    );
   }
 
   #[test]
@@ -1313,14 +1344,28 @@ mod tests {
     let source = "$real: red;\n.a {\n  // $commented ghost(1)\n  content: \"$stringVar fake()\";\n  color: $real;\n}\n";
     let tokens = semantic_tokens(source);
 
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Comment));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::String));
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Comment)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::String)
+    );
     assert_eq!(
-      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Variable).count(),
+      tokens
+        .iter()
+        .filter(|token| token.token_type == SemanticTokenKind::Variable)
+        .count(),
       2
     );
     assert_eq!(
-      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Function).count(),
+      tokens
+        .iter()
+        .filter(|token| token.token_type == SemanticTokenKind::Function)
+        .count(),
       0
     );
   }
@@ -1330,11 +1375,31 @@ mod tests {
     let source = "$tone: red\n.card\n  @include surface($tone)\n  color: $tone\n";
     let tokens = semantic_tokens(source);
 
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Keyword));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Method));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Property));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Variable));
-    assert!(tokens.iter().any(|token| token.token_type == SemanticTokenKind::Class));
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Keyword)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Method)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Property)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Variable)
+    );
+    assert!(
+      tokens
+        .iter()
+        .any(|token| token.token_type == SemanticTokenKind::Class)
+    );
   }
 
   #[test]
@@ -1352,11 +1417,16 @@ mod tests {
   #[test]
   fn semantic_tokens_split_negative_css_numbers_from_operators() {
     let tokens = semantic_tokens(".a {\n  margin: -2px 1.5rem;\n}\n");
-    assert!(tokens.iter().any(|token| {
-      token.token_type == SemanticTokenKind::Operator && token.length == 1
-    }));
+    assert!(
+      tokens
+        .iter()
+        .any(|token| { token.token_type == SemanticTokenKind::Operator && token.length == 1 })
+    );
     assert_eq!(
-      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Number).count(),
+      tokens
+        .iter()
+        .filter(|token| token.token_type == SemanticTokenKind::Number)
+        .count(),
       2
     );
   }
@@ -1365,14 +1435,17 @@ mod tests {
   fn semantic_tokens_keep_multiline_block_comment_state() {
     let source = ".a {\n  /* comment starts\n     $fake: red;\n  */\n  color: $real;\n}\n";
     let tokens = semantic_tokens(source);
-    assert!(tokens.iter().any(|token| {
-      token.token_type == SemanticTokenKind::Comment && token.line == 2
-    }));
+    assert!(
+      tokens
+        .iter()
+        .any(|token| { token.token_type == SemanticTokenKind::Comment && token.line == 2 })
+    );
     assert_eq!(
-      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Variable).count(),
+      tokens
+        .iter()
+        .filter(|token| token.token_type == SemanticTokenKind::Variable)
+        .count(),
       1
     );
   }
-
-
 }
