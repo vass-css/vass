@@ -43,7 +43,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
       let mut src = String::new();
       std::io::Read::read_to_string(&mut std::io::stdin(), &mut src)?;
       let braces = guess_braces(&src);
-      print!("{}", vass_lsp::format::format_source(&src, braces));
+      print!("{}", vass_fmt::format_source(&src, braces));
       checked += 1;
       continue;
     }
@@ -52,7 +52,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     let source = std::fs::read_to_string(&path)
       .map_err(|e| anyhow::anyhow!("can't read `{}`: {}", path.display(), e))?;
     let braces = path_braces(&path, &source);
-    let formatted = vass_lsp::format::format_source(&source, braces);
+    let formatted = vass_fmt::format_source(&source, braces);
     checked += 1;
 
     if args.check {
