@@ -94,7 +94,7 @@ pub fn compile_string(
     load_paths: options.load_paths.clone(),
     loader: None,
   };
-  let css = evaluate_with(&stylesheet, eval_options).map_err(|error| match error.kind {
+  let css = evaluate_with(&stylesheet, eval_options).map_err(|error| match &error.kind {
     ErrorKind::Import => Error::Import(error.to_string()),
     ErrorKind::Io => Error::Io(std::io::Error::other(error.to_string())),
     _ => Error::Evaluation(error.to_string()),
