@@ -1423,4 +1423,140 @@ mod tests {
     );
     assert_eq!(uri_to_path("untitled:Untitled-1"), None);
   }
+#[test]
+  fn navigation_refactor_signature_and_outline_protocol_features() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/navigation.vcss";
+    let second_uri = "file:///tmp/other.vcss";
+    let source = "$tone: red;\n.a {\n  color: $tone;\n  background: rgb(1, 2, 3);\n}\n";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({ "capabilities": {} })));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri, "languageId": "vcss", "version": 1, "text": source
+      }}),
+    ));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": second_uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": ".b {\n  border-color: $tone;\n}\n"
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/references",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 },
+        "context": { "includeDeclaration": true }
+      }),
+    ));
+    input.push_str(&request(
+      3,
+      "textDocument/documentHighlight",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 }
+      }),
+    ));
+    input.push_str(&request(
+      4,
+      "textDocument/prepareRename",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 }
+      }),
+    ));
+    input.push_str(&request(
+      5,
+      "textDocument/rename",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 },
+        "newName": "primary"
+      }),
+    ));
+    input.push_str(&request(
+      6,
+      "workspace/symbol",
+      json!({ "query": "tone" }),
+    ));
+    input.push_str(&request(
+      7,
+      "textDocument/signatureHelp",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 3, "character": 23 }
+      }),
+    ));
+    input.push_str(&request(
+      8,
+      "textDocument/foldingRange",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(
+      9,
+      "textDocument/selectionRange",
+      json!({
+        "textDocument": { "uri": uri },
+        "positions": [{ "line": 2, "character": 11 }]
+      }),
+    ));
+    input.push_str(&request(10, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| messages.iter().find(|message| message["id"] == id).cloned().unwrap();
+
+    let capabilities = &by_id(1)["result"]["capabilities"];
+    assert_eq!(capabilities["referencesProvider"], true);
+    assert_eq!(capabilities["documentHighlightProvider"], true);
+    assert_eq!(capabilities["renameProvider"]["prepareProvider"], true);
+    assert_eq!(capabilities["signatureHelpProvider"]["triggerCharacters"][0], "(");
+    assert_eq!(capabilities["foldingRangeProvider"], true);
+    assert_eq!(capabilities["selectionRangeProvider"], true);
+    assert_eq!(capabilities["workspaceSymbolProvider"], true);
+
+    let references = by_id(2)["result"].as_array().unwrap().clone();
+    assert_eq!(references.len(), 3, "{references:?}");
+    assert!(references.iter().any(|location| location["uri"] == second_uri));
+
+    let highlights = by_id(3)["result"].as_array().unwrap();
+    assert_eq!(highlights.len(), 2, "{highlights:?}");
+    assert!(highlights.iter().any(|highlight| highlight["kind"] == 3));
+    assert!(highlights.iter().any(|highlight| highlight["kind"] == 2));
+
+    let prepared = by_id(4)["result"].clone();
+    assert_eq!(prepared["placeholder"], "$tone");
+    assert_eq!(prepared["range"]["start"]["line"], 2);
+
+    let changes = &by_id(5)["result"]["changes"];
+    assert_eq!(changes[uri].as_array().unwrap().len(), 2);
+    assert_eq!(changes[second_uri].as_array().unwrap().len(), 1);
+    assert!(changes[uri].as_array().unwrap().iter().all(|edit| edit["newText"] == "$primary"));
+
+    let workspace_symbols = by_id(6)["result"].as_array().unwrap();
+    assert_eq!(workspace_symbols.len(), 1, "{workspace_symbols:?}");
+    assert_eq!(workspace_symbols[0]["name"], "$tone");
+
+    let signature = by_id(7)["result"].clone();
+    assert!(signature["signatures"][0]["label"].as_str().unwrap().starts_with("rgb("));
+    assert_eq!(signature["activeParameter"], 2);
+
+    let folds = by_id(8)["result"].as_array().unwrap();
+    assert!(folds.iter().any(|fold| fold["startLine"] == 1 && fold["endLine"] == 4));
+
+    let selection = &by_id(9)["result"][0];
+    assert_eq!(selection["range"]["start"]["character"], 9);
+    assert_eq!(selection["range"]["end"]["character"], 14);
+    assert!(selection["parent"]["range"]["end"]["line"].as_u64().unwrap() >= 4);
+  }
+
+
 }
