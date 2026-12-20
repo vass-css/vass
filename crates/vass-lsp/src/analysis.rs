@@ -36,6 +36,33 @@ pub enum SymbolKind {
   AtRule,
 }
 
+
+/// Category of an identifier occurrence relevant to local symbol navigation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdentifierKind {
+  /// A Sass-style variable reference with its leading dollar sign.
+  Variable,
+  /// A function or mixin name used in a call or include directive.
+  Callable,
+}
+
+/// One identifier occurrence with a zero-based UTF-16 source range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentifierOccurrence {
+  /// Identifier text; variable names retain their leading dollar sign.
+  pub name: String,
+  /// Zero-based document line.
+  pub line: u32,
+  /// Zero-based UTF-16 start column, inclusive.
+  pub start: u32,
+  /// Zero-based UTF-16 end column, exclusive.
+  pub end: u32,
+  /// Identifier category.
+  pub kind: IdentifierKind,
+  /// Whether this range is the matching declaration in this document.
+  pub is_declaration: bool,
+}
+
 /// The full index of a document
 #[derive(Debug, Clone, Default)]
 pub struct Index {
@@ -422,6 +449,120 @@ fn symbol_lsp_kind(k: SymbolKind) -> u32 {
   }
 }
 
+
+/// Collect variable and callable identifier occurrences from a stylesheet.
+///
+/// The scanner uses the same comment/string-aware source view as document
+/// analysis. It returns UTF-16 ranges and keeps occurrences even when the
+/// declaration is in another document, allowing workspace consumers to
+/// resolve references against a separately indexed declaration.
+pub fn collect_occurrences(source: &str) -> Vec<IdentifierOccurrence> {
+  let code = code_view(source);
+  let symbols = analyze(source).symbols;
+  let mut occurrences = Vec::new();
+
+  for (line_number, line) in code.iter().enumerate() {
+    let characters: Vec<(usize, char)> = line.char_indices().collect();
+    let mut index = 0usize;
+
+    while index < characters.len() {
+      let (start_byte, first) = characters[index];
+
+      if first == '$' {
+        let mut end_index = index + 1;
+        while end_index < characters.len() {
+          let scalar = characters[end_index].1;
+          if scalar.is_alphanumeric() || scalar == '_' || scalar == '-' {
+            end_index += 1;
+          } else {
+            break;
+          }
+        }
+
+        if end_index > index + 1 {
+          let end_byte = if end_index < characters.len() {
+            characters[end_index].0
+          } else {
+            line.len()
+          };
+          let name = line[start_byte..end_byte].to_string();
+          let start = line[..start_byte].encode_utf16().count() as u32;
+          let end = line[..end_byte].encode_utf16().count() as u32;
+          let is_declaration = symbols.iter().any(|symbol| {
+            symbol.kind == SymbolKind::Variable
+              && symbol.name == name.trim_start_matches('$')
+              && symbol.line == line_number as u32
+              && symbol.col.saturating_sub(1) == start
+          });
+
+          occurrences.push(IdentifierOccurrence {
+            name,
+            line: line_number as u32,
+            start,
+            end,
+            kind: IdentifierKind::Variable,
+            is_declaration,
+          });
+          index = end_index;
+          continue;
+        }
+      }
+
+      let is_identifier_start = first.is_alphanumeric() || first == '_' || first == '-';
+      if is_identifier_start {
+        let mut end_index = index + 1;
+        while end_index < characters.len() {
+          let scalar = characters[end_index].1;
+          if scalar.is_alphanumeric() || scalar == '_' || scalar == '-' {
+            end_index += 1;
+          } else {
+            break;
+          }
+        }
+
+        let end_byte = if end_index < characters.len() {
+          characters[end_index].0
+        } else {
+          line.len()
+        };
+        let before = line[..start_byte].trim_end();
+        let after = line[end_byte..].trim_start();
+        let is_include_target = before.ends_with("@include");
+        let is_call_target = after.starts_with('(');
+
+        if is_include_target || is_call_target {
+          let name = line[start_byte..end_byte].to_string();
+          let start = line[..start_byte].encode_utf16().count() as u32;
+          let end = line[..end_byte].encode_utf16().count() as u32;
+          let is_declaration = symbols.iter().any(|symbol| {
+            matches!(symbol.kind, SymbolKind::Mixin | SymbolKind::Function)
+              && symbol.name == name
+              && symbol.line == line_number as u32
+              && symbol.col == start
+          });
+
+          occurrences.push(IdentifierOccurrence {
+            name,
+            line: line_number as u32,
+            start,
+            end,
+            kind: IdentifierKind::Callable,
+            is_declaration,
+          });
+          index = end_index;
+          continue;
+        }
+        index = end_index;
+        continue;
+      }
+
+      index += 1;
+    }
+  }
+
+  occurrences
+}
+
 /// Return a document line using LSP's zero-based line index.
 ///
 /// Unlike `str::lines`, this also represents the empty final line after a
@@ -679,4 +820,74 @@ mod tests {
     assert_eq!(line_text_at("one\r\ntwo\r\n", 1), Some("two"));
     assert_eq!(line_text_at("one\r\ntwo\r\n", 2), Some(""));
   }
+#[test]
+  fn collect_occurrences_finds_variables_and_callable_references() {
+    let source = "$accent: red;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) {\n  @return $n * 2;\n}\n.a {\n  color: $accent;\n  @include card(4px);\n  width: double(2);\n}\n";
+    let occurrences = collect_occurrences(source);
+
+    let accent: Vec<_> = occurrences
+      .iter()
+      .filter(|occurrence| occurrence.name == "$accent")
+      .collect();
+    assert_eq!(accent.len(), 2, "{accent:?}");
+    assert!(accent.iter().any(|occurrence| occurrence.is_declaration));
+    assert!(accent.iter().any(|occurrence| !occurrence.is_declaration));
+
+    let card: Vec<_> = occurrences
+      .iter()
+      .filter(|occurrence| occurrence.name == "card")
+      .collect();
+    assert_eq!(card.len(), 2, "{card:?}");
+    assert!(card.iter().any(|occurrence| occurrence.is_declaration));
+    assert!(card.iter().any(|occurrence| !occurrence.is_declaration));
+
+    let double: Vec<_> = occurrences
+      .iter()
+      .filter(|occurrence| occurrence.name == "double")
+      .collect();
+    assert_eq!(double.len(), 2, "{double:?}");
+    assert!(double.iter().any(|occurrence| occurrence.is_declaration));
+    assert!(double.iter().any(|occurrence| !occurrence.is_declaration));
+  }
+
+  #[test]
+  fn collect_occurrences_ignores_comments_and_string_contents() {
+    let source = "// $hidden: red; ghost(1)\n$visible: \"ghost($hidden)\";\n.a {\n  // $commented\n  content: \"ghost($visible)\";\n  color: $visible;\n}\n";
+    let occurrences = collect_occurrences(source);
+
+    assert!(occurrences.iter().any(|item| item.name == "$visible"));
+    assert!(!occurrences.iter().any(|item| item.name == "$hidden"));
+    assert!(!occurrences.iter().any(|item| item.name == "ghost"));
+    assert_eq!(
+      occurrences.iter().filter(|item| item.name == "$visible").count(),
+      2
+    );
+  }
+
+  #[test]
+  fn collect_occurrences_preserves_utf16_columns_after_non_bmp_text() {
+    let source = ".a { content: \"😀\"; color: $accent; }\n";
+    let occurrences = collect_occurrences(source);
+    let accent = occurrences
+      .iter()
+      .find(|item| item.name == "$accent")
+      .unwrap();
+    assert_eq!(accent.start, 25);
+    assert_eq!(accent.end, 32);
+  }
+
+  #[test]
+  fn collect_occurrences_supports_indented_vass_and_external_declarations() {
+    let source = ".a\n  color: $external\n  @include shared\n";
+    let occurrences = collect_occurrences(source);
+    let variable = occurrences.iter().find(|item| item.name == "$external").unwrap();
+    let mixin = occurrences.iter().find(|item| item.name == "shared").unwrap();
+
+    assert_eq!(variable.kind, IdentifierKind::Variable);
+    assert!(!variable.is_declaration);
+    assert_eq!(mixin.kind, IdentifierKind::Callable);
+    assert!(!mixin.is_declaration);
+  }
+
+
 }
