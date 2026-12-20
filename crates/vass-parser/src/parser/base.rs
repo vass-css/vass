@@ -25,6 +25,8 @@ pub struct Parser {
   ast_node_stack: Vec<(u32, AstNodeKind)>,
   /// Next preorder identifier in this parser instance.
   next_ast_node_id: u32,
+  /// Whether this parse call requested a source-span index.
+  capture_ast_spans: bool,
 }
 
 impl Parser {
@@ -33,8 +35,19 @@ impl Parser {
     Self::with_syntax(source, Syntax::Braces)
   }
 
-  /// Create a parser with an explicit syntax
+  /// Create a parser with an explicit syntax.
+  ///
+  /// Regular parsing does not allocate the optional AST source-span index.
   pub fn with_syntax(source: &str, syntax: Syntax) -> Result<Self> {
+    Self::with_tracking(source, syntax, false)
+  }
+
+  /// Create a parser with AST source-span collection enabled.
+  pub(crate) fn with_syntax_and_spans(source: &str, syntax: Syntax) -> Result<Self> {
+    Self::with_tracking(source, syntax, true)
+  }
+
+  fn with_tracking(source: &str, syntax: Syntax, capture_ast_spans: bool) -> Result<Self> {
     // Strip a leading UTF-8 BOM so `src` and the token stream share the
     // same coordinates: raw-text slicing (`raw_between` & friends) indexes
     // `src` with token byte offsets. With a BOM left in `src` every slice
@@ -51,6 +64,7 @@ impl Parser {
       ast_node_spans: Vec::new(),
       ast_node_stack: Vec::new(),
       next_ast_node_id: 0,
+      capture_ast_spans,
     })
   }
 
@@ -189,6 +203,31 @@ impl Parser {
     self.src[start..b.start].trim().to_string()
   }
 
+  /// Capture one complete parser node, preserving nested parent relationships.
+  pub(crate) fn with_ast_node<T>(
+    &mut self,
+    kind: AstNodeKind,
+    parse: impl FnOnce(&mut Self) -> Result<T>,
+  ) -> Result<T> {
+    if !self.capture_ast_spans {
+      return parse(self);
+    }
+
+    let start_pos = self.pos;
+    let node_id = self.begin_ast_node(kind);
+    match parse(self) {
+      Ok(value) => {
+        let span = self.consumed_span(start_pos);
+        self.finish_ast_node(node_id, span);
+        Ok(value)
+      }
+      Err(error) => {
+        self.cancel_ast_node(node_id);
+        Err(error)
+      }
+    }
+  }
+
   /// Begin an AST node and return its preorder identifier.
   pub(crate) fn begin_ast_node(&mut self, kind: AstNodeKind) -> u32 {
     let id = self.next_ast_node_id;
@@ -199,6 +238,9 @@ impl Parser {
 
   /// Finish the currently active AST node with its exact source range.
   pub(crate) fn finish_ast_node(&mut self, node_id: u32, span: Span) {
+    if !self.capture_ast_spans {
+      return;
+    }
     let (active_id, kind) = self
       .ast_node_stack
       .pop()
@@ -215,6 +257,9 @@ impl Parser {
 
   /// Cancel a node after a parse error; failed parses never expose a partial index.
   pub(crate) fn cancel_ast_node(&mut self, node_id: u32) {
+    if !self.capture_ast_spans {
+      return;
+    }
     let (active_id, _) = self
       .ast_node_stack
       .pop()
@@ -224,6 +269,9 @@ impl Parser {
 
   /// Record a node which was materialized after its token was consumed.
   pub(crate) fn record_ast_node(&mut self, kind: AstNodeKind, span: Span) {
+    if !self.capture_ast_spans {
+      return;
+    }
     let node_id = self.next_ast_node_id;
     self.next_ast_node_id = self.next_ast_node_id.saturating_add(1);
     let parent_id = self.ast_node_stack.last().map(|(id, _)| *id);
