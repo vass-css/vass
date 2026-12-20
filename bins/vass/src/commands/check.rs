@@ -11,7 +11,7 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use clap::{Args as ClapArgs, ValueEnum};
-use vass_core::error::{Diagnostic, Error, Severity, color_enabled};
+use vass_core::error::{Diagnostic, Severity, color_enabled};
 
 /// Output layout for `check`
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
