@@ -135,9 +135,13 @@ impl Parser {
     self.try_cross_newline_for_value();
     let mut items: Vec<Expr> = vec![self.parse_or()?];
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
       self.try_cross_newline_for_value();
       if !self.at_value_start() {
+        // A loud comment that is not followed by another value belongs to
+        // the surrounding statement, not to the expression's source span.
+        self.pos = before_trailing_trivia;
         break;
       }
       items.push(self.parse_or()?);
@@ -160,9 +164,11 @@ impl Parser {
   fn parse_or_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_and()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
       self.try_cross_newline_for_value();
       if !(matches!(self.peek().kind, Tok::Ident) && self.peek().text == "or") {
+        self.pos = before_trailing_trivia;
         break;
       }
       self.bump();
@@ -185,9 +191,11 @@ impl Parser {
   fn parse_and_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_not()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
       self.try_cross_newline_for_value();
       if !(matches!(self.peek().kind, Tok::Ident) && self.peek().text == "and") {
+        self.pos = before_trailing_trivia;
         break;
       }
       self.bump();
@@ -258,6 +266,7 @@ impl Parser {
   fn parse_add_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_mul()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
       self.try_cross_newline_for_value();
       let op = match self.peek().kind {
@@ -285,6 +294,7 @@ impl Parser {
   fn parse_mul_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_unary()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
       self.try_cross_newline_for_value();
       let op = match self.peek().kind {
@@ -378,7 +388,9 @@ impl Parser {
             _ => {}
           }
           if depth == 0 {
-            break;
+            self.pos = before_trailing_trivia;
+        self.pos = before_trailing_trivia;
+        break;
           }
           end += 1;
         }
