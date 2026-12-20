@@ -10,13 +10,18 @@ use super::base::{Parser, span_of};
 
 /// Parse a `.vass` (indented) stylesheet
 pub fn parse(source: &str) -> Result<Stylesheet> {
-  Ok(parse_with_spans(source)?.stylesheet)
+  let mut p = Parser::with_syntax(source, Syntax::Indented)?;
+  let body = p.parse_vass_block(0)?;
+  Ok(Stylesheet {
+    body,
+    syntax: Syntax::Indented,
+  })
 }
 
 /// Parse an indented-syntax stylesheet and return source spans for each statement
 /// and complete value-expression production.
 pub fn parse_with_spans(source: &str) -> Result<ParsedStylesheet> {
-  let mut p = Parser::with_syntax(source, Syntax::Indented)?;
+  let mut p = Parser::with_syntax_and_spans(source, Syntax::Indented)?;
   let body = p.parse_vass_block(0)?;
   let stylesheet = Stylesheet {
     body,
