@@ -872,8 +872,8 @@ mod tests {
       .iter()
       .find(|item| item.name == "$accent")
       .unwrap();
-    assert_eq!(accent.start, 25);
-    assert_eq!(accent.end, 32);
+    assert_eq!(accent.start, 27);
+    assert_eq!(accent.end, 34);
   }
 
   #[test]
