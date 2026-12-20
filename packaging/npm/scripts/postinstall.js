@@ -14,9 +14,12 @@ const allowedHosts = new Set([
 const targets = {
   "linux-x64-gnu": { triple: "x86_64-unknown-linux-gnu", executable: "vass" },
   "linux-x64-musl": { triple: "x86_64-unknown-linux-musl", executable: "vass" },
+  "linux-arm64-gnu": { triple: "aarch64-unknown-linux-gnu", executable: "vass" },
+  "linux-arm64-musl": { triple: "aarch64-unknown-linux-musl", executable: "vass" },
   "darwin-x64": { triple: "x86_64-apple-darwin", executable: "vass" },
   "darwin-arm64": { triple: "aarch64-apple-darwin", executable: "vass" },
   "win32-x64": { triple: "x86_64-pc-windows-msvc", executable: "vass.exe" },
+  "win32-arm64": { triple: "aarch64-pc-windows-msvc", executable: "vass.exe" },
 };
 
 function detectLinuxLibc(report = process.report) {
@@ -163,7 +166,7 @@ async function install(options = {}) {
   if (!target) {
     throw new Error(
       "Unsupported npm platform " + platform + "-" + arch + (libc ? "-" + libc : "") +
-      ". Supported targets are Linux x64 (glibc or musl), macOS x64/arm64, and Windows x64.",
+      ". Supported targets are Linux x64/arm64 (glibc or musl), macOS x64/arm64, and Windows x64/arm64.",
     );
   }
 

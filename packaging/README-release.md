@@ -143,12 +143,16 @@ The npm package source is in `packaging/npm`. It is named `vass-css`, declares N
 
 At installation, the package selects only one of these release binaries:
 
-| npm platform | Rust target                | Release asset                     |
-| ------------ | -------------------------- | --------------------------------- |
-| Linux x64    | `x86_64-unknown-linux-gnu` | `vass-x86_64-unknown-linux-gnu`   |
-| macOS x64    | `x86_64-apple-darwin`      | `vass-x86_64-apple-darwin`        |
-| macOS arm64  | `aarch64-apple-darwin`     | `vass-aarch64-apple-darwin`       |
-| Windows x64  | `x86_64-pc-windows-msvc`   | `vass-x86_64-pc-windows-msvc.exe` |
+| npm platform | Rust target | Release asset |
+| ------------ | ----------- | ------------- |
+| Linux x64 (glibc) | `x86_64-unknown-linux-gnu` | `vass-x86_64-unknown-linux-gnu` |
+| Linux x64 (musl) | `x86_64-unknown-linux-musl` | `vass-x86_64-unknown-linux-musl` |
+| Linux ARM64 (glibc) | `aarch64-unknown-linux-gnu` | `vass-aarch64-unknown-linux-gnu` |
+| Linux ARM64 (musl) | `aarch64-unknown-linux-musl` | `vass-aarch64-unknown-linux-musl` |
+| macOS x64 | `x86_64-apple-darwin` | `vass-x86_64-apple-darwin` |
+| macOS ARM64 | `aarch64-apple-darwin` | `vass-aarch64-apple-darwin` |
+| Windows x64 | `x86_64-pc-windows-msvc` | `vass-x86_64-pc-windows-msvc.exe` |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | `vass-aarch64-pc-windows-msvc.exe` |
 
 The installer downloads only the matching raw binary and `SHA256SUMS.txt` from the fixed GitHub release URL, follows HTTPS redirects only to its allowlisted GitHub asset hosts, and verifies the digest before installing the executable. It does not execute the binary during installation. Unsupported platforms, download failures, malformed manifests, and checksum mismatches stop installation with an error.
 
@@ -164,3 +168,33 @@ cd packaging/npm && npm pack --dry-run
 ```
 
 The npm package name's registry ownership and publication status are not verified by this repository. Do not infer either from the package metadata or release workflow.
+
+
+## Current native package matrix (release pipeline update)
+
+Windows MSI files are generated exclusively by the pinned WiX Toolset CLI v7.0.1. The Windows build accepts the WiX v7 OSMF EULA directly for that invocation with `-acceptEula wix7`; no nFPM MSI or WiX alternative MSI builder is used. The WiX CLI is installed as the pinned .NET tool `wix` 7.0.1. Because that CLI targets .NET 8, CI runs it on the supported .NET 10 runtime with `DOTNET_ROLL_FORWARD=Major`; .NET 8 itself is not installed or used. nFPM remains limited to Linux musl package generation.
+
+The current packaging workflow is being extended to build native packages from the Rust workspace on matching GitHub-hosted operating-system and architecture runners.
+
+| Operating system | Native targets | Output formats |
+| --- | --- | --- |
+| Linux | x86_64 and aarch64; GNU and musl binaries | `.deb`, `.rpm`, `.apk`, Arch Linux package, portable `.tar.gz` |
+| Windows | x86_64 and aarch64 MSVC | Inno Setup `.exe`, WiX `.msi`, portable `.zip`, standalone CLI binary |
+| macOS | Intel x86_64 and Apple Silicon aarch64 | `.pkg`, `.dmg`, standalone CLI binary |
+
+The npm postinstall downloader selects the matching standalone CLI binary for Linux x64/ARM64 (glibc or musl), Windows x64/ARM64, and macOS x64/ARM64. It verifies the SHA-256 digest from the release manifest before writing the executable.
+
+### CI and release lifecycle
+
+- Pull request runs create named workflow artifacts for review and manual testing. These are temporary CI artifacts, not public releases.
+- Native package builds execute on the matching OS/architecture runner. The workflow performs package installation or mount/run smoke tests where supported.
+- Version-tag runs validate the tag against Cargo and npm metadata, build all matrix targets, combine SHA-256 manifests, attest build provenance, create a draft GitHub Release, re-download the uploaded assets and verify checksums, then publish the release.
+- npm publication is a separate registry step and requires an owner-managed `NPM_TOKEN`. The token must never be committed to the repository.
+
+### Verification boundaries
+
+The Linux DEB/RPM/APK and portable archive paths, Windows Inno Setup EXE and WiX MSI paths, and macOS PKG/DMG paths are configured for native install/run/remove or mount/run smoke tests. Arch Linux packages are generated and structurally checked; pacman installation is not claimed until separately tested.
+
+The supported operating systems are limited to Linux, Windows, and macOS. No other operating-system targets are built or published by this workflow. Authenticode signing and macOS notarization are also separate release requirements; SHA-256 checksums and Sigstore provenance do not replace operating-system code signing.
+
+**Status:** packaging workflow and scripts are under review in [PR #12](https://github.com/vass-css/vass/pull/12). Build and installation status must be taken from the latest Actions run for the exact PR head. No public release is claimed until a version tag has completed the release workflow successfully.

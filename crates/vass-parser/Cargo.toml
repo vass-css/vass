@@ -11,8 +11,6 @@ categories = ["web-programming"]
 
 [dependencies]
 vass-core.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true

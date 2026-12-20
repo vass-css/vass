@@ -10,8 +10,6 @@ keywords = ["css", "preprocessor", "formatter"]
 categories = ["development-tools"]
 
 [dependencies]
-vass-core.workspace = true
-vass-parser.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

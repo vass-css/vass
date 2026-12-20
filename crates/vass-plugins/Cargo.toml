@@ -10,11 +10,7 @@ keywords = ["css", "preprocessor", "plugin"]
 categories = ["web-programming"]
 
 [dependencies]
-vass-core.workspace = true
-vass-evaluator.workspace = true
 thiserror.workspace = true
-serde.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true

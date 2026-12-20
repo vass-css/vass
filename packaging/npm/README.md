@@ -39,11 +39,11 @@ The npm package downloads a prebuilt binary for your platform:
 
 | Platform | Architecture |
 |----------|-------------|
-| Linux | x64 (GNU) |
-| macOS | x64, arm64 |
-| Windows | x64 (MSVC) |
+| Linux | x64 and ARM64 (GNU / musl) |
+| macOS | Intel x64, Apple Silicon ARM64 |
+| Windows | x64 and ARM64 (MSVC) |
 
-Linux ARM and Windows ARM are not currently supported.
+The npm installer detects Linux glibc versus musl at runtime and downloads only the matching architecture-specific executable. Unsupported operating systems and architectures fail with an explicit error.
 
 ## Security
 

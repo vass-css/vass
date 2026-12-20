@@ -7,11 +7,10 @@ publish = false
 [lib]
 path = "src/lib.rs"
 
-[dependencies]
+[dev-dependencies]
 vass-parser.workspace = true
-vass-transpiler.workspace = true
-
 vass-evaluator.workspace = true
+vass-transpiler.workspace = true
 
 [[bench]]
 name = "compiler"

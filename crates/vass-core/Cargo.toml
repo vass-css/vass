@@ -10,13 +10,9 @@ keywords = ["css", "preprocessor", "ast", "values"]
 categories = ["web-programming"]
 
 [dependencies]
-thiserror.workspace = true
 serde = { workspace = true, optional = true }
-indexmap.workspace = true
-hashbrown.workspace = true
+indexmap = { workspace = true, optional = true }
 smallvec.workspace = true
-smartstring.workspace = true
-bitflags.workspace = true
 
 [features]
 default = []
