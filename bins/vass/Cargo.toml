@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 vass-fmt.workspace = true
+vass-linter.workspace = true
 vass-core.workspace = true
 vass-parser.workspace = true
 vass-evaluator.workspace = true
