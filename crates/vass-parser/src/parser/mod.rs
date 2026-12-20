@@ -55,7 +55,10 @@ mod tests {
 
   fn assert_complete_span_index(source: &str, parsed: &ParsedStylesheet) {
     let spans = &parsed.node_spans;
-    assert!(!spans.is_empty(), "span-aware parsing must return AST source spans");
+    assert!(
+      !spans.is_empty(),
+      "span-aware parsing must return AST source spans"
+    );
 
     for (expected_id, entry) in spans.iter().enumerate() {
       assert_eq!(entry.node_id, expected_id as u32);
@@ -68,7 +71,10 @@ mod tests {
       assert!(entry.span.start.column >= 1);
       assert!(entry.span.end.line >= entry.span.start.line);
       if let Some(parent_id) = entry.parent_id {
-        assert!(parent_id < entry.node_id, "parents must precede their children");
+        assert!(
+          parent_id < entry.node_id,
+          "parents must precede their children"
+        );
         assert!(
           spans.iter().any(|candidate| candidate.node_id == parent_id),
           "every parent ID must resolve to a node in this parse result"
@@ -97,9 +103,9 @@ mod tests {
     assert!(
       expressions.iter().any(|entry| {
         entry.parent_id.is_some_and(|parent_id| {
-          spans.iter().any(|parent| {
-            parent.node_id == parent_id && parent.kind == AstNodeKind::Expression
-          })
+          spans
+            .iter()
+            .any(|parent| parent.node_id == parent_id && parent.kind == AstNodeKind::Expression)
         })
       }),
       "nested expression productions must retain their parent relationship"
