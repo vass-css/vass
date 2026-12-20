@@ -219,8 +219,8 @@ Line and branch coverage are separate measures, as described in the [coverage po
 
 ### ⚙️ Dependency & Performance Status
 
-- `Cargo.lock` is present and CI built/tested with `--locked`. The exact-head [Security Audit run 50411517868](https://github.com/vass-css/vass/actions/runs/50411517868) passed, including the configured dependency audit.
-- The custom `vass-bench` harness runs 9 samples of 20,000 iterations after warm-up. Benchmark run `50411517846` compares base and candidate medians on the same hosted runner and enforces a 25% regression limit. Measured changes were -1.5% parser, +2.9% evaluate/render, and +3.1% full pipeline. This is a same-runner regression guard, not a cross-machine performance guarantee.
+- `Cargo.lock` is present and the merged main CI built/tested with `--locked`. PR #13's [Security Audit run 50616443045](https://github.com/vass-css/vass/actions/runs/50616443045) passed; the main-branch post-merge [Security Audit run 50630235886](https://github.com/vass-css/vass/actions/runs/50630235886) also passed.
+- The custom `vass-bench` harness runs 9 samples of 20,000 iterations after warm-up. PR #13's [Benchmark Regression run 50616442818](https://github.com/vass-css/vass/actions/runs/50616442818) compares base and candidate medians on the same hosted runner and enforces a 25% regression limit. This is a same-runner regression guard, not a cross-machine performance guarantee.
 
 ### 🚦 CI & Artifact Provenance
 
