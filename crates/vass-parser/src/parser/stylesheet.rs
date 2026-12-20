@@ -166,9 +166,11 @@ impl Parser {
     loop {
       let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       if !(matches!(self.peek().kind, Tok::Ident) && self.peek().text == "or") {
-        self.pos = before_trailing_trivia;
+        if !crossed_newline {
+          self.pos = before_trailing_trivia;
+        }
         break;
       }
       self.bump();
@@ -193,9 +195,11 @@ impl Parser {
     loop {
       let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       if !(matches!(self.peek().kind, Tok::Ident) && self.peek().text == "and") {
-        self.pos = before_trailing_trivia;
+        if !crossed_newline {
+          self.pos = before_trailing_trivia;
+        }
         break;
       }
       self.bump();
@@ -268,12 +272,14 @@ impl Parser {
     loop {
       let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       let op = match self.peek().kind {
         Tok::Plus => BinaryOp::Add,
         Tok::Minus => BinaryOp::Sub,
         _ => {
+          if !crossed_newline {
           self.pos = before_trailing_trivia;
+        }
           break;
         }
       };
@@ -299,13 +305,15 @@ impl Parser {
     loop {
       let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       let op = match self.peek().kind {
         Tok::Star => BinaryOp::Mul,
         Tok::Slash => BinaryOp::Div,
         Tok::Percent => BinaryOp::Mod,
         _ => {
+          if !crossed_newline {
           self.pos = before_trailing_trivia;
+        }
           break;
         }
       };
