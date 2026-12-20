@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use vass_core::ast::input::Syntax;
+use vass_core::error::ErrorKind;
 use vass_evaluator::{EvalOptions, evaluate_with};
 use vass_transpiler::{OutputStyle, render};
 
@@ -93,8 +94,11 @@ pub fn compile_string(
     load_paths: options.load_paths.clone(),
     loader: None,
   };
-  let css = evaluate_with(&stylesheet, eval_options)
-    .map_err(|error| Error::Evaluation(error.to_string()))?;
+  let css = evaluate_with(&stylesheet, eval_options).map_err(|error| match error.kind {
+    ErrorKind::Import => Error::Import(error.to_string()),
+    ErrorKind::Io => Error::Io(std::io::Error::other(error.to_string())),
+    _ => Error::Evaluation(error.to_string()),
+  })?;
   Ok(render(&css, options.style))
 }
 
@@ -298,6 +302,45 @@ mod tests {
     let css = std::fs::read_to_string(output).unwrap();
     assert!(css.contains("color: red"));
   }
+  #[test]
+  fn resolves_relative_modules_from_the_entry_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("main.vcss");
+    let module_dir = dir.path().join("lib");
+    std::fs::create_dir_all(&module_dir).unwrap();
+    std::fs::write(module_dir.join("_button.vcss"), "$accent: #ff0000;").unwrap();
+    std::fs::write(
+      &input,
+      "@use \"lib/button\";\n.btn { color: button.$accent; }",
+    )
+    .unwrap();
+
+    let css = compile_file(&input, &CompileOptions::default()).unwrap();
+    assert!(css.contains("color: #ff0000"), "{css}");
+  }
+
+  #[test]
+  fn unresolved_modules_have_an_import_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("main.vcss");
+    std::fs::write(&input, "@use \"missing-module\"; .card { color: red; }").unwrap();
+    let error = compile_file(&input, &CompileOptions::default()).unwrap_err();
+    assert!(matches!(error, Error::Import(_)), "{error:?}");
+  }
+
+  #[tokio::test]
+  async fn compile_to_file_async_creates_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("main.vcss");
+    let output = dir.path().join("async-output/main.css");
+    std::fs::write(&input, ".card { color: blue; }").unwrap();
+    compile_to_file_async(&input, &output, &CompileOptions::default())
+      .await
+      .unwrap();
+    let css = tokio::fs::read_to_string(output).await.unwrap();
+    assert!(css.contains("color: blue"));
+  }
+
 
   #[test]
   fn output_cannot_replace_input() {
