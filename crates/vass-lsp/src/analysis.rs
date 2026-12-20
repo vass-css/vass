@@ -842,7 +842,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         continue;
       }
 
-      if scalar == '.' || scalar == '#' {
+      if matches!(scalar, '.' | '#' | '%') {
         let next_is_identifier = characters
           .get(index + 1)
           .is_some_and(|entry| entry.1.is_alphanumeric() || entry.1 == '_' || entry.1 == '-');
@@ -895,7 +895,12 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let before = line[..start_byte].trim_end();
         let after = line[end_byte..].trim_start();
         let start_column = line[..start_byte].encode_utf16().count() as u32;
-        let is_property = before.chars().all(char::is_whitespace) && after.starts_with(':');
+        let declaration_prefix = before
+          .rsplit(|character| matches!(character, '{' | ';' | '}'))
+          .next()
+          .unwrap_or(before);
+        let is_property =
+          declaration_prefix.chars().all(char::is_whitespace) && after.starts_with(':');
         let is_function = after.starts_with('(');
         let is_include = before.ends_with("@include");
         let is_declaration = symbols.iter().any(|symbol| {
@@ -1422,6 +1427,28 @@ mod tests {
     assert_eq!(methods[1].modifiers, 0);
     assert_eq!(methods[2].line, 4);
     assert_eq!(methods[2].modifiers, 0);
+  }
+
+  #[test]
+  fn semantic_tokens_classify_inline_declarations_and_placeholder_selectors() {
+    let source = ".card{color:red;width:calc(100% - 2px);}\n%btn{padding:4px;}\n";
+    let tokens = semantic_tokens(source);
+    let properties = tokens
+      .iter()
+      .filter(|token| token.token_type == SemanticTokenKind::Property)
+      .collect::<Vec<_>>();
+
+    assert_eq!(properties.len(), 3);
+    assert_eq!(properties[0].line, 0);
+    assert_eq!(properties[1].line, 0);
+    assert_eq!(properties[2].line, 1);
+
+    let placeholder = tokens
+      .iter()
+      .find(|token| token.line == 1 && token.start == 0)
+      .unwrap();
+    assert_eq!(placeholder.token_type, SemanticTokenKind::Class);
+    assert_eq!(placeholder.length, 4);
   }
 
   #[test]
