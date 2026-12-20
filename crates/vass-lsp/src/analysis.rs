@@ -650,6 +650,8 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
     };
     let characters: Vec<(usize, char)> = line.char_indices().collect();
     let mut index = 0usize;
+    let mut url_parenthesis_depth = 0usize;
+    let mut pending_url_function = false;
 
     let mut push_token =
       |start_byte: usize, end_byte: usize, token_type: SemanticTokenKind, modifiers: u32| {
@@ -700,7 +702,10 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         continue;
       }
 
-      if scalar == '/' && characters.get(index + 1).map(|entry| entry.1) == Some('/') {
+      if scalar == '/'
+        && characters.get(index + 1).map(|entry| entry.1) == Some('/')
+        && url_parenthesis_depth == 0
+      {
         push_token(start_byte, line.len(), SemanticTokenKind::Comment, 0);
         break;
       }
@@ -902,6 +907,11 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let is_property =
           declaration_prefix.chars().all(char::is_whitespace) && after.starts_with(':');
         let is_function = after.starts_with('(');
+        let is_url_function =
+          line[start_byte..end_byte].eq_ignore_ascii_case("url") && is_function;
+        if is_url_function {
+          pending_url_function = true;
+        }
         let is_include = before.ends_with("@include");
         let is_declaration = symbols.iter().any(|symbol| {
           symbol.name == line[start_byte..end_byte]
@@ -933,6 +943,17 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         push_token(start_byte, end_byte, token_type, modifiers);
         index = end_index;
         continue;
+      }
+
+      if scalar == '(' {
+        if pending_url_function {
+          url_parenthesis_depth = 1;
+          pending_url_function = false;
+        } else if url_parenthesis_depth > 0 {
+          url_parenthesis_depth += 1;
+        }
+      } else if scalar == ')' && url_parenthesis_depth > 0 {
+        url_parenthesis_depth -= 1;
       }
 
       if matches!(
@@ -1431,17 +1452,22 @@ mod tests {
 
   #[test]
   fn semantic_tokens_classify_inline_declarations_and_placeholder_selectors() {
-    let source = ".card{color:red;width:calc(100% - 2px);}\n%btn{padding:4px;}\n";
+    let source =
+      ".card{background:url(https://example.test/a.png);color:red;width:calc(100% - 2px);}\n%btn{padding:4px;}\n";
     let tokens = semantic_tokens(source);
     let properties = tokens
       .iter()
       .filter(|token| token.token_type == SemanticTokenKind::Property)
       .collect::<Vec<_>>();
 
-    assert_eq!(properties.len(), 3);
+    assert_eq!(properties.len(), 4);
     assert_eq!(properties[0].line, 0);
     assert_eq!(properties[1].line, 0);
-    assert_eq!(properties[2].line, 1);
+    assert_eq!(properties[2].line, 0);
+    assert_eq!(properties[3].line, 1);
+    assert!(!tokens
+      .iter()
+      .any(|token| token.token_type == SemanticTokenKind::Comment));
 
     let placeholder = tokens
       .iter()
