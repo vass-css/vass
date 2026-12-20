@@ -2,7 +2,14 @@ name: Release and Packaging
 
 on:
   pull_request:
-    paths: ["Cargo.toml", "Cargo.lock", "packaging/**", ".github/workflows/release.yml"]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "bins/**"
+      - "packaging/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/release.yml"
   push:
     tags: ["v*"]
   workflow_dispatch:
