@@ -448,7 +448,6 @@ fn symbol_lsp_kind(k: SymbolKind) -> u32 {
   }
 }
 
-
 /// Collect variable and callable identifier occurrences from a stylesheet.
 ///
 /// The scanner uses the same comment/string-aware source view as document
