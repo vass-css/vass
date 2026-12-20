@@ -1,105 +1,132 @@
-# Production Readiness Evidence
+# VASS Production Readiness and Verification Status
 
-Assessment date: 2026-12-19  
-Verified PR head: `24657ee199c47782167a39f8a68d9fcc04b0522a`  
-Pull request: [#7 — production-readiness remediation](https://github.com/vass-css/vass/pull/7)  
-CI run: [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890)  
-Security run: [50411517868](https://github.com/vass-css/vass/actions/runs/50411517868)  
-Benchmark regression run: [50411517846](https://github.com/vass-css/vass/actions/runs/50411517846)  
-Documentation run: [50411517863](https://github.com/vass-css/vass/actions/runs/50411517863)
+Assessment date: 2026-12-20  
+Current branch: `main` plus open follow-up PR #14  
+Merged baseline: `9924007cc5208a5d454abeee31aec0c1d44f3db2`  
+Follow-up PR: [#14 — Complete AST source spans and platform verification](https://github.com/vass-css/vass/pull/14)  
+PR #14 current working head at the time of this document update: `8a48b8acb8a27b5503e2a953b7271a3ed9a1963d`
 
 ## Decision
 
-**The four remediation targets tracked in this update are implemented and verified on the PR head. The VASS project as a whole is still NOT PRODUCTION READY.**
+**VASS is still NOT PRODUCTION READY.** The shared formatter, linter, I/O, and WASM API work has been merged and verified on `main`. PR #14 extends source-span indexing and adds runtime evidence for musl, minimum glibc, Windows binary provenance, and a second LSP client. The final PR #14 code head still requires its own complete CI and packaging matrix to pass before it can be merged.
 
-The evidence below applies to PR #7 commit `24657ee`; it is not evidence for `main` until the PR is merged and main-branch CI passes. The CI workflow completed successfully with **17/17 jobs passing**. The security, benchmark-regression, and documentation workflows also completed successfully.
+No public GitHub Release or npm publication has been verified. Build artifacts produced by pull-request CI are not a public release.
 
-## Requested remediation targets
+## 1. Main-branch evidence after PR #13
 
-| Target | Implementation | Verification | Status |
-| --- | --- | --- | --- |
-| Source Map column precision | Source Map v3 mappings now include generated and original UTF-16 columns for emitted selectors, declaration properties, and declaration value starts. Base64 VLQ segments encode generated column, source index, original line, and original column deltas. | Unit tests cover UTF-16 columns including an astral Unicode character. Independent `source-map-js` consumer resolves generated declaration value positions to original source line/column. | **PASS** |
-| Multi-source Source Maps | CSS AST nodes and children retain source-file identity. Evaluator propagates origins through file-backed `@use`, `@forward`, and `@import`; CLI normalizes paths relative to the output CSS. Empty outputs retain root `sources` and `sourcesContent`. | Independent `source-map-js` consumer decodes the four-source fixture and resolves selectors from the `@use` module, `@forward` module, `@import` file, and entry stylesheet to their original files and lines. Empty stylesheet CLI regression test passes. | **PASS** |
-| Embedded integration E2E | `vass-embedded` now exposes in-process `compile_string` and `compile_file` APIs with syntax/output options and entry-relative module resolution. | `cargo test --locked -p vass-embedded`: 3 library tests and 5 external-consumer integration tests pass, including both syntaxes, compressed output, relative import, and missing-file handling. | **PASS** |
-| Benchmark regression baseline | Benchmark harness performs 2,000 warm-up iterations and 9 independent samples of 20,000 iterations, reports median ns/op, and compares base/candidate on the same hosted runner. A 25% regression budget is enforced. | Unit tests validate parser/checker behavior. Benchmark workflow passes all three workloads against the PR base revision. | **PASS** |
+PR [#13](https://github.com/vass-css/vass/pull/13) was squash-merged into `main` at commit `9924007cc5208a5d454abeee31aec0c1d44f3db2`.
 
-### Source Map evidence details
+| Workflow | Run | Result |
+|---|---:|---|
+| Main CI | [50630235843](https://github.com/vass-css/vass/actions/runs/50630235843) | **17/17 jobs PASS** |
+| Security Audit | [50630235886](https://github.com/vass-css/vass/actions/runs/50630235886) | **PASS** |
+| Documentation | [50630235829](https://github.com/vass-css/vass/actions/runs/50630235829) | **PASS** |
 
-The independent consumer job [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890) used `source-map-js@1.3.0` and passed both fixtures:
+The merged baseline includes:
+- `vass-fmt` as the shared formatter implementation, used by CLI and LSP.
+- Reusable `vass-linter` source/file validation APIs, used by `vass check`.
+- Sync/async `vass-io` read and compile APIs, file output, relative module loading, and input/output collision protection.
+- Explicit WASM syntax selection while preserving the existing compile exports.
 
-- Single-source nested Unicode fixture: independent decoder resolved six mapping segments, including generated declaration value columns.
-- Multi-source fixture: independent decoder resolved `.token`, `.forwarded`, `.legacy`, and `.main` selectors to four distinct original files: the `@use` module, `@forward` module, `@import` file, and root entry file.
-- Empty source file: CLI regression test confirms the map retains the entry source name and empty `sourcesContent` even when no CSS mappings are emitted.
-- Evaluator regression: imported source wrappers preserve `@extend` selector collection and placeholder removal.
+Coverage from main CI run `50630235843`:
+- Stable line coverage: **78.36% (10,109 / 12,900)**; threshold 78%.
+- Nightly branch coverage: **65.59% (2,655 / 4,048)**; threshold 59%.
 
-These tests verify the documented fixtures and transformations. They do not claim complete Dart Sass or every possible source-map edge-case parity.
+Coverage is a test metric, not a feature-completion percentage.
 
-### Embedded API evidence details
+## 2. PR #14 implementation
 
-The crate now compiles source in-process and does not spawn the CLI. Its integration tests import the public crate as a separate consumer would. The verified scope includes:
-- braced `.vcss` and indented `.vass` input;
-- expanded and compressed output;
-- file-based relative import resolution from the entry file; and
-- structured I/O errors for missing entry files.
+PR #14 adds a span-aware parse result while preserving the existing parse APIs and their normal fast path.
 
-This does not by itself certify every embedding use case or a third-party production consumer.
+Current implementation design:
+- `ParsedStylesheet` contains the normal `Stylesheet` and an ordered `node_spans` index.
+- Every recorded span has a stable preorder node ID, optional parent ID, node category, and source `Span`.
+- Statement spans are captured in both indented `.vass` and braced `.vcss` parsers, including nested statements.
+- Complete value-expression spans and nested expression grammar productions are captured for value lists, boolean/comparison/arithmetic expressions, unary/primary expressions, brackets, and parenthesized forms.
+- Spans use UTF-8 byte offsets and the parser's one-based source line/column positions.
+- Legacy parse APIs disable span collection so ordinary parsing does not build the optional span index.
 
-### Benchmark regression evidence details
+The parser tests validate contiguous node IDs, parent resolution, nested statement hierarchy, nested expression hierarchy, and valid UTF-8 source ranges for both syntaxes.
 
-Benchmark run [50411517846](https://github.com/vass-css/vass/actions/runs/50411517846) compared the base revision and candidate revision on the same hosted runner using the same benchmark harness:
+**Important:** PR #14's expanded span implementation is not considered verified until the latest PR head passes formatting, Clippy, workspace checks, tests, and the platform matrix. Do not infer success from a prior commit's CI.
 
-| Workload | Base median | Candidate median | Change | 25% gate |
-| --- | ---: | ---: | ---: | --- |
-| Parser / braced / small | 3,592 ns | 3,537 ns | -1.5% | PASS |
-| Evaluate + render / expanded / small | 1,695 ns | 1,744 ns | +2.9% | PASS |
-| Full pipeline / compressed / small | 6,249 ns | 6,443 ns | +3.1% | PASS |
+## 3. Runtime and platform verification
 
-These are comparative measurements on one hosted runner, not a cross-machine performance guarantee or statistical confidence interval. The CI gate is the same-runner base-versus-candidate comparison with a 25% maximum regression threshold.
+The following jobs passed in CI run [50631173353](https://github.com/vass-css/vass/actions/runs/50631173353), head `828c42013715b878d2218293f59f52f68d66d902`. All **22/22 jobs** completed successfully on that tested head. Later changes to expression-span collection and parser fast paths require a fresh run on the latest PR #14 head.
 
-## Exact-head CI evidence
+| Verification | Evidence on head `828c420` | Status for that tested head |
+|---|---|---|
+| Linux musl runtime | Built musl CLI and executed it in Alpine 3.23; version and compile smoke tests | **PASS** |
+| Minimum glibc runtime | Built and executed on Ubuntu 22.04 / glibc 2.35 | **PASS** |
+| Windows x64 binary provenance | Build commit matched workflow SHA; SHA-256 manifest generated | **PASS** |
+| Independent Windows executable check | Separate job downloaded artifact, compared commit and SHA-256, ran version and compile smoke tests | **PASS** |
+| Windows native workspace and CLI tests | Native workspace tests, CLI smoke, both syntax compile tests | **PASS** |
+| macOS native workspace and CLI tests | Native workspace tests, CLI smoke, both syntax compile tests | **PASS** |
+| Neovim built-in LSP client | Real Neovim client initialized, attached, queried document symbols, and requested formatting | **PASS** |
+| VS Code extension-host E2E | Extension activation/runtime checks | **PASS** |
+| WASM browser runtime | Headless browser tests | **PASS** |
+| Embedded compiler consumer | External consumer E2E | **PASS** |
+| Independent Source Map consumer | Single-source and multi-source mapping fixtures | **PASS** |
+| Stable line and nightly branch coverage | Both coverage jobs and threshold policy | **PASS** |
+| Five target release builds in CI | Linux GNU, Linux musl, Windows x64, macOS x64, macOS ARM64 | **PASS** |
 
-CI run [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890), head `24657ee199c47782167a39f8a68d9fcc04b0522a`:
+These results are tied to the exact `828c420` PR head. They are not evidence that the later source changes in PR #14 passed. Check the current [PR #14 checks](https://github.com/vass-css/vass/pull/14) for the final head.
 
-| Job | Result |
-| --- | --- |
-| Check: npm metadata, rustfmt, Clippy, workspace check | PASS |
-| Full Rust workspace tests | PASS |
-| Windows native workspace tests and CLI smoke test | PASS |
-| macOS native workspace tests and CLI smoke test | PASS |
-| Independent Source Map consumer | PASS |
-| Headless Chrome WASM runtime | PASS |
-| VS Code extension-host runtime E2E | PASS |
-| Embedded compiler consumer E2E | PASS |
-| Documentation build | PASS |
-| Coverage threshold policy | PASS |
-| Stable line coverage | PASS — **78.16% (10,008/12,804)**; required 78% |
-| Nightly branch coverage | PASS — **65.50% (2,649/4,044)**; required 59% |
-| Linux GNU x64 build | PASS — `x86_64-unknown-linux-gnu` |
-| Linux musl x64 build | PASS — `x86_64-unknown-linux-musl` |
-| Windows x64 build | PASS — `x86_64-pc-windows-msvc` |
-| macOS x64 build | PASS — `x86_64-apple-darwin` |
-| macOS ARM64 build | PASS — `aarch64-apple-darwin` |
+## 4. Release and packaging
 
-**Overall CI: 17/17 jobs PASS; conclusion: success.**
+The repository's Release and Packaging workflow defines an eight-target packaging matrix:
 
-The separate security workflow [50411517868](https://github.com/vass-css/vass/actions/runs/50411517868) passed. The benchmark regression workflow [50411517846](https://github.com/vass-css/vass/actions/runs/50411517846) passed. The documentation workflow [50411517863](https://github.com/vass-css/vass/actions/runs/50411517863) passed.
+- Linux x64/ARM64 GNU.
+- Linux x64/ARM64 musl, including DEB/RPM/APK and portable archive install smoke tests.
+- Windows x64/ARM64 EXE and MSI install/uninstall smoke tests.
+- macOS x64/ARM64 PKG and DMG install/mount smoke tests.
 
-## Remaining production blockers outside these four targets
+It also defines SHA-256 manifests, checksum re-download verification, GitHub build-provenance attestation, and publication of a GitHub Release when a version tag is pushed.
 
-1. **No published distribution:** the repository has no verified public GitHub Release or public npm publication for this PR head. Workflow build artifacts are not the same as a published release.
-2. **Release credentials/ownership:** npm publishing still requires package publishing rights and a configured repository `NPM_TOKEN` or a verified npm Trusted Publisher setup. These account-level credentials cannot be inferred or fabricated.
-3. **PR integration:** PR #7 remains open and unmerged. Its evidence is not yet main-branch evidence.
-4. **Release installation verification:** the published archives, checksums, provenance attestations, npm install, and executable smoke tests must be verified after an approved release is created.
-5. **Product compatibility scope:** VASS is Sass-inspired, not a drop-in Sass replacement. Unsupported Sass language features must remain documented as limitations unless separately implemented and tested.
-6. **Additional platform/runtime scope:** minimum-glibc runtime compatibility, broader cross-editor behavior, and a real third-party embedded consumer application remain outside the current verified test matrix.
+PR #14 expands the workflow's pull-request path filters so changes under `crates/**`, `bins/**`, packaging, and the relevant workflows trigger the packaging validation/build matrix.
 
-## Release gates still required
+A successful PR packaging run proves build and install-test behavior for its generated artifacts; it does not create a public release. The actual release job is gated on a version tag.
 
-- Review and merge PR #7 only after repository review policy is satisfied.
-- Verify CI on the resulting `main` merge commit.
-- Configure npm publishing rights using an owner-controlled secret or trusted-publisher setup.
-- Create a matching version tag only after approving the release candidate.
-- Verify release archives, SHA-256 checksums, provenance, npm installation, and executable smoke tests on each declared target.
-- Keep Sass-compatibility and all untested edge cases explicit.
+## 5. npm publication requirements
 
-**Conclusion:** the four requested code targets are implemented and verified on PR head `24657ee`. VASS itself must still be labelled **NOT PRODUCTION READY** until the external release and integration gates above are completed and verified.
+The npm package is configured as `vass-css@1.0.0`. Its postinstall script:
+- detects the host target and Linux libc;
+- downloads the corresponding GitHub Release executable;
+- validates HTTPS download hosts and bounded downloads;
+- verifies the release `SHA256SUMS.txt` entry against the downloaded binary before installation.
+
+The publish workflow requires:
+- an approved `v1.0.0` tag matching the workspace and npm package versions;
+- a successful GitHub Release workflow;
+- owner-controlled npm publish rights and a configured repository `NPM_TOKEN` (or a separately verified Trusted Publisher setup);
+- explicit workflow dispatch with npm publication enabled.
+
+The GitHub Release API returned an empty release list during this assessment. No npm publication was verified. Never mark publication or post-publication installation as PASS until the package exists in the public registry and a clean install has been exercised.
+
+## 6. Remaining acceptance gates
+
+| # | Acceptance gate | Latest verified state |
+|---:|---|---|
+| 1 | PR #13 merged into main | **PASS** — merge commit `9924007` |
+| 2 | Complete source spans for statements and nested expression productions | **IMPLEMENTED IN PR #14; final-head CI pending** |
+| 3 | Linux musl and minimum-glibc runtime | **PASS on tested head `828c420`; rerun on final PR #14 head** |
+| 4 | Windows executable commit and SHA-256 independent verification | **PASS on tested head `828c420`; rerun on final PR #14 head** |
+| 5 | Windows/Linux/macOS runtime feature matrix | **Expanded tests PASS on tested head `828c420`; final-head matrix pending** |
+| 6 | LSP runtime outside VS Code | **Neovim PASS on tested head `828c420`; final-head rerun pending** |
+| 7 | Public GitHub Release and npm publication/install | **NOT PUBLISHED / NOT VERIFIED** |
+| 8 | Public release checksum, provenance, and platform artifact verification | **Workflow implementation exists; public release verification pending** |
+| 9 | README and readiness documentation synchronized | **IN PROGRESS** — this report and the README are being updated with current branch evidence |
+
+## 7. Product-scope limitations
+
+These are deliberate VASS 1.x scope decisions, not hidden implementation successes:
+- Plugin execution remains outside supported VASS 1.x scope.
+- VASS is Sass-inspired and is not a drop-in Sass replacement.
+- The current linter provides syntax and semantic checks; a full stylistic rule engine and autofix system are not claimed.
+- Untested platforms, third-party editor integrations, and runtime combinations must remain marked unverified.
+
+## Final status
+
+The PR #13 shared-library work is merged and main CI is green. PR #14 has added substantial source-span and runtime-verification work. Its latest code head still needs fresh CI and packaging verification. Actual GitHub Release and npm publication remain external release operations requiring a version tag and repository-owner publishing credentials.
+
+**Project status: IN PROGRESS — NOT PRODUCTION READY.**
