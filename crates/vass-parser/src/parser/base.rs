@@ -328,10 +328,7 @@ impl Parser {
         node_id,
         parent_id,
         kind: entry.kind,
-        span: Span::from_positions(
-          self.position_at(start_offset),
-          self.position_at(end_offset),
-        ),
+        span: Span::from_positions(self.position_at(start_offset), self.position_at(end_offset)),
       });
     }
     self.next_ast_node_id = id_base.saturating_add(count);
@@ -340,7 +337,11 @@ impl Parser {
   fn position_at(&self, offset: usize) -> Position {
     let offset = offset.min(self.src.len());
     let prefix = self.src.get(..offset).unwrap_or_default();
-    let line = prefix.chars().filter(|character| *character == '\n').count() as u32 + 1;
+    let line = prefix
+      .chars()
+      .filter(|character| *character == '\n')
+      .count() as u32
+      + 1;
     let column = prefix
       .rsplit('\n')
       .next()
