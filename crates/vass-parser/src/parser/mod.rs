@@ -153,6 +153,37 @@ mod tests {
   }
 
   #[test]
+  fn test_interpolation_expression_spans_are_rebased_to_original_source() {
+    let source = ".root { content: \"x#{1 + 2}y\"; }";
+    let parsed = parse_with_spans(source, Syntax::Braces).unwrap();
+
+    let embedded = parsed
+      .node_spans
+      .iter()
+      .find(|entry| {
+        entry.kind == AstNodeKind::Expression && source.get(entry.span.range()) == Some("1 + 2")
+      })
+      .expect("interpolated expression must retain its exact source range");
+    let parent = parsed
+      .node_spans
+      .iter()
+      .find(|entry| Some(entry.node_id) == embedded.parent_id)
+      .expect("interpolation expression parent must be present");
+    assert_eq!(parent.kind, AstNodeKind::Expression);
+    assert_eq!(
+      source.get(parent.span.range()),
+      Some("x#{1 + 2}y"),
+      "the interpolation expression must be nested under its string primary"
+    );
+
+    let legacy = parse(source, Syntax::Braces).unwrap();
+    assert_eq!(
+      parsed.stylesheet, legacy,
+      "span-aware parsing must preserve the legacy AST payload"
+    );
+  }
+
+  #[test]
   fn test_detect_syntax_vass() {
     let path = std::path::Path::new("test.vass");
     assert_eq!(detect_syntax(path), Syntax::Indented);
