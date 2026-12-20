@@ -315,8 +315,15 @@ impl Parser {
   /// Source range from the first token at start_pos through the last consumed token.
   pub(crate) fn consumed_span(&self, start_pos: usize) -> Span {
     let first = self.tokens.get(start_pos).unwrap_or_else(|| self.peek());
-    let last_index = if self.pending_comment.is_some() {
-      self.pos.saturating_sub(2).max(start_pos)
+    let last_index = if let Some((_, _, comment_span)) = &self.pending_comment {
+      let comment_index = self
+        .tokens
+        .iter()
+        .position(|token| {
+          token.start == comment_span.start.offset && token.end == comment_span.end.offset
+        })
+        .unwrap_or_else(|| self.pos.saturating_sub(1));
+      comment_index.saturating_sub(1).max(start_pos)
     } else {
       self.pos.saturating_sub(1).max(start_pos)
     };
