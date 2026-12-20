@@ -60,9 +60,9 @@ The repository includes a command-line compiler, language-server implementation,
 </p>
 
 > [!IMPORTANT]
-> **VASS remains under active development and is NOT production-ready.** PR [#13](https://github.com/vass-css/vass/pull/13) has been merged into `main` at [`9924007`](https://github.com/vass-css/vass/commit/9924007cc5208a5d454abeee31aec0c1d44f3db2). The resulting main-branch [CI run 50630235843](https://github.com/vass-css/vass/actions/runs/50630235843) passed all 17 jobs; the main-branch Security Audit and Documentation runs also passed. The merged baseline includes the shared formatter, reusable linter APIs, sync/async I/O APIs, and explicit WASM syntax selection.
+> **VASS remains under active development and is NOT production-ready.** PR [#13](https://github.com/vass-css/vass/pull/13) was merged at [`9924007`](https://github.com/vass-css/vass/commit/9924007cc5208a5d454abeee31aec0c1d44f3db2); PR [#14](https://github.com/vass-css/vass/pull/14) was merged at the current `main` commit [`131211c`](https://github.com/vass-css/vass/commit/131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d). Post-merge [main CI run 50636805484](https://github.com/vass-css/vass/actions/runs/50636805484) passed **22/22 jobs**. The post-merge Security Audit [50636805511](https://github.com/vass-css/vass/actions/runs/50636805511) and Documentation [50636805525](https://github.com/vass-css/vass/actions/runs/50636805525) also passed. The merged implementation includes span-aware parsing for both syntaxes, the shared formatter, reusable linter APIs, sync/async I/O APIs, explicit WASM syntax selection, and verified platform/LSP runtime tests.
 >
-> PR [#14](https://github.com/vass-css/vass/pull/14), head [`fe97c6e`](https://github.com/vass-css/vass/commit/fe97c6e38f8427b199b059832fa49e4fce0a7c35), has passed **22/22 CI jobs** in [run 50635381471](https://github.com/vass-css/vass/actions/runs/50635381471) and **8/8 release-target package/install jobs** in [run 50635381388](https://github.com/vass-css/vass/actions/runs/50635381388). Verified scope includes statement and nested-expression source spans for both syntaxes, trailing-comment/interpolation/grouped-expression regressions, Neovim and VS Code LSP runtime, Windows/macOS native tests, Alpine musl and glibc 2.35 execution, independent Windows executable hash verification, WASM, Embedded, and independent Source Map consumer tests. PR #14 remains open pending merge and main-branch re-verification. No public GitHub Release or npm publication has been verified; the publish and release jobs were skipped on this pull request.
+> The source changes in PR #14 also passed the eight-target build/install packaging matrix [run 50635381388](https://github.com/vass-css/vass/actions/runs/50635381388). No public GitHub Release, version tag, or npm publication has been verified; the tag-triggered release and npm publish operations remain owner-controlled and were skipped for the pull request.
 
 ### ⚡ Project Health at a Glance
 
@@ -205,17 +205,15 @@ WASM browser runtime                  PASS
 VS Code extension-host runtime        PASS
 Independent Source Map consumer       PASS
 
-TEST COVERAGE (main baseline / PR #14 head)
-Main line coverage                    10,109/12,900 = 78.36% (required 78%)
-Main branch coverage                  2,655/4,048   = 65.59% (required 59%)
-PR #14 line coverage                  10,341/13,153 = 78.62% (required 78%)
-PR #14 branch coverage                2,714/4,128   = 65.75% (required 59%)
+TEST COVERAGE (post-merge main commit 131211c; CI run 50636805484)
+Stable line coverage                  10,341/13,153 = 78.62% (required 78%)
+Nightly branch coverage               2,714/4,128   = 65.75% (required 59%)
 
 FEATURE ACCEPTANCE
 Source maps                           PASS for tested UTF-16 columns, multi-source `@use`/`@forward`/`@import`, and empty-source mapping
 ```
 
-The 10 Linux artifact criteria and 55 functional CLI cases above are historical evidence for commit `502ad32`. The current merged main commit `9924007cc5208a5d454abeee31aec0c1d44f3db2` passed all 17 jobs in [CI run 50630235843](https://github.com/vass-css/vass/actions/runs/50630235843). PR #14 head `fe97c6e38f8427b199b059832fa49e4fce0a7c35` then passed all 22 jobs in [CI run 50635381471](https://github.com/vass-css/vass/actions/runs/50635381471), including full workspace tests, expanded AST-span regressions, native Windows/macOS tests, Linux musl and glibc 2.35 runtime, independent Windows binary verification, Neovim and VS Code LSP, WASM browser, Embedded, independent Source Map consumer, and both coverage gates. The PR packaging workflow [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388) passed the full eight-target build/install matrix. These PR results become main-branch evidence only after merge and successful main CI.
+The 10 Linux artifact criteria and 55 functional CLI cases above are historical evidence for commit `502ad32`. Both requested implementation PRs are now merged: PR #13 at `9924007`, followed by PR #14 at current `main` commit `131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d`. Post-merge main CI [50636805484](https://github.com/vass-css/vass/actions/runs/50636805484) passed 22/22 jobs, including full workspace tests, AST span regression tests, native Windows/macOS tests, Linux musl and glibc 2.35 runtime, independent Windows binary verification, Neovim and VS Code LSP, WASM browser, Embedded, independent Source Map consumer, five release-target build jobs, and both coverage gates. Post-merge Security Audit [50636805511](https://github.com/vass-css/vass/actions/runs/50636805511) and Documentation [50636805525](https://github.com/vass-css/vass/actions/runs/50636805525) also passed. The eight-target packaging and installer smoke matrix passed in [run 50635381388](https://github.com/vass-css/vass/actions/runs/50635381388). Public release publication and post-publication install verification remain outstanding.
 
 Line and branch coverage are separate measures, as described in the [coverage policy](docs/coverage-policy.md). They do not measure feature completeness. No aggregate roadmap percentage is reported because the project has no single, weighted set of completion criteria.
 
@@ -226,7 +224,7 @@ Line and branch coverage are separate measures, as described in the [coverage po
 
 ### 🚦 CI & Artifact Provenance
 
-Main-branch baseline CI run [50630235843](https://github.com/vass-css/vass/actions/runs/50630235843) passed 17/17 jobs on merge commit `9924007`. PR #14 head `fe97c6e` passed 22/22 jobs in [50635381471](https://github.com/vass-css/vass/actions/runs/50635381471), and its packaging workflow [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388) passed validation plus all eight target builds/install smoke tests. Public release and npm publication remain tag/credential-gated and were intentionally skipped for this PR.
+Current main commit [131211c](https://github.com/vass-css/vass/commit/131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d) passed 22/22 jobs in post-merge [CI run 50636805484](https://github.com/vass-css/vass/actions/runs/50636805484). Post-merge Security Audit and Documentation passed in runs [50636805511](https://github.com/vass-css/vass/actions/runs/50636805511) and [50636805525](https://github.com/vass-css/vass/actions/runs/50636805525). The PR #14 release packaging matrix [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388) validated and built/tested all eight target packages. Public release and npm publication remain tag/credential-gated owner actions; no public artifacts have been released.
 
 | Linux artifact property | Verified value |
 | --- | --- |
