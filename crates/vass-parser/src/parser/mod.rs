@@ -208,7 +208,7 @@ mod tests {
 
   #[test]
   fn test_indented_trailing_comment_has_separate_non_overlapping_span() {
-    let source = ".root\\n  color: red /* trailing */\\n";
+    let source = ".root\n  color: red /* trailing */\n";
     let parsed = parse_with_spans(source, Syntax::Indented).unwrap();
 
     let declaration = parsed
