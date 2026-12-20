@@ -278,8 +278,8 @@ impl Parser {
         Tok::Minus => BinaryOp::Sub,
         _ => {
           if !crossed_newline {
-          self.pos = before_trailing_trivia;
-        }
+            self.pos = before_trailing_trivia;
+          }
           break;
         }
       };
