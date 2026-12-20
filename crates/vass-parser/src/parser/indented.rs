@@ -1,7 +1,7 @@
 //! Indented syntax parser (`.vass`, like VASS)
 
-use vass_core::ast::input::{AstNodeKind, ParsedStylesheet, Syntax};
 use vass_core::ast::input::statement::{Statement, Stylesheet};
+use vass_core::ast::input::{AstNodeKind, ParsedStylesheet, Syntax};
 use vass_core::error::Result;
 
 use crate::lexer::Tok;
