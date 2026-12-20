@@ -481,6 +481,251 @@ impl Server {
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
         Ok(self.definition(uri, line, character))
       }
+      "textDocument/references" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let Some((identifier, _, _)) = analysis::word_at(&document.text, line, character) else {
+          return Ok(Value::Array(Vec::new()));
+        };
+        if !self.documents.values().any(|open| declares_identifier(&open.text, &identifier)) {
+          return Ok(Value::Array(Vec::new()));
+        }
+        let include_declaration = params["context"]["includeDeclaration"]
+          .as_bool()
+          .unwrap_or(false);
+        let mut locations = Vec::new();
+        for (document_uri, open) in &self.documents {
+          let declaration = declaration_position(&open.text, &identifier);
+          for range in identifier_ranges(&open.text, &identifier) {
+            let start = (
+              range["start"]["line"].as_u64().unwrap_or(0) as u32,
+              range["start"]["character"].as_u64().unwrap_or(0) as u32,
+            );
+            if !include_declaration && declaration == Some(start) {
+              continue;
+            }
+            locations.push(json!({ "uri": document_uri, "range": range }));
+          }
+        }
+        Ok(Value::Array(locations))
+      }
+      "textDocument/documentHighlight" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let Some((identifier, _, _)) = analysis::word_at(&document.text, line, character) else {
+          return Ok(Value::Array(Vec::new()));
+        };
+        let declaration = declaration_position(&document.text, &identifier);
+        let highlights: Vec<Value> = identifier_ranges(&document.text, &identifier)
+          .into_iter()
+          .map(|range| {
+            let start = (
+              range["start"]["line"].as_u64().unwrap_or(0) as u32,
+              range["start"]["character"].as_u64().unwrap_or(0) as u32,
+            );
+            json!({
+              "range": range,
+              "kind": if declaration == Some(start) { 3 } else { 2 }
+            })
+          })
+          .collect();
+        Ok(Value::Array(highlights))
+      }
+      "textDocument/prepareRename" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let Some((identifier, start, end)) = analysis::word_at(&document.text, line, character) else {
+          return Ok(Value::Null);
+        };
+        if !self.documents.values().any(|open| declares_identifier(&open.text, &identifier)) {
+          return Ok(Value::Null);
+        }
+        Ok(json!({
+          "range": lsp_range(line, start, line, end),
+          "placeholder": identifier
+        }))
+      }
+      "textDocument/rename" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let requested_name = params["newName"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let Some((identifier, _, _)) = analysis::word_at(&document.text, line, character) else {
+          return Ok(Value::Null);
+        };
+        if requested_name.trim().is_empty()
+          || !self.documents.values().any(|open| declares_identifier(&open.text, &identifier))
+          || !requested_name.chars().all(|scalar| {
+            scalar.is_alphanumeric() || scalar == '-' || scalar == '_'
+          })
+        {
+          return Ok(Value::Null);
+        }
+        let replacement = if identifier.starts_with('$') && !requested_name.starts_with('$') {
+          format!("{}{}", "$", requested_name)
+        } else {
+          requested_name.to_string()
+        };
+        let mut changes = serde_json::Map::new();
+        for (document_uri, open) in &self.documents {
+          let ranges = identifier_ranges(&open.text, &identifier);
+          if ranges.is_empty() {
+            continue;
+          }
+          let mut edits: Vec<Value> = ranges
+            .into_iter()
+            .map(|range| json!({ "range": range, "newText": replacement }))
+            .collect();
+          edits.sort_by_key(|edit| {
+            (
+              std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
+              std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0))
+            )
+          });
+          changes.insert(document_uri.clone(), Value::Array(edits));
+        }
+        Ok(json!({ "changes": changes }))
+      }
+      "textDocument/signatureHelp" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let line_text = analysis::line_text_at(&document.text, line).unwrap_or("");
+        let cursor = analysis::utf16_column_to_byte_index(line_text, character);
+        let before = &line_text[..cursor];
+        let Some(open_paren) = before.rfind('(') else {
+          return Ok(Value::Null);
+        };
+        let name_end = open_paren;
+        let name_start = before[..name_end]
+          .char_indices()
+          .rev()
+          .find(|(_, scalar)| {
+            !(scalar.is_alphanumeric() || *scalar == '_' || *scalar == '-' || *scalar == '.')
+          })
+          .map(|(index, scalar)| index + scalar.len_utf8())
+          .unwrap_or(0);
+        let qualified = before[name_start..name_end].trim();
+        let Some(function_name) = qualified.rsplit('.').next() else {
+          return Ok(Value::Null);
+        };
+        let module = qualified.rsplit_once('.').map(|(prefix, _)| {
+          prefix.rsplit('.').next().unwrap_or(prefix)
+        }).unwrap_or("");
+        let builtin = completion::BUILTINS.iter().find(|entry| {
+          entry.name == function_name && entry.module == module
+        });
+        let local = analysis::analyze(&document.text).symbols.into_iter().find(|symbol| {
+          symbol.name == function_name
+            && matches!(
+              symbol.kind,
+              analysis::SymbolKind::Function | analysis::SymbolKind::Mixin
+            )
+        });
+        let (label, documentation) = if let Some(entry) = builtin {
+          (entry.signature.to_string(), entry.doc.to_string())
+        } else if let Some(symbol) = local {
+          (
+            symbol.detail.trim_start_matches("@function ").trim_start_matches("@mixin ").to_string(),
+            "Declared in the current document".to_string()
+          )
+        } else {
+          return Ok(Value::Null);
+        };
+        let parameters = signature_parameters(&label);
+        let active_parameter = active_parameter_count(&before[open_paren + 1..])
+          .min(parameters.len().saturating_sub(1) as u32);
+        Ok(json!({
+          "signatures": [{
+            "label": label,
+            "documentation": documentation,
+            "parameters": parameters
+          }],
+          "activeSignature": 0,
+          "activeParameter": active_parameter
+        }))
+      }
+      "textDocument/foldingRange" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        Ok(Value::Array(compute_folding_ranges(&document.text)))
+      }
+      "textDocument/selectionRange" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let positions = params["positions"].as_array().cloned().unwrap_or_default();
+        let selections: Vec<Value> = positions
+          .iter()
+          .map(|position| {
+            selection_range_for_position(
+              &document.text,
+              position["line"].as_u64().unwrap_or(0) as u32,
+              position["character"].as_u64().unwrap_or(0) as u32
+            )
+          })
+          .collect();
+        Ok(Value::Array(selections))
+      }
+      "workspace/symbol" => {
+        let query = params["query"].as_str().unwrap_or("").to_lowercase();
+        let mut symbols = Vec::new();
+        for (document_uri, document) in &self.documents {
+          let index = analysis::analyze(&document.text);
+          for symbol in index.symbols {
+            if !symbol.name.to_lowercase().contains(&query) {
+              continue;
+            }
+            let name = if symbol.kind == analysis::SymbolKind::Variable {
+              format!("{}{}", "$", symbol.name)
+            } else {
+              symbol.name.clone()
+            };
+            let kind = match symbol.kind {
+              analysis::SymbolKind::Variable => 13,
+              analysis::SymbolKind::Mixin => 6,
+              analysis::SymbolKind::Function => 12,
+              _ => continue,
+            };
+            let start = if symbol.kind == analysis::SymbolKind::Variable {
+              symbol.col.saturating_sub(1)
+            } else {
+              symbol.col
+            };
+            let end = start + name.encode_utf16().count() as u32;
+            symbols.push(json!({
+              "name": name,
+              "kind": kind,
+              "location": {
+                "uri": document_uri,
+                "range": lsp_range(symbol.line, start, symbol.line, end)
+              }
+            }));
+          }
+        }
+        Ok(Value::Array(symbols))
+      }
       "textDocument/documentSymbol" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let Some(doc) = self.documents.get(uri) else {
@@ -580,6 +825,13 @@ impl Server {
             "documentSymbolProvider": true,
             "documentFormattingProvider": true,
             "codeActionProvider": true,
+            "referencesProvider": true,
+            "documentHighlightProvider": true,
+            "renameProvider": { "prepareProvider": true },
+            "signatureHelpProvider": { "triggerCharacters": ["(", ","] },
+            "foldingRangeProvider": true,
+            "selectionRangeProvider": true,
+            "workspaceSymbolProvider": true,
         },
         "serverInfo": {
             "name": "vass-lsp-server",
