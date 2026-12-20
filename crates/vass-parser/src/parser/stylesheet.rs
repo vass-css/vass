@@ -42,19 +42,7 @@ impl Parser {
   /// Parse a full value: one or more space lists joined by commas
   /// (e.g. `1px solid #fff`, `Arial, sans-serif`)
   pub fn parse_value_expr(&mut self) -> Result<Expr> {
-    let start_pos = self.pos;
-    let node_id = self.begin_ast_node(AstNodeKind::Expression);
-    match self.parse_value_expr_inner() {
-      Ok(expr) => {
-        let span = self.consumed_span(start_pos);
-        self.finish_ast_node(node_id, span);
-        Ok(expr)
-      }
-      Err(error) => {
-        self.cancel_ast_node(node_id);
-        Err(error)
-      }
-    }
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_value_expr_inner)
   }
 
   fn parse_value_expr_inner(&mut self) -> Result<Expr> {
@@ -139,6 +127,10 @@ impl Parser {
 
   /// A space-separated list of logical expressions
   fn parse_space_list(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_space_list_inner)
+  }
+
+  fn parse_space_list_inner(&mut self) -> Result<Expr> {
     self.skip_loud_comments();
     self.try_cross_newline_for_value();
     let mut items: Vec<Expr> = vec![self.parse_or()?];
@@ -162,6 +154,10 @@ impl Parser {
   }
 
   fn parse_or(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_or_inner)
+  }
+
+  fn parse_or_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_and()?;
     loop {
       self.skip_loud_comments();
@@ -183,6 +179,10 @@ impl Parser {
   }
 
   fn parse_and(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_and_inner)
+  }
+
+  fn parse_and_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_not()?;
     loop {
       self.skip_loud_comments();
@@ -204,6 +204,10 @@ impl Parser {
   }
 
   fn parse_not(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_not_inner)
+  }
+
+  fn parse_not_inner(&mut self) -> Result<Expr> {
     if matches!(self.peek().kind, Tok::Ident) && self.peek().text == "not" {
       self.bump();
       self.skip_trivia_after_op();
@@ -217,6 +221,10 @@ impl Parser {
   }
 
   fn parse_comparison(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_comparison_inner)
+  }
+
+  fn parse_comparison_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_add()?;
     loop {
       let op = match self.peek().kind {
@@ -244,6 +252,10 @@ impl Parser {
   }
 
   fn parse_add(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_add_inner)
+  }
+
+  fn parse_add_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_mul()?;
     loop {
       self.skip_loud_comments();
@@ -267,6 +279,10 @@ impl Parser {
   }
 
   fn parse_mul(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_mul_inner)
+  }
+
+  fn parse_mul_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_unary()?;
     loop {
       self.skip_loud_comments();
@@ -302,6 +318,10 @@ impl Parser {
   }
 
   fn parse_unary(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_unary_inner)
+  }
+
+  fn parse_unary_inner(&mut self) -> Result<Expr> {
     match self.peek().kind {
       Tok::Minus => {
         self.bump();
@@ -322,6 +342,10 @@ impl Parser {
   }
 
   fn parse_primary(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_primary_inner)
+  }
+
+  fn parse_primary_inner(&mut self) -> Result<Expr> {
     let tok = self.bump();
     match tok.kind {
       Tok::Number => Ok(parse_number_token(&tok.text)),
@@ -488,7 +512,11 @@ impl Parser {
 
   /// Parse `[ ... ]`: a bracketed list (empty, space- or comma-separated).
   /// The reference compiler rejects bracketed maps.
-  fn parse_bracket_list(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
+  fn parse_bracket_list(&mut self, open: &crate::lexer::Token) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, |parser| parser.parse_bracket_list_inner(open))
+  }
+
+  fn parse_bracket_list_inner(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
     self.skip_newlines();
     if self.eat(&Tok::RBracket) {
       // `[]`: no separator decided yet (the reference reports `space`
@@ -546,7 +574,11 @@ impl Parser {
   }
 
   /// Parse `( ... )`: a map, a comma list, or a grouping
-  fn parse_paren(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
+  fn parse_paren(&mut self, open: &crate::lexer::Token) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, |parser| parser.parse_paren_inner(open))
+  }
+
+  fn parse_paren_inner(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
     self.skip_newlines();
     if self.eat(&Tok::RParen) {
       // `()`: no separator decided yet (the reference reports `space`
