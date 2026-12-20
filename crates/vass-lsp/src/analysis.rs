@@ -900,10 +900,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let before = line[..start_byte].trim_end();
         let after = line[end_byte..].trim_start();
         let start_column = line[..start_byte].encode_utf16().count() as u32;
-        let declaration_prefix = before
-          .rsplit(['{', ';', '}'])
-          .next()
-          .unwrap_or(before);
+        let declaration_prefix = before.rsplit(['{', ';', '}']).next().unwrap_or(before);
         let is_property =
           declaration_prefix.chars().all(char::is_whitespace) && after.starts_with(':');
         let is_function = after.starts_with('(');
