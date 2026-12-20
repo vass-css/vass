@@ -13,7 +13,6 @@ use crate::diag;
 use crate::format;
 use crate::rpc;
 
-
 /// Build a JSON-RPC LSP range using zero-based UTF-16 positions.
 fn lsp_range(start_line: u32, start_character: u32, end_line: u32, end_character: u32) -> Value {
   json!({
@@ -32,8 +31,7 @@ fn identifier_ranges(source: &str, identifier: &str) -> Vec<Value> {
     let mut character = 0u32;
     let line_text = analysis::line_text_at(source, line as u32).unwrap_or("");
     for scalar in line_text.chars() {
-      if let Some((word, start, end)) =
-        analysis::word_at(source, line as u32, character)
+      if let Some((word, start, end)) = analysis::word_at(source, line as u32, character)
         && word == identifier
         && seen.insert((line as u32, start, end))
       {
@@ -236,7 +234,7 @@ fn compute_folding_ranges(source: &str) -> Vec<Value> {
   ranges.sort_by_key(|range| {
     (
       range["startLine"].as_u64().unwrap_or(0),
-      range["endLine"].as_u64().unwrap_or(0)
+      range["endLine"].as_u64().unwrap_or(0),
     )
   });
   ranges
@@ -491,7 +489,11 @@ impl Server {
         let Some((identifier, _, _)) = analysis::word_at(&document.text, line, character) else {
           return Ok(Value::Array(Vec::new()));
         };
-        if !self.documents.values().any(|open| declares_identifier(&open.text, &identifier)) {
+        if !self
+          .documents
+          .values()
+          .any(|open| declares_identifier(&open.text, &identifier))
+        {
           return Ok(Value::Array(Vec::new()));
         }
         let include_declaration = params["context"]["includeDeclaration"]
@@ -546,10 +548,15 @@ impl Server {
         let Some(document) = self.documents.get(uri) else {
           return Ok(Value::Null);
         };
-        let Some((identifier, start, end)) = analysis::word_at(&document.text, line, character) else {
+        let Some((identifier, start, end)) = analysis::word_at(&document.text, line, character)
+        else {
           return Ok(Value::Null);
         };
-        if !self.documents.values().any(|open| declares_identifier(&open.text, &identifier)) {
+        if !self
+          .documents
+          .values()
+          .any(|open| declares_identifier(&open.text, &identifier))
+        {
           return Ok(Value::Null);
         }
         Ok(json!({
@@ -569,10 +576,13 @@ impl Server {
           return Ok(Value::Null);
         };
         if requested_name.trim().is_empty()
-          || !self.documents.values().any(|open| declares_identifier(&open.text, &identifier))
-          || !requested_name.chars().all(|scalar| {
-            scalar.is_alphanumeric() || scalar == '-' || scalar == '_'
-          })
+          || !self
+            .documents
+            .values()
+            .any(|open| declares_identifier(&open.text, &identifier))
+          || !requested_name
+            .chars()
+            .all(|scalar| scalar.is_alphanumeric() || scalar == '-' || scalar == '_')
         {
           return Ok(Value::Null);
         }
@@ -594,7 +604,7 @@ impl Server {
           edits.sort_by_key(|edit| {
             (
               std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
-              std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0))
+              std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
             )
           });
           changes.insert(document_uri.clone(), Value::Array(edits));
@@ -627,25 +637,33 @@ impl Server {
         let Some(function_name) = qualified.rsplit('.').next() else {
           return Ok(Value::Null);
         };
-        let module = qualified.rsplit_once('.').map(|(prefix, _)| {
-          prefix.rsplit('.').next().unwrap_or(prefix)
-        }).unwrap_or("");
-        let builtin = completion::BUILTINS.iter().find(|entry| {
-          entry.name == function_name && entry.module == module
-        });
-        let local = analysis::analyze(&document.text).symbols.into_iter().find(|symbol| {
-          symbol.name == function_name
-            && matches!(
-              symbol.kind,
-              analysis::SymbolKind::Function | analysis::SymbolKind::Mixin
-            )
-        });
+        let module = qualified
+          .rsplit_once('.')
+          .map(|(prefix, _)| prefix.rsplit('.').next().unwrap_or(prefix))
+          .unwrap_or("");
+        let builtin = completion::BUILTINS
+          .iter()
+          .find(|entry| entry.name == function_name && entry.module == module);
+        let local = analysis::analyze(&document.text)
+          .symbols
+          .into_iter()
+          .find(|symbol| {
+            symbol.name == function_name
+              && matches!(
+                symbol.kind,
+                analysis::SymbolKind::Function | analysis::SymbolKind::Mixin
+              )
+          });
         let (label, documentation) = if let Some(entry) = builtin {
           (entry.signature.to_string(), entry.doc.to_string())
         } else if let Some(symbol) = local {
           (
-            symbol.detail.trim_start_matches("@function ").trim_start_matches("@mixin ").to_string(),
-            "Declared in the current document".to_string()
+            symbol
+              .detail
+              .trim_start_matches("@function ")
+              .trim_start_matches("@mixin ")
+              .to_string(),
+            "Declared in the current document".to_string(),
           )
         } else {
           return Ok(Value::Null);
@@ -682,7 +700,7 @@ impl Server {
             selection_range_for_position(
               &document.text,
               position["line"].as_u64().unwrap_or(0) as u32,
-              position["character"].as_u64().unwrap_or(0) as u32
+              position["character"].as_u64().unwrap_or(0) as u32,
             )
           })
           .collect();
@@ -1423,7 +1441,7 @@ mod tests {
     );
     assert_eq!(uri_to_path("untitled:Untitled-1"), None);
   }
-#[test]
+  #[test]
   fn navigation_refactor_signature_and_outline_protocol_features() {
     let mut server = Server::new();
     let uri = "file:///tmp/navigation.vcss";
@@ -1481,11 +1499,7 @@ mod tests {
         "newName": "primary"
       }),
     ));
-    input.push_str(&request(
-      6,
-      "workspace/symbol",
-      json!({ "query": "tone" }),
-    ));
+    input.push_str(&request(6, "workspace/symbol", json!({ "query": "tone" })));
     input.push_str(&request(
       7,
       "textDocument/signatureHelp",
@@ -1512,20 +1526,33 @@ mod tests {
 
     let (messages, code) = exchange(&mut server, &input);
     assert_eq!(code, 0);
-    let by_id = |id: u64| messages.iter().find(|message| message["id"] == id).cloned().unwrap();
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
 
     let capabilities = &by_id(1)["result"]["capabilities"];
     assert_eq!(capabilities["referencesProvider"], true);
     assert_eq!(capabilities["documentHighlightProvider"], true);
     assert_eq!(capabilities["renameProvider"]["prepareProvider"], true);
-    assert_eq!(capabilities["signatureHelpProvider"]["triggerCharacters"][0], "(");
+    assert_eq!(
+      capabilities["signatureHelpProvider"]["triggerCharacters"][0],
+      "("
+    );
     assert_eq!(capabilities["foldingRangeProvider"], true);
     assert_eq!(capabilities["selectionRangeProvider"], true);
     assert_eq!(capabilities["workspaceSymbolProvider"], true);
 
     let references = by_id(2)["result"].as_array().unwrap().clone();
     assert_eq!(references.len(), 3, "{references:?}");
-    assert!(references.iter().any(|location| location["uri"] == second_uri));
+    assert!(
+      references
+        .iter()
+        .any(|location| location["uri"] == second_uri)
+    );
 
     let highlights = by_id(3)["result"].as_array().unwrap();
     assert_eq!(highlights.len(), 2, "{highlights:?}");
@@ -1539,24 +1566,42 @@ mod tests {
     let changes = &by_id(5)["result"]["changes"];
     assert_eq!(changes[uri].as_array().unwrap().len(), 2);
     assert_eq!(changes[second_uri].as_array().unwrap().len(), 1);
-    assert!(changes[uri].as_array().unwrap().iter().all(|edit| edit["newText"] == "$primary"));
+    assert!(
+      changes[uri]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|edit| edit["newText"] == "$primary")
+    );
 
     let workspace_symbols = by_id(6)["result"].as_array().unwrap();
     assert_eq!(workspace_symbols.len(), 1, "{workspace_symbols:?}");
     assert_eq!(workspace_symbols[0]["name"], "$tone");
 
     let signature = by_id(7)["result"].clone();
-    assert!(signature["signatures"][0]["label"].as_str().unwrap().starts_with("rgb("));
+    assert!(
+      signature["signatures"][0]["label"]
+        .as_str()
+        .unwrap()
+        .starts_with("rgb(")
+    );
     assert_eq!(signature["activeParameter"], 2);
 
     let folds = by_id(8)["result"].as_array().unwrap();
-    assert!(folds.iter().any(|fold| fold["startLine"] == 1 && fold["endLine"] == 4));
+    assert!(
+      folds
+        .iter()
+        .any(|fold| fold["startLine"] == 1 && fold["endLine"] == 4)
+    );
 
     let selection = &by_id(9)["result"][0];
     assert_eq!(selection["range"]["start"]["character"], 9);
     assert_eq!(selection["range"]["end"]["character"], 14);
-    assert!(selection["parent"]["range"]["end"]["line"].as_u64().unwrap() >= 4);
+    assert!(
+      selection["parent"]["range"]["end"]["line"]
+        .as_u64()
+        .unwrap()
+        >= 4
+    );
   }
-
-
 }
