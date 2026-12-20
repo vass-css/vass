@@ -981,6 +981,42 @@ mod tests {
 
   const SRC: &str = "$accent: #e63946;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) { @return $n * 2; }\n.a { color: $accent; }\n";
 
+  fn send_server_message(
+    server: &mut crate::server::Server,
+    output: &mut Vec<u8>,
+    message: Value,
+  ) {
+    server.handle(&message, output).expect("LSP message should be handled");
+  }
+
+  fn decode_server_messages(bytes: &[u8]) -> Vec<Value> {
+    let mut messages = Vec::new();
+    let mut cursor = 0usize;
+    while cursor < bytes.len() {
+      let header_end = bytes[cursor..]
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("LSP header terminator");
+      let header = std::str::from_utf8(&bytes[cursor..cursor + header_end])
+        .expect("LSP header is UTF-8");
+      let content_length = header
+        .lines()
+        .find_map(|line| {
+          let (name, value) = line.split_once(':')?;
+          name.eq_ignore_ascii_case("Content-Length")
+            .then(|| value.trim().parse::<usize>().expect("valid Content-Length"))
+        })
+        .expect("Content-Length header");
+      let body_start = cursor + header_end + 4;
+      let body_end = body_start + content_length;
+      let body = bytes.get(body_start..body_end).expect("complete LSP body");
+      messages.push(serde_json::from_slice(body).expect("valid LSP JSON"));
+      cursor = body_end;
+    }
+    messages
+  }
+
+
   #[test]
   fn variable_completion_uses_utf16_cursor_offsets() {
     let line = ".a { content: \"😀\"; color: $ac";
@@ -1120,5 +1156,77 @@ mod tests {
     let selector_index = analyze(selector_source);
     let selector_items = completions(&selector_index, selector_source, 0, 5);
     assert!(!selector_items.iter().any(|entry| entry["kind"] == 10));
+  }
+
+
+  #[test]
+  fn css_property_completion_round_trips_through_lsp_server() {
+    let mut server = crate::server::Server::new();
+    let mut output = Vec::new();
+    let uri = "file:///tmp/vass-css-completion.vcss";
+
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {}
+      }),
+    );
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "method": "initialized",
+        "params": {}
+      }),
+    );
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "method": "textDocument/didOpen",
+        "params": {
+          "textDocument": {
+            "uri": uri,
+            "languageId": "vcss",
+            "version": 1,
+            "text": ".card {\\n  col\\n}\\n"
+          }
+        }
+      }),
+    );
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "textDocument/completion",
+        "params": {
+          "textDocument": { "uri": uri },
+          "position": { "line": 1, "character": 5 }
+        }
+      }),
+    );
+
+    let messages = decode_server_messages(&output);
+    let response = messages
+      .iter()
+      .find(|message| message["id"] == 2)
+      .expect("completion response");
+    let items = response["result"]["items"]
+      .as_array()
+      .expect("completion items");
+    let labels: Vec<&str> = items
+      .iter()
+      .filter_map(|entry| entry["label"].as_str())
+      .collect();
+    assert!(labels.contains(&"color"), "{labels:?}");
+    assert!(labels.contains(&"column-gap"), "{labels:?}");
   }
 }
