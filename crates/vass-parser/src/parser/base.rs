@@ -228,6 +228,32 @@ impl Parser {
     }
   }
 
+  /// Capture a nested production whose opening token has already been consumed.
+  pub(crate) fn with_ast_node_from_token<T>(
+    &mut self,
+    kind: AstNodeKind,
+    opening: &Token,
+    parse: impl FnOnce(&mut Self) -> Result<T>,
+  ) -> Result<T> {
+    if !self.capture_ast_spans {
+      return parse(self);
+    }
+
+    let start_pos = self.pos;
+    let node_id = self.begin_ast_node(kind);
+    match parse(self) {
+      Ok(value) => {
+        let span = span_of(opening).merge(&self.consumed_span(start_pos));
+        self.finish_ast_node(node_id, span);
+        Ok(value)
+      }
+      Err(error) => {
+        self.cancel_ast_node(node_id);
+        Err(error)
+      }
+    }
+  }
+
   /// Begin an AST node and return its preorder identifier.
   pub(crate) fn begin_ast_node(&mut self, kind: AstNodeKind) -> u32 {
     if !self.capture_ast_spans {
