@@ -55,7 +55,7 @@ mod tests {
 
   #[test]
   fn test_braces_ast_spans_cover_nested_statements_and_expressions() {
-    let source = ".root { color: \\\"বাংলা\\\"; .nested { width: 1px; } }";
+    let source = ".root { color: \"বাংলা\"; .nested { width: 1px; } }";
     let parsed = parse_with_spans(source, Syntax::Braces).unwrap();
     let spans = &parsed.node_spans;
 
@@ -76,7 +76,7 @@ mod tests {
 
   #[test]
   fn test_indented_ast_spans_cover_nested_statements() {
-    let source = ".root\\n  color: red\\n  .nested\\n    width: 1px\\n";
+    let source = ".root\n  color: red\n  .nested\n    width: 1px\n";
     let parsed = parse_with_spans(source, Syntax::Indented).unwrap();
     let spans = &parsed.node_spans;
     assert_eq!(spans.len(), 6);
