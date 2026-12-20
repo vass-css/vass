@@ -1404,7 +1404,8 @@ mod tests {
 
   #[test]
   fn semantic_tokens_classify_parenthesis_free_mixin_definitions_and_includes() {
-    let source =\n      "@mixin surface\n  color: red\n.card\n  @include surface\n  @include surface($tone)\n";
+    let source =
+      "@mixin surface\n  color: red\n.card\n  @include surface\n  @include surface($tone)\n";
     let tokens = semantic_tokens(source);
     let methods = tokens
       .iter()
