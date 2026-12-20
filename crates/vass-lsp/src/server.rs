@@ -1703,7 +1703,7 @@ mod tests {
     let mut decoded = Vec::new();
     let mut previous_line = 0u32;
     let mut previous_start = 0u32;
-    for chunk in data.chunks_exact(5) {
+    for chunk in data.chunks(5) {
       let delta_line = chunk[0].as_u64().unwrap() as u32;
       let delta_start = chunk[1].as_u64().unwrap() as u32;
       let line = previous_line + delta_line;
@@ -1825,14 +1825,14 @@ mod tests {
     let first_response = by_id(2);
     let first = first_response["result"]["data"].as_array().unwrap();
     assert!(
-      first.chunks_exact(5).any(|token| token[3] == json!(8)),
+      first.chunks(5).any(|token| token[3] == json!(8)),
       "VASS declarations and references must emit variable tokens"
     );
     let after_change_response = by_id(3);
     let after_change = after_change_response["result"]["data"].as_array().unwrap();
     assert!(
       !after_change
-        .chunks_exact(5)
+        .chunks(5)
         .any(|token| token[3] == json!(8)),
       "a full request after didChange must reflect the current document"
     );
