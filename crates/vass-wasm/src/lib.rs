@@ -7,7 +7,7 @@
 //! - Browser-based compilation
 //! - JavaScript interop
 //! - Playground support
-- Explicit `.vass`/`.vcss` syntax selection for ambiguous source text
+//! - Explicit `.vass`/`.vcss` syntax selection for ambiguous source text
 
 #![warn(missing_docs)]
 #![allow(dead_code)]
