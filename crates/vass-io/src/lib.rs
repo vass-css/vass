@@ -337,7 +337,6 @@ mod tests {
     assert!(css.contains("color: blue"));
   }
 
-
   #[test]
   fn output_cannot_replace_input() {
     let dir = tempfile::tempdir().unwrap();
