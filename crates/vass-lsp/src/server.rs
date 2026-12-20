@@ -1492,7 +1492,7 @@ mod tests {
       "textDocument/signatureHelp",
       json!({
         "textDocument": { "uri": uri },
-        "position": { "line": 3, "character": 23 }
+        "position": { "line": 4, "character": 23 }
       }),
     ));
     input.push_str(&request(
@@ -1578,7 +1578,7 @@ mod tests {
     assert!(
       folds
         .iter()
-        .any(|fold| fold["startLine"] == 1 && fold["endLine"] == 4)
+        .any(|fold| fold["startLine"] == 1 && fold["endLine"] == 5)
     );
 
     let selection = by_id(9)["result"][0].clone();
