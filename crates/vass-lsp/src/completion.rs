@@ -981,12 +981,10 @@ mod tests {
 
   const SRC: &str = "$accent: #e63946;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) { @return $n * 2; }\n.a { color: $accent; }\n";
 
-  fn send_server_message(
-    server: &mut crate::server::Server,
-    output: &mut Vec<u8>,
-    message: Value,
-  ) {
-    server.handle(&message, output).expect("LSP message should be handled");
+  fn send_server_message(server: &mut crate::server::Server, output: &mut Vec<u8>, message: Value) {
+    server
+      .handle(&message, output)
+      .expect("LSP message should be handled");
   }
 
   fn decode_server_messages(bytes: &[u8]) -> Vec<Value> {
@@ -997,13 +995,14 @@ mod tests {
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
         .expect("LSP header terminator");
-      let header = std::str::from_utf8(&bytes[cursor..cursor + header_end])
-        .expect("LSP header is UTF-8");
+      let header =
+        std::str::from_utf8(&bytes[cursor..cursor + header_end]).expect("LSP header is UTF-8");
       let content_length = header
         .lines()
         .find_map(|line| {
           let (name, value) = line.split_once(':')?;
-          name.eq_ignore_ascii_case("Content-Length")
+          name
+            .eq_ignore_ascii_case("Content-Length")
             .then(|| value.trim().parse::<usize>().expect("valid Content-Length"))
         })
         .expect("Content-Length header");
@@ -1015,7 +1014,6 @@ mod tests {
     }
     messages
   }
-
 
   #[test]
   fn variable_completion_uses_utf16_cursor_offsets() {
@@ -1157,7 +1155,6 @@ mod tests {
     let selector_items = completions(&selector_index, selector_source, 0, 5);
     assert!(!selector_items.iter().any(|entry| entry["kind"] == 10));
   }
-
 
   #[test]
   fn css_property_completion_round_trips_through_lsp_server() {
