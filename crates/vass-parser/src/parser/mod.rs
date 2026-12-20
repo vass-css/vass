@@ -172,7 +172,7 @@ mod tests {
     assert_eq!(parent.kind, AstNodeKind::Expression);
     assert_eq!(
       source.get(parent.span.range()),
-      Some("x#{1 + 2}y"),
+      Some("\\"x#{1 + 2}y\\""),
       "the interpolation expression must be nested under its string primary"
     );
 
