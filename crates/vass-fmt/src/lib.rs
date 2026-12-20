@@ -212,7 +212,6 @@ impl Writer {
     self.out.push('\n');
     self.just_emitted = true;
   }
-
 }
 
 /// Formatter for the braced syntax.
