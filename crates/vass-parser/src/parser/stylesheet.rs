@@ -394,9 +394,7 @@ impl Parser {
             _ => {}
           }
           if depth == 0 {
-            self.pos = before_trailing_trivia;
-        self.pos = before_trailing_trivia;
-        break;
+            break;
           }
           end += 1;
         }
