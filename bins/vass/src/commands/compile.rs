@@ -614,7 +614,7 @@ mod source_map_tests {
     let map: serde_json::Value =
       serde_json::from_slice(&std::fs::read(source_map_path(&output)).unwrap()).unwrap();
 
-    assert!(css.starts_with(".card{color:red}\\n"), "{css}");
+    assert!(css.starts_with(".card{color:red}\n"), "{css}");
     assert!(css.contains("sourceMappingURL=style.css.map"), "{css}");
     assert_eq!(map["version"], 3);
     assert!(!map["mappings"].as_str().unwrap().is_empty());
