@@ -901,7 +901,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let after = line[end_byte..].trim_start();
         let start_column = line[..start_byte].encode_utf16().count() as u32;
         let declaration_prefix = before
-          .rsplit(|character| matches!(character, '{' | ';' | '}'))
+          .rsplit(['{', ';', '}'])
           .next()
           .unwrap_or(before);
         let is_property =
