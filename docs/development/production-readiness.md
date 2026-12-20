@@ -1,30 +1,31 @@
 # VASS Production Readiness and Verification Status
 
 Assessment date: 2026-12-20  
-Merged main baseline before PR #14: `9924007cc5208a5d454abeee31aec0c1d44f3db2`  
-Follow-up PR: [#14 — Complete AST source spans and platform verification](https://github.com/vass-css/vass/pull/14)  
-Verified code head: `fe97c6e38f8427b199b059832fa49e4fce0a7c35`  
-PR #14 CI: [50635381471](https://github.com/vass-css/vass/actions/runs/50635381471)  
-PR #14 Release and Packaging: [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388)  
-Security Audit: [50635381462](https://github.com/vass-css/vass/actions/runs/50635381462)  
-Benchmark Regression: [50635381465](https://github.com/vass-css/vass/actions/runs/50635381465)  
-Documentation: [50635381427](https://github.com/vass-css/vass/actions/runs/50635381427)
+Current main commit after PR #14: `131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d`  
+PR #13 merge: `9924007cc5208a5d454abeee31aec0c1d44f3db2`  
+PR #14 merge: `131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d`  
+Post-merge main CI: [50636805484](https://github.com/vass-css/vass/actions/runs/50636805484)  
+Post-merge Security Audit: [50636805511](https://github.com/vass-css/vass/actions/runs/50636805511)  
+Post-merge Documentation: [50636805525](https://github.com/vass-css/vass/actions/runs/50636805525)  
+PR #14 Release and Packaging matrix: [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388)  
+PR #14 Benchmark Regression: [50636133538](https://github.com/vass-css/vass/actions/runs/50636133538)
 
 ## Decision
 
-**VASS is still NOT PRODUCTION READY.** PR #13 was merged into `main`; PR #14's code head passed the full configured CI and eight-target package/install matrix. PR #14 remains a pull request until merged, so its successful checks are not yet main-branch evidence.
+**VASS is still NOT PRODUCTION READY.** PR #13 and PR #14 are both merged into `main`. The post-merge main commit `131211c` passed 22/22 CI jobs; the post-merge Security Audit and Documentation workflows also passed. The eight-target build/install packaging matrix passed on PR #14's code-bearing head, and the merged main commit re-ran the complete CI/runtime matrix.
 
-No public GitHub Release or npm publication has been verified. The PR workflow intentionally skipped `release` and `publish-npm`; CI artifacts and packaging jobs are not a public release.
+No public GitHub Release, version tag, or npm publication has been verified. The pull-request packaging workflow intentionally skipped the tag-triggered `release` and `publish-npm` operations; CI artifacts and install-smoke tests are not public releases.
 
-## 1. Main-branch baseline after PR #13
+## 1. Main-branch verification after PR #13 and PR #14
 
-PR [#13](https://github.com/vass-css/vass/pull/13) was squash-merged into `main` at `9924007cc5208a5d454abeee31aec0c1d44f3db2`.
+PR [#13](https://github.com/vass-css/vass/pull/13) was squash-merged at `9924007cc5208a5d454abeee31aec0c1d44f3db2`. PR [#14](https://github.com/vass-css/vass/pull/14) was then squash-merged at the current `main` commit `131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d`.
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Main CI | [50630235843](https://github.com/vass-css/vass/actions/runs/50630235843) | **17/17 jobs PASS** |
-| Security Audit | [50630235886](https://github.com/vass-css/vass/actions/runs/50630235886) | **PASS** |
-| Documentation | [50630235829](https://github.com/vass-css/vass/actions/runs/50630235829) | **PASS** |
+| Post-merge Main CI | [50636805484](https://github.com/vass-css/vass/actions/runs/50636805484) | **22/22 jobs PASS** |
+| Post-merge Security Audit | [50636805511](https://github.com/vass-css/vass/actions/runs/50636805511) | **PASS** |
+| Post-merge Documentation | [50636805525](https://github.com/vass-css/vass/actions/runs/50636805525) | **PASS** |
+| PR #14 Release and Packaging | [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388) | **Validation + 8/8 target jobs PASS** |
 
 Merged implementation:
 - `vass-fmt` is the shared formatter implementation used by CLI and LSP.
@@ -32,15 +33,15 @@ Merged implementation:
 - `vass-io` exposes sync/async read and compile APIs, file output, relative module loading, and input/output collision protection.
 - `vass-wasm` supports explicit syntax selection while preserving existing compile exports.
 
-Main-baseline coverage:
-- Stable line coverage: **78.36% (10,109 / 12,900)**; threshold 78%.
-- Nightly branch coverage: **65.59% (2,655 / 4,048)**; threshold 59%.
+Post-merge main coverage (CI run `50636805484`):
+- Stable line coverage: **78.62% (10,341 / 13,153)**; threshold 78%.
+- Nightly branch coverage: **65.75% (2,714 / 4,128)**; threshold 59%.
 
 Coverage is a test metric, not a feature-completion percentage.
 
-## 2. PR #14 — AST source-span implementation
+## 2. Merged PR #14 — AST source-span implementation
 
-PR #14 introduces a span-aware parse result without changing the existing AST enum layout or breaking legacy parse APIs.
+PR #14 has been merged into `main`. It introduces a span-aware parse result without changing the existing AST enum layout or breaking legacy parse APIs.
 
 Public API shape:
 - `ParsedStylesheet` contains the normal `Stylesheet` and an ordered `node_spans` index.
@@ -67,11 +68,11 @@ Regression coverage includes:
 
 The current span index is a sidecar to the language AST. It does not insert a `Span` field into every existing public enum variant; this preserves compatibility with existing AST consumers.
 
-## 3. Exact-head CI evidence
+## 3. Post-merge main CI evidence
 
-CI run [50635381471](https://github.com/vass-css/vass/actions/runs/50635381471), head `fe97c6e38f8427b199b059832fa49e4fce0a7c35`:
+CI run [50636805484](https://github.com/vass-css/vass/actions/runs/50636805484), current main commit `131211cf08b9c3d9bfc661ea88a15c0ed12d7d1d`:
 
-**22/22 jobs passed.**
+**22/22 jobs passed on the merged main commit.** The code-bearing PR #14 head also passed all 22 jobs in [run 50635381471](https://github.com/vass-css/vass/actions/runs/50635381471).
 
 | Verification | Result |
 |---|---|
@@ -92,7 +93,7 @@ CI run [50635381471](https://github.com/vass-css/vass/actions/runs/50635381471),
 | Nightly branch coverage | **65.75% (2,714 / 4,128)**; threshold 59% |
 | Five additional CI release-target builds | **PASS** |
 
-These results are bound to exact code head `fe97c6e`. Later documentation-only commits in PR #14 require their own checks; they do not change the tested code, but merge must wait for the current PR head's required checks.
+These results are bound to the merged main commit `131211c`. The same source implementation had already passed the eight-target packaging workflow and PR code-head CI before merge. The post-merge CI rerun confirms that the merged source and documentation remain green on `main`.
 
 ## 4. Release and packaging verification
 
@@ -133,15 +134,15 @@ Never share an npm token in chat. The repository owner should configure the secr
 
 | # | Acceptance gate | Status | Evidence / remaining action |
 |---:|---|---|---|
-| 1 | Merge PR #13 into main | **PASS** | Merged at `9924007`; main CI passed 17/17. |
-| 2 | Complete AST source spans for statements and nested expression productions | **PASS on PR #14 code head** | Span-aware API and regression suite passed in CI run `50635381471`; PR #14 merge still pending. |
-| 3 | Linux musl and minimum-glibc runtime | **PASS on PR #14 code head** | Alpine 3.23 and Ubuntu 22.04 / glibc 2.35 execution passed. |
-| 4 | Independently verify Windows executable commit and SHA-256 | **PASS on PR #14 code head** | Separate artifact download/verification job and execution smoke passed. |
-| 5 | Windows, Linux, and macOS runtime feature matrix | **PASS for tested matrix** | Native Windows/macOS tests, Linux musl/glibc, both syntax CLI smoke tests, plus eight package/install targets. Untested OS versions/devices remain outside the claim. |
-| 6 | LSP runtime outside VS Code | **PASS for Neovim** | Real Neovim built-in LSP client tested initialize/attach, symbols, and formatting. Other LSP clients remain unverified. |
-| 7 | Publish real GitHub Release and npm package and test installation | **BLOCKED — owner action required** | No tag/release/public npm package; create-tag/release/dispatch and npm publishing credential are unavailable here. |
-| 8 | Release checksum, provenance, and all-platform artifact smoke | **PASS for PR build artifacts; public release UNVERIFIED** | All eight packaging smoke jobs passed. Public release checksum/provenance cannot be verified before publication. |
-| 9 | Synchronize README and readiness documentation | **IN PROGRESS** | Current PR documentation is being updated to the exact `fe97c6e` evidence and will be CI-checked before merge. |
+| 1 | Merge PR #13 and PR #14 into main | **PASS** | PR #13 merged at `9924007`; PR #14 merged at current main commit `131211c`; post-merge CI passed 22/22. |
+| 2 | AST source spans for statements and nested expression productions | **PASS on main** | Span-aware API and regression suite passed before and after merge; covers both syntaxes, nested statements/expressions, interpolation, grouping delimiters, and trailing comments. The span index is a backward-compatible sidecar rather than a breaking inline field addition to every public enum variant. |
+| 3 | Linux musl and minimum-glibc runtime | **PASS on main** | Alpine 3.23 and Ubuntu 22.04 / glibc 2.35 execution passed in main CI run `50636805484`. |
+| 4 | Independent Windows executable commit and SHA-256 verification | **PASS on main** | Separate build, artifact-download, commit/hash comparison, version and compile smoke tests passed in main CI run `50636805484`. |
+| 5 | Windows, Linux, and macOS runtime feature matrix | **PASS for tested matrix** | Native Windows/macOS tests, Linux musl/glibc, both syntax CLI smoke tests, and eight package/install targets passed. Untested OS versions/devices remain outside the claim. |
+| 6 | LSP runtime outside VS Code | **PASS for Neovim** | Real Neovim built-in LSP client tested initialize/attach, document symbols, and formatting on main. Other LSP clients remain unverified. |
+| 7 | Publish real GitHub Release and npm package and test installation | **BLOCKED — owner action required** | No version tag, GitHub Release, or npm publication exists. Owner must configure publishing credentials/Trusted Publisher, approve the version tag, and dispatch the release workflow. |
+| 8 | Release checksum, provenance, and all-platform artifact smoke | **PASS for PR package artifacts; public release UNVERIFIED** | Eight target package/install tests passed; tag-triggered checksum/provenance publication and post-release install checks remain pending until actual publication. |
+| 9 | Synchronize README and readiness documentation | **PASS** | README and this report now reference merged main `131211c`, post-merge CI `50636805484`, Security Audit `50636805511`, Documentation `50636805525`, and the eight-target packaging run. |
 
 ## 7. Explicit product-scope limitations
 
@@ -153,10 +154,11 @@ These remain intentional VASS 1.x scope decisions, not hidden completion claims:
 
 ## Final status
 
-- PR #13 shared-library work: merged into `main`.
-- PR #14 implementation at code head `fe97c6e`: 22/22 CI and 8/8 release-target packaging jobs passed.
-- PR #14 merge: pending.
-- Public GitHub Release and npm publication: **BLOCKED on repository-owner release setup/credentials and an explicit release operation**.
-- Production readiness: **NOT READY** until publication, public artifact verification, and post-release installation complete.
+- PR #13 and PR #14 implementation work: merged into `main`.
+- Current main commit `131211c`: **22/22 CI jobs PASS**.
+- Post-merge Security Audit and Documentation: **PASS**.
+- Release packaging on PR #14 code head: **8/8 target build/install smoke jobs PASS**.
+- Public GitHub Release and npm publication: **BLOCKED on repository-owner release setup/credentials and an explicit tag/dispatch action**.
+- Production readiness: **NOT READY** until public publication, public artifact checksum/provenance verification, and post-release installation complete.
 
 **Project status: IMPLEMENTATION VERIFIED FOR TESTED SCOPE — PUBLIC RELEASE PENDING — NOT PRODUCTION READY.**
