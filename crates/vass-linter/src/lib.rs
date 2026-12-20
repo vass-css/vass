@@ -18,6 +18,17 @@ use vass_core::error::{Diagnostic, Error};
 use vass_evaluator::{EvalOptions, evaluate_with};
 use vass_parser::{detect_syntax, parse, scan_balance};
 
+/// Crate result type alias retained for API compatibility.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Linter errors retained for API compatibility.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+  /// A lint rule failed.
+  #[error("Lint error: {0}")]
+  LintRule(String),
+}
+
 /// Configuration for linting a source document.
 #[derive(Debug, Clone, Default)]
 pub struct LintOptions {
