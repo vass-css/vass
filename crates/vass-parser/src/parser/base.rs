@@ -230,6 +230,9 @@ impl Parser {
 
   /// Begin an AST node and return its preorder identifier.
   pub(crate) fn begin_ast_node(&mut self, kind: AstNodeKind) -> u32 {
+    if !self.capture_ast_spans {
+      return u32::MAX;
+    }
     let id = self.next_ast_node_id;
     self.next_ast_node_id = self.next_ast_node_id.saturating_add(1);
     self.ast_node_stack.push((id, kind));
