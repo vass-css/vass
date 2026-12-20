@@ -730,10 +730,7 @@ fn inside_style_rule(source: &str, line: u32, before: &str) -> bool {
     return false;
   }
 
-  let mut previous_lines = source
-    .split('\n')
-    .take(line as usize)
-    .collect::<Vec<_>>();
+  let mut previous_lines = source.split('\n').take(line as usize).collect::<Vec<_>>();
   previous_lines.reverse();
   for previous in previous_lines {
     let trimmed = previous.trim();
@@ -769,11 +766,7 @@ fn css_property_completions(
   {
     return None;
   }
-  if !before[..token_start]
-    .chars()
-    .all(char::is_whitespace)
-    || before.contains(':')
-  {
+  if !before[..token_start].chars().all(char::is_whitespace) || before.contains(':') {
     return None;
   }
 
@@ -1090,7 +1083,10 @@ mod tests {
     let source = ".card {\n  col\n}\n";
     let index = analyze(source);
     let items = completions(&index, &source, 1, 5);
-    let labels: Vec<&str> = items.iter().filter_map(|entry| entry["label"].as_str()).collect();
+    let labels: Vec<&str> = items
+      .iter()
+      .filter_map(|entry| entry["label"].as_str())
+      .collect();
     assert!(labels.contains(&"color"), "{labels:?}");
     assert!(labels.contains(&"column-gap"), "{labels:?}");
     assert!(items.iter().all(|entry| entry["kind"] == 10));
@@ -1101,7 +1097,10 @@ mod tests {
     let source = ".card\n  back\n";
     let index = analyze(source);
     let items = completions(&index, &source, 1, 6);
-    let labels: Vec<&str> = items.iter().filter_map(|entry| entry["label"].as_str()).collect();
+    let labels: Vec<&str> = items
+      .iter()
+      .filter_map(|entry| entry["label"].as_str())
+      .collect();
     assert!(labels.contains(&"background"), "{labels:?}");
     assert!(labels.contains(&"background-color"), "{labels:?}");
   }
@@ -1118,5 +1117,4 @@ mod tests {
     let selector_items = completions(&selector_index, &selector_source, 0, 5);
     assert!(!selector_items.iter().any(|entry| entry["kind"] == 10));
   }
-
 }
