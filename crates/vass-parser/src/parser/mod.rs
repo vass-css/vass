@@ -217,7 +217,14 @@ mod tests {
       .find(|entry| {
         entry.kind == AstNodeKind::Statement && source.get(entry.span.range()) == Some("color: red")
       })
-      .expect("declaration span must exclude its trailing comment");
+      .unwrap_or_else(|| {
+        let captured: Vec<_> = parsed
+          .node_spans
+          .iter()
+          .map(|entry| source.get(entry.span.range()).unwrap_or("<invalid UTF-8 range>"))
+          .collect();
+        panic!("declaration span must exclude its trailing comment; captured spans: {captured:?}");
+      });
     let comment = parsed
       .node_spans
       .iter()
