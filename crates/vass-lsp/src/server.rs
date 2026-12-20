@@ -1678,23 +1678,27 @@ mod tests {
 
     let capability = &by_id(1)["result"]["capabilities"]["semanticTokensProvider"];
     assert_eq!(capability["full"], true);
-    assert_eq!(capability["legend"]["tokenTypes"].as_array().unwrap().len(), 23);
     assert_eq!(
-      capability["legend"]["tokenTypes"][8],
-      "variable"
+      capability["legend"]["tokenTypes"].as_array().unwrap().len(),
+      23
     );
-    assert_eq!(
-      capability["legend"]["tokenTypes"][17],
-      "comment"
-    );
+    assert_eq!(capability["legend"]["tokenTypes"][8], "variable");
+    assert_eq!(capability["legend"]["tokenTypes"][17], "comment");
     assert_eq!(
       capability["legend"]["tokenModifiers"],
       json!(["declaration", "definition"])
     );
 
     let data = by_id(2)["result"]["data"].as_array().unwrap().clone();
-    assert!(!data.is_empty(), "semantic-token response must contain tokens");
-    assert_eq!(data.len() % 5, 0, "LSP semantic tokens use five integers per token");
+    assert!(
+      !data.is_empty(),
+      "semantic-token response must contain tokens"
+    );
+    assert_eq!(
+      data.len() % 5,
+      0,
+      "LSP semantic tokens use five integers per token"
+    );
 
     let mut decoded = Vec::new();
     let mut previous_line = 0u32;
@@ -1722,21 +1726,33 @@ mod tests {
 
     let expected: Vec<[u32; 5]> = analysis::semantic_tokens(source)
       .into_iter()
-      .map(|token| [
-        token.line,
-        token.start,
-        token.length,
-        token.token_type as u32,
-        token.modifiers,
-      ])
+      .map(|token| {
+        [
+          token.line,
+          token.start,
+          token.length,
+          token.token_type as u32,
+          token.modifiers,
+        ]
+      })
       .collect();
-    assert_eq!(decoded, expected, "delta data must round-trip to scanner tokens");
-    assert_eq!(decoded[0], [0, 0, 7, 8, 3], "variable definition modifiers are preserved");
+    assert_eq!(
+      decoded, expected,
+      "delta data must round-trip to scanner tokens"
+    );
+    assert_eq!(
+      decoded[0],
+      [0, 0, 7, 8, 3],
+      "variable definition modifiers are preserved"
+    );
     let emoji_string = decoded
       .iter()
       .find(|token| token[0] == 1 && token[3] == analysis::SemanticTokenKind::String as u32)
       .expect("the string token containing the non-BMP character must be returned");
-    assert_eq!(emoji_string[2], 4, "the quoted emoji occupies four UTF-16 code units");
+    assert_eq!(
+      emoji_string[2], 4,
+      "the quoted emoji occupies four UTF-16 code units"
+    );
     assert!(
       decoded.windows(2).all(|pair| {
         pair[0][0] < pair[1][0] || (pair[0][0] == pair[1][0] && pair[0][1] <= pair[1][1])
@@ -1798,7 +1814,13 @@ mod tests {
 
     let (messages, code) = exchange(&mut server, &input);
     assert_eq!(code, 0);
-    let by_id = |id: u64| messages.iter().find(|message| message["id"] == id).cloned().unwrap();
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
 
     let first = by_id(2)["result"]["data"].as_array().unwrap();
     assert!(
