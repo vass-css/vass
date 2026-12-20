@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use vass_core::ast::input::Syntax;
-use vass_core::error::{Diagnostic, Error};
+use vass_core::error::{Diagnostic, Error as CoreError};
 use vass_evaluator::{EvalOptions, evaluate_with};
 use vass_parser::{detect_syntax, parse, scan_balance};
 
@@ -51,7 +51,7 @@ pub fn lint_source(source: &str, syntax: Syntax, options: &LintOptions) -> Vec<D
     .entry
     .as_deref()
     .map(|path| path.display().to_string());
-  let attach_file = |error: Error| match &file {
+  let attach_file = |error: CoreError| match &file {
     Some(file) => error.with_file_if_none(file.clone()),
     None => error,
   };
@@ -103,7 +103,7 @@ pub fn lint_file(path: impl AsRef<Path>, options: &LintOptions) -> Vec<Diagnosti
       lint_source(&source, detect_syntax(path), &file_options)
     }
     Err(error) => {
-      let diagnostic = Error::io(format!("can't read file {file}: {error}")).with_file(file);
+      let diagnostic = CoreError::io(format!("can't read file {file}: {error}")).with_file(file);
       vec![Diagnostic::from_error(&diagnostic)]
     }
   }
