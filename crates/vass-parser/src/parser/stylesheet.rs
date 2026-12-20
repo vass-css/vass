@@ -513,7 +513,9 @@ impl Parser {
   /// Parse `[ ... ]`: a bracketed list (empty, space- or comma-separated).
   /// The reference compiler rejects bracketed maps.
   fn parse_bracket_list(&mut self, open: &crate::lexer::Token) -> Result<Expr> {
-    self.with_ast_node(AstNodeKind::Expression, |parser| parser.parse_bracket_list_inner(open))
+    self.with_ast_node(AstNodeKind::Expression, |parser| {
+      parser.parse_bracket_list_inner(open)
+    })
   }
 
   fn parse_bracket_list_inner(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
@@ -575,7 +577,9 @@ impl Parser {
 
   /// Parse `( ... )`: a map, a comma list, or a grouping
   fn parse_paren(&mut self, open: &crate::lexer::Token) -> Result<Expr> {
-    self.with_ast_node(AstNodeKind::Expression, |parser| parser.parse_paren_inner(open))
+    self.with_ast_node(AstNodeKind::Expression, |parser| {
+      parser.parse_paren_inner(open)
+    })
   }
 
   fn parse_paren_inner(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
