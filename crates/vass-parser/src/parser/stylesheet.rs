@@ -4,9 +4,9 @@
 //! comma list → space list → `or` → `and` → `not` → `==`/`!=` →
 //! `<`/`>`/`<=`/`>=` → `+`/`-` → `*`/`/`/`%` → unary → primary
 
-use vass_core::ast::input::Syntax;
 use vass_core::ast::input::expression::{BinaryOp, CallArg, Expr, Param, StrPart, UnaryOp};
 use vass_core::ast::input::statement::{CallableDecl, IfChain, ImportTarget, Statement, UseRule};
+use vass_core::ast::input::{AstNodeKind, Syntax};
 use vass_core::error::{Error, FixKind, Result};
 use vass_core::token::{Position, Span};
 use vass_core::value::Separator;
@@ -42,6 +42,10 @@ impl Parser {
   /// Parse a full value: one or more space lists joined by commas
   /// (e.g. `1px solid #fff`, `Arial, sans-serif`)
   pub fn parse_value_expr(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_value_expr_inner)
+  }
+
+  fn parse_value_expr_inner(&mut self) -> Result<Expr> {
     let mut items: Vec<Expr> = vec![self.parse_space_list()?];
     let mut trailing = false;
     while self.at(&Tok::Comma) {
@@ -123,13 +127,21 @@ impl Parser {
 
   /// A space-separated list of logical expressions
   fn parse_space_list(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_space_list_inner)
+  }
+
+  fn parse_space_list_inner(&mut self) -> Result<Expr> {
     self.skip_loud_comments();
     self.try_cross_newline_for_value();
     let mut items: Vec<Expr> = vec![self.parse_or()?];
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
       self.try_cross_newline_for_value();
       if !self.at_value_start() {
+        // A loud comment that is not followed by another value belongs to
+        // the surrounding statement, not to the expression's source span.
+        self.pos = before_trailing_trivia;
         break;
       }
       items.push(self.parse_or()?);
@@ -146,11 +158,19 @@ impl Parser {
   }
 
   fn parse_or(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_or_inner)
+  }
+
+  fn parse_or_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_and()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       if !(matches!(self.peek().kind, Tok::Ident) && self.peek().text == "or") {
+        if !crossed_newline {
+          self.pos = before_trailing_trivia;
+        }
         break;
       }
       self.bump();
@@ -167,11 +187,19 @@ impl Parser {
   }
 
   fn parse_and(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_and_inner)
+  }
+
+  fn parse_and_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_not()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       if !(matches!(self.peek().kind, Tok::Ident) && self.peek().text == "and") {
+        if !crossed_newline {
+          self.pos = before_trailing_trivia;
+        }
         break;
       }
       self.bump();
@@ -188,6 +216,10 @@ impl Parser {
   }
 
   fn parse_not(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_not_inner)
+  }
+
+  fn parse_not_inner(&mut self) -> Result<Expr> {
     if matches!(self.peek().kind, Tok::Ident) && self.peek().text == "not" {
       self.bump();
       self.skip_trivia_after_op();
@@ -201,6 +233,10 @@ impl Parser {
   }
 
   fn parse_comparison(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_comparison_inner)
+  }
+
+  fn parse_comparison_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_add()?;
     loop {
       let op = match self.peek().kind {
@@ -228,14 +264,24 @@ impl Parser {
   }
 
   fn parse_add(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_add_inner)
+  }
+
+  fn parse_add_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_mul()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       let op = match self.peek().kind {
         Tok::Plus => BinaryOp::Add,
         Tok::Minus => BinaryOp::Sub,
-        _ => break,
+        _ => {
+          if !crossed_newline {
+            self.pos = before_trailing_trivia;
+          }
+          break;
+        }
       };
       self.bump();
       self.skip_trivia_after_op();
@@ -251,15 +297,25 @@ impl Parser {
   }
 
   fn parse_mul(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_mul_inner)
+  }
+
+  fn parse_mul_inner(&mut self) -> Result<Expr> {
     let mut left = self.parse_unary()?;
     loop {
+      let before_trailing_trivia = self.pos;
       self.skip_loud_comments();
-      self.try_cross_newline_for_value();
+      let crossed_newline = self.try_cross_newline_for_value();
       let op = match self.peek().kind {
         Tok::Star => BinaryOp::Mul,
         Tok::Slash => BinaryOp::Div,
         Tok::Percent => BinaryOp::Mod,
-        _ => break,
+        _ => {
+          if !crossed_newline {
+            self.pos = before_trailing_trivia;
+          }
+          break;
+        }
       };
       self.bump();
       self.skip_trivia_after_op();
@@ -286,6 +342,10 @@ impl Parser {
   }
 
   fn parse_unary(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_unary_inner)
+  }
+
+  fn parse_unary_inner(&mut self) -> Result<Expr> {
     match self.peek().kind {
       Tok::Minus => {
         self.bump();
@@ -306,13 +366,90 @@ impl Parser {
   }
 
   fn parse_primary(&mut self) -> Result<Expr> {
+    self.with_ast_node(AstNodeKind::Expression, Self::parse_primary_inner)
+  }
+
+  fn parse_string_token(&mut self, token: &crate::lexer::Token, quoted: bool) -> Result<Expr> {
+    let text = if quoted {
+      strip_quotes(&token.text)
+    } else {
+      token.text.clone()
+    };
+    if !text.contains("#{") {
+      return string_to_interp(&token.text, quoted);
+    }
+
+    let quote_offset = if quoted { 1 } else { 0 };
+    let chars: Vec<char> = text.chars().collect();
+    let byte_offsets: Vec<usize> = text.char_indices().map(|(offset, _)| offset).collect();
+    let mut parts = Vec::new();
+    let mut literal = String::new();
+    let mut index = 0usize;
+
+    while index < chars.len() {
+      if chars[index] == '\\' && index + 1 < chars.len() {
+        literal.push(chars[index + 1]);
+        index += 2;
+        continue;
+      }
+      if chars[index] == '#' && index + 1 < chars.len() && chars[index + 1] == '{' {
+        let mut depth = 1usize;
+        let mut end = index + 2;
+        while end < chars.len() && depth > 0 {
+          match chars[end] {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+          }
+          if depth == 0 {
+            break;
+          }
+          end += 1;
+        }
+        if depth != 0 {
+          return Err(Error::syntax("Unterminated interpolation in string."));
+        }
+
+        if !literal.is_empty() {
+          parts.push(StrPart::Text(std::mem::take(&mut literal)));
+        }
+        let inner_start = byte_offsets.get(index + 2).copied().unwrap_or(text.len());
+        let inner_end = byte_offsets.get(end).copied().unwrap_or(text.len());
+        let inner = text.get(inner_start..inner_end).unwrap_or_default();
+        let absolute_offset = token.start + quote_offset + inner_start;
+        let expression = if self.captures_ast_spans() {
+          let mut nested = Parser::with_syntax_and_spans(inner, Syntax::Braces)?;
+          let expression = nested.parse_value_expr()?;
+          if !nested.at(&Tok::Eof) {
+            return Err(nested.error_here("Unexpected trailing tokens in interpolation."));
+          }
+          self.append_nested_ast_spans(nested.take_ast_node_spans(), absolute_offset);
+          expression
+        } else {
+          parse_expr_snippet(inner)?
+        };
+        parts.push(StrPart::Expr(Box::new(expression)));
+        index = end + 1;
+        continue;
+      }
+      literal.push(chars[index]);
+      index += 1;
+    }
+
+    if !literal.is_empty() {
+      parts.push(StrPart::Text(literal));
+    }
+    Ok(Expr::Interp { parts, quoted })
+  }
+
+  fn parse_primary_inner(&mut self) -> Result<Expr> {
     let tok = self.bump();
     match tok.kind {
       Tok::Number => Ok(parse_number_token(&tok.text)),
       Tok::Color => Ok(Expr::Color {
         hex: tok.text.clone(),
       }),
-      Tok::Str => Ok(string_to_interp(&tok.text, true)?),
+      Tok::Str => self.parse_string_token(&tok, true),
       Tok::Var => {
         // Namespaced variable: `module.$name`
         if self.at(&Tok::Period) && self.peek_n(1).kind == Tok::Ident {
@@ -472,7 +609,13 @@ impl Parser {
 
   /// Parse `[ ... ]`: a bracketed list (empty, space- or comma-separated).
   /// The reference compiler rejects bracketed maps.
-  fn parse_bracket_list(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
+  fn parse_bracket_list(&mut self, open: &crate::lexer::Token) -> Result<Expr> {
+    self.with_ast_node_from_token(AstNodeKind::Expression, open, |parser| {
+      parser.parse_bracket_list_inner(open)
+    })
+  }
+
+  fn parse_bracket_list_inner(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
     self.skip_newlines();
     if self.eat(&Tok::RBracket) {
       // `[]`: no separator decided yet (the reference reports `space`
@@ -530,7 +673,13 @@ impl Parser {
   }
 
   /// Parse `( ... )`: a map, a comma list, or a grouping
-  fn parse_paren(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
+  fn parse_paren(&mut self, open: &crate::lexer::Token) -> Result<Expr> {
+    self.with_ast_node_from_token(AstNodeKind::Expression, open, |parser| {
+      parser.parse_paren_inner(open)
+    })
+  }
+
+  fn parse_paren_inner(&mut self, _open: &crate::lexer::Token) -> Result<Expr> {
     self.skip_newlines();
     if self.eat(&Tok::RParen) {
       // `()`: no separator decided yet (the reference reports `space`

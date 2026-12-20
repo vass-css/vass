@@ -52,7 +52,7 @@ The repository includes a command-line compiler, language-server implementation,
   <img src="https://img.shields.io/badge/PROJECT-IN_PROGRESS-0EA5E9?style=for-the-badge&logo=github&logoColor=white" alt="Project in progress">
   <img src="https://img.shields.io/badge/PRODUCTION-NOT_READY-EF4444?style=for-the-badge&logo=stop&logoColor=white" alt="Not production ready">
   <img src="https://img.shields.io/badge/VERSION-1.0.0-6366F1?style=for-the-badge" alt="Version 1.0.0">
-  <img src="https://img.shields.io/badge/LAST_AUDIT-2026--12--19-64748B?style=for-the-badge" alt="Last audited December 18, 2026">
+  <img src="https://img.shields.io/badge/LAST_AUDIT-2026--12--20-64748B?style=for-the-badge" alt="Last audited December 20, 2026">
 </p>
 
 <p align="center">
@@ -60,9 +60,9 @@ The repository includes a command-line compiler, language-server implementation,
 </p>
 
 > [!IMPORTANT]
-> **VASS is actively developed but is NOT production-ready.** This dashboard tracks PR [#7](https://github.com/vass-css/vass/pull/7), exact head [`24657ee`](https://github.com/vass-css/vass/commit/24657ee199c47782167a39f8a68d9fcc04b0522a), and [CI run 50411517890](https://github.com/vass-css/vass/actions/runs/50411517890). All 17 CI jobs passed on this PR head, including five release-target builds, both coverage jobs, native tests, WASM, VS Code, Embedded Consumer E2E, and the independent multi-source Source Map consumer. Separate security and benchmark regression workflows also passed. PR #7 remains unmerged and no public release has been published; this evidence is not evidence for `main` or a published release.
+> **VASS remains under active development and is NOT production-ready.** PR [#13](https://github.com/vass-css/vass/pull/13) has been merged into `main` at [`9924007`](https://github.com/vass-css/vass/commit/9924007cc5208a5d454abeee31aec0c1d44f3db2). The resulting main-branch [CI run 50630235843](https://github.com/vass-css/vass/actions/runs/50630235843) passed all 17 jobs; the main-branch Security Audit and Documentation runs also passed. The merged baseline includes the shared formatter, reusable linter APIs, sync/async I/O APIs, and explicit WASM syntax selection.
 >
-> The older Linux CLI artifact audit below is separately identified as historical evidence. A command appearing in help, source code, or a test does not by itself prove complete feature support.
+> PR [#14](https://github.com/vass-css/vass/pull/14), head [`fe97c6e`](https://github.com/vass-css/vass/commit/fe97c6e38f8427b199b059832fa49e4fce0a7c35), has passed **22/22 CI jobs** in [run 50635381471](https://github.com/vass-css/vass/actions/runs/50635381471) and **8/8 release-target package/install jobs** in [run 50635381388](https://github.com/vass-css/vass/actions/runs/50635381388). Verified scope includes statement and nested-expression source spans for both syntaxes, trailing-comment/interpolation/grouped-expression regressions, Neovim and VS Code LSP runtime, Windows/macOS native tests, Alpine musl and glibc 2.35 execution, independent Windows executable hash verification, WASM, Embedded, and independent Source Map consumer tests. PR #14 remains open pending merge and main-branch re-verification. No public GitHub Release or npm publication has been verified; the publish and release jobs were skipped on this pull request.
 
 ### ⚡ Project Health at a Glance
 
@@ -92,11 +92,11 @@ The repository includes a command-line compiler, language-server implementation,
   <tr>
     <td align="center">
       <strong>📈 Line Coverage</strong><br>
-      <img src="https://img.shields.io/badge/78.21%25-9759%2F12478-16A34A?style=flat-square" alt="Line coverage 78.21%">
+      <img src="https://img.shields.io/badge/78.36%25-10109%2F12900-16A34A?style=flat-square" alt="Line coverage 78.36% on main merge commit">
     </td>
     <td align="center">
       <strong>🌿 Branch Coverage</strong><br>
-      <img src="https://img.shields.io/badge/65.66%25-2633%2F4010-0D9488?style=flat-square" alt="Branch coverage 65.66%">
+      <img src="https://img.shields.io/badge/65.59%25-2655%2F4048-0D9488?style=flat-square" alt="Branch coverage 65.59% on main merge commit">
     </td>
     <td align="center">
       <strong>🗺️ Source Maps</strong><br>
@@ -117,7 +117,7 @@ The repository includes a command-line compiler, language-server implementation,
 ---
 
 
-### 🖥️ Platform Validation
+### 🗃️ Historical Platform Validation (PR #7)
 
 | Platform / target | Exact-head build evidence | Runtime evidence on this commit | Status |
 | --- | --- | --- | --- |
@@ -180,14 +180,14 @@ Global `--help` also passed on both reported builds. The standalone `vass-lsp-se
 - [x] Linux compile, build, check, formatting, watch, and LSP behaviors exercised
 - [x] Windows basic compilation, compressed/minified output, check, build, stats, watch, and LSP lifecycle reported passing by the user
 - [x] CI Check, Test, Documentation, both coverage jobs, Linux build, and Windows build passed in run [50363106073](https://github.com/vass-css/vass/actions/runs/50363106073)
-- [ ] Independently verify the Windows executable's commit and hash
+- [x] Independently verify the Windows x64 executable's commit, downloaded SHA-256, version, and compile smoke test (PR #14 CI run 50635381471)
 - [x] Build Linux x64, Windows x64, macOS x64, and macOS ARM64 on the PR head (CI run 50400319346)
 - [x] Run browser WASM, VS Code extension-host, and independent Source Map consumer tests
 - [x] Run full workspace tests, docs, Security Audit, and both coverage jobs on the same PR head
 - [x] Fix project-init compile command/config template and protect existing files from overwrite
 - [x] Add repeated median measurements and a same-runner 25% base-versus-candidate benchmark regression gate
-- [ ] Verify Linux musl runtime and minimum-glibc compatibility (the musl release-target build now passes)
-- [ ] Complete cross-editor/platform feature-matrix runtime validation; VS Code E2E now covers completion, hover, definition, symbols, diagnostics and formatting
+- [x] Execute the Linux musl binary inside Alpine 3.23 and execute the GNU binary on Ubuntu 22.04 / glibc 2.35 (PR #14 CI run 50635381471)
+- [x] Verify the tested runtime matrix: Linux GNU/musl and glibc 2.35, Windows and macOS native tests, Neovim built-in LSP, VS Code extension-host, WASM browser, Embedded, and independent Source Map consumer (PR #14 CI run 50635381471). Other untested editors and platform combinations remain unverified.
 - [x] Implement UTF-16 column mappings and multi-source mappings for file-backed `@use`, `@forward`, and `@import`; verify with an independent `source-map-js` consumer
 - [ ] Publish and install real npm/GitHub release artifacts; verify checksums and provenance
 
@@ -200,31 +200,33 @@ VALIDATION
 Official Linux artifact criteria     [██████████] 10/10 = 100%
 Linux CLI command groups exercised    [██████████] 18/18 = 100%
 Windows CLI command groups exercised [████████░░░░░░░░░░]  8/18 = 44%
-CI release-target build jobs successful [█████] 5/5 = 100% (PR head 24657ee)
+CI release-target build jobs successful [█████] 5/5 = 100% (main merge commit 9924007)
 WASM browser runtime                  PASS
 VS Code extension-host runtime        PASS
 Independent Source Map consumer       PASS
 
-TEST COVERAGE (CI run 50411517890)
-Stable line coverage                  10,008/12,804 = 78.16% (required 78%)
-Nightly branch coverage               2,649/4,044   = 65.50% (required 59%)
+TEST COVERAGE (main baseline / PR #14 head)
+Main line coverage                    10,109/12,900 = 78.36% (required 78%)
+Main branch coverage                  2,655/4,048   = 65.59% (required 59%)
+PR #14 line coverage                  10,341/13,153 = 78.62% (required 78%)
+PR #14 branch coverage                2,714/4,128   = 65.75% (required 59%)
 
 FEATURE ACCEPTANCE
 Source maps                           PASS for tested UTF-16 columns, multi-source `@use`/`@forward`/`@import`, and empty-source mapping
 ```
 
-The 10 Linux artifact criteria and 55 functional CLI cases above are historical evidence for commit `502ad32`, not the current PR #7 head. Exact-head CI run `50411517890` verifies commit `24657ee`: all 17 jobs pass, including full Rust tests, independent multi-source Source Map consumer, Embedded Consumer E2E, browser WASM, VS Code host runtime, native Windows/macOS tests, five release-target builds, and both coverage jobs. A successful build matrix does not establish published release installation or runtime compatibility on every platform.
+The 10 Linux artifact criteria and 55 functional CLI cases above are historical evidence for commit `502ad32`. The current merged main commit `9924007cc5208a5d454abeee31aec0c1d44f3db2` passed all 17 jobs in [CI run 50630235843](https://github.com/vass-css/vass/actions/runs/50630235843). PR #14 head `fe97c6e38f8427b199b059832fa49e4fce0a7c35` then passed all 22 jobs in [CI run 50635381471](https://github.com/vass-css/vass/actions/runs/50635381471), including full workspace tests, expanded AST-span regressions, native Windows/macOS tests, Linux musl and glibc 2.35 runtime, independent Windows binary verification, Neovim and VS Code LSP, WASM browser, Embedded, independent Source Map consumer, and both coverage gates. The PR packaging workflow [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388) passed the full eight-target build/install matrix. These PR results become main-branch evidence only after merge and successful main CI.
 
 Line and branch coverage are separate measures, as described in the [coverage policy](docs/coverage-policy.md). They do not measure feature completeness. No aggregate roadmap percentage is reported because the project has no single, weighted set of completion criteria.
 
 ### ⚙️ Dependency & Performance Status
 
-- `Cargo.lock` is present and CI built/tested with `--locked`. The exact-head [Security Audit run 50411517868](https://github.com/vass-css/vass/actions/runs/50411517868) passed, including the configured dependency audit.
-- The custom `vass-bench` harness runs 9 samples of 20,000 iterations after warm-up. Benchmark run `50411517846` compares base and candidate medians on the same hosted runner and enforces a 25% regression limit. Measured changes were -1.5% parser, +2.9% evaluate/render, and +3.1% full pipeline. This is a same-runner regression guard, not a cross-machine performance guarantee.
+- `Cargo.lock` is present and the merged main CI built/tested with `--locked`. PR #13's [Security Audit run 50616443045](https://github.com/vass-css/vass/actions/runs/50616443045) passed; the main-branch post-merge [Security Audit run 50630235886](https://github.com/vass-css/vass/actions/runs/50630235886) also passed.
+- The custom `vass-bench` harness runs 9 samples of 20,000 iterations after warm-up. PR #13's [Benchmark Regression run 50616442818](https://github.com/vass-css/vass/actions/runs/50616442818) compares base and candidate medians on the same hosted runner and enforces a 25% regression limit. This is a same-runner regression guard, not a cross-machine performance guarantee.
 
 ### 🚦 CI & Artifact Provenance
 
-Current PR-head workflow run [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890) used commit `24657ee199c47782167a39f8a68d9fcc04b0522a`. All 17 jobs completed successfully: Check, Test, Embedded Consumer E2E, Independent Source Map Consumer, WASM Browser Runtime, VS Code Extension Runtime E2E, Windows/macOS native tests, both coverage jobs, and all five release-target builds. Overall workflow conclusion: **success**. This run is for PR #7 and is not yet a main-branch release.
+Main-branch baseline CI run [50630235843](https://github.com/vass-css/vass/actions/runs/50630235843) passed 17/17 jobs on merge commit `9924007`. PR #14 head `fe97c6e` passed 22/22 jobs in [50635381471](https://github.com/vass-css/vass/actions/runs/50635381471), and its packaging workflow [50635381388](https://github.com/vass-css/vass/actions/runs/50635381388) passed validation plus all eight target builds/install smoke tests. Public release and npm publication remain tag/credential-gated and were intentionally skipped for this PR.
 
 | Linux artifact property | Verified value |
 | --- | --- |
@@ -243,17 +245,17 @@ The archive passed `unzip -t`; its independently downloaded SHA-256 matched the 
 | Priority | Work | Current evidence / acceptance |
 | --- | --- | --- |
 | P0 — baseline reliability | Keep generated project templates safe and explicit about currently supported options | Init tests verify executable compile commands and do not overwrite existing user-owned files; CLI config-file loading is not claimed |
-| P0 — platform evidence | Maintain repeatable release-target build and native test coverage | Linux GNU, Linux musl, Windows x64, macOS x64 and macOS ARM64 builds PASS on PR head; Windows and macOS native workspace tests PASS. Minimum-glibc runtime remains unverified |
+| P0 — platform evidence | Maintain repeatable release-target build and native test coverage | PR #14 head passes Linux musl/Alpine, glibc 2.35, Windows/macOS native tests, and independent Windows binary verification; untested OS versions and hardware remain unverified |
 | P1 — source maps | Preserve source origins and precise locations through tested file-backed module compilation | UTF-16 columns, multi-source `@use`/`@forward`/`@import`, source contents and empty-map handling PASS; full Sass/Dart Sass parity and untested transformations remain unclaimed |
-| P2 — LSP/editor | Expand end-to-end coverage across editors and platform/workspace combinations | VS Code host verifies activation, languages, diagnostics, completion, hover, definition, symbols and formatting; other editors and broader matrices remain unverified |
-| P3 — cross-platform reliability | Add repeatable Windows/macOS/Linux tests for paths, Unicode, filesystem events, and supported libc targets | Current evidence covers one Ubuntu GNU runtime and user-provided Windows observations |
+| P2 — LSP/editor | Expand end-to-end coverage across editors and platform/workspace combinations | VS Code extension-host and Neovim built-in LSP client both pass tested runtime checks; other editors and client configurations remain unverified |
+| P3 — cross-platform reliability | Extend beyond the verified CI matrix | Current PR head covers tested Windows/Linux/macOS native, musl, and glibc runtime cases; additional OS releases, filesystems, architectures, and hardware need separate evidence |
 | P4 — release readiness | Publish and verify release/package artifacts, checksums, and provenance | Benchmark regression control now passes; no public GitHub Release or npm publication is available for this PR head |
 
 <details>
 <summary>Source-map implementation acceptance criteria (22)</summary>
 
 - [x] Source location tracking (source-file identity, original line, and tested UTF-16 columns)
-- [ ] AST source spans
+- [x] AST source spans for statements, nested statements, complete expression productions, interpolations, parenthesized and bracketed expressions (UTF-8 source ranges; `.vass` and `.vcss`)
 - [x] Source Map v3 JSON structure
 - [x] Base64 VLQ mappings
 - [x] Correct generated-to-original mapping for tested selectors and declaration-value positions

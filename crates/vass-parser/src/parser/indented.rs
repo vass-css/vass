@@ -1,12 +1,12 @@
 //! Indented syntax parser (`.vass`, like VASS)
 
-use vass_core::ast::input::Syntax;
 use vass_core::ast::input::statement::{Statement, Stylesheet};
+use vass_core::ast::input::{AstNodeKind, ParsedStylesheet, Syntax};
 use vass_core::error::Result;
 
 use crate::lexer::Tok;
 
-use super::base::Parser;
+use super::base::{Parser, span_of};
 
 /// Parse a `.vass` (indented) stylesheet
 pub fn parse(source: &str) -> Result<Stylesheet> {
@@ -15,6 +15,21 @@ pub fn parse(source: &str) -> Result<Stylesheet> {
   Ok(Stylesheet {
     body,
     syntax: Syntax::Indented,
+  })
+}
+
+/// Parse an indented-syntax stylesheet and return source spans for each statement
+/// and complete value-expression production.
+pub fn parse_with_spans(source: &str) -> Result<ParsedStylesheet> {
+  let mut p = Parser::with_syntax_and_spans(source, Syntax::Indented)?;
+  let body = p.parse_vass_block(0)?;
+  let stylesheet = Stylesheet {
+    body,
+    syntax: Syntax::Indented,
+  };
+  Ok(ParsedStylesheet {
+    stylesheet,
+    node_spans: p.take_ast_node_spans(),
   })
 }
 
@@ -34,10 +49,25 @@ impl Parser {
       if ind > min_indent {
         return Err(self.error_here("Unexpected increased indentation."));
       }
-      stmts.push(self.parse_vass_stmt(ind)?);
-      // a loud comment trailing a declaration line on the same source
-      // line belongs to this block (mirrors brace-syntax structure)
-      if let Some((text, line)) = self.pending_comment.take() {
+      let start_pos = self.pos;
+      let node_id = self.begin_ast_node(AstNodeKind::Statement);
+      let stmt = match self.parse_vass_stmt(ind) {
+        Ok(stmt) => {
+          if self.captures_ast_spans() {
+            let span = self.consumed_span(start_pos);
+            self.finish_ast_node(node_id, span);
+          }
+          stmt
+        }
+        Err(error) => {
+          self.cancel_ast_node(node_id);
+          return Err(error);
+        }
+      };
+      stmts.push(stmt);
+      // A trailing loud comment is represented as its own AST statement.
+      if let Some((text, line, span)) = self.pending_comment.take() {
+        self.record_ast_node(AstNodeKind::Statement, span);
         stmts.push(Statement::Comment { text, line });
       }
     }
@@ -256,7 +286,8 @@ impl Parser {
       // own statement (mirrors the brace syntax's structure)
       if self.peek().is_loud_comment() {
         let t = self.bump();
-        self.pending_comment = Some((t.text, t.line));
+        let span = span_of(&t);
+        self.pending_comment = Some((t.text, t.line, span));
       }
       (Some(v), important)
     } else {

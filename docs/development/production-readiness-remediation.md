@@ -1,57 +1,36 @@
-# Production Readiness Remediation
+# Historical Production Readiness Remediation — PR #7
 
-**Status: FOUR REQUESTED REMEDIATION TARGETS VERIFIED — PROJECT RELEASE READINESS STILL IN PROGRESS**
+> **Historical record.** This document records four remediation targets implemented and tested on PR #7 commit
+> `24657ee199c47782167a39f8a68d9fcc04b0522a` and CI run
+> [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890).
+> It is not the current repository status and must not be used as evidence for `main`,
+> PR #13, PR #14, or any published release.
+>
+> For current evidence, use [production-readiness.md](production-readiness.md).
 
-Assessment head: `24657ee199c47782167a39f8a68d9fcc04b0522a`  
-PR: [#7](https://github.com/vass-css/vass/pull/7)  
-Full CI: [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890)  
-Security: [50411517868](https://github.com/vass-css/vass/actions/runs/50411517868)  
-Benchmark regression: [50411517846](https://github.com/vass-css/vass/actions/runs/50411517846)
+## Historical implementation snapshot
 
-## Implemented and verified
+| Area | Historical result on PR #7 | Evidence scope |
+|---|---|---|
+| Source Map UTF-16 columns | **PASS** | Unit tests and independent `source-map-js` consumer for tested selector/declaration locations. |
+| Multi-source Source Maps | **PASS** | Independent consumer resolved the documented four-source `@use`, `@forward`, `@import`, and entry fixture. |
+| Embedded compiler integration | **PASS** | Three library tests and five external-consumer tests for string/file compilation, both syntaxes, relative imports, compressed output, and missing files. |
+| Benchmark regression guard | **PASS** | Same-runner base/candidate comparison; all three measured workloads stayed within the 25% regression budget. |
 
-| Area | Code changes | Evidence | Status |
-| --- | --- | --- | --- |
-| Source Map UTF-16 columns | Generated and original UTF-16 columns are encoded as Base64 VLQ segments for selectors, declaration properties, and declaration value starts. | Source Map unit tests plus independent `source-map-js` consumer checks on a nested Unicode fixture. | **PASS** |
-| Multi-source Source Maps | Source-origin metadata is propagated through AST nodes/children produced by `@use`, `@forward`, and `@import`; output-relative paths, embedded source text, and empty-entry maps are preserved. | Independent consumer resolves selectors from four contributing source files. CLI regression tests cover empty source, multi-source modules, and root output. | **PASS** |
-| Embedded compiler integration | In-process `compile_string` and `compile_file` APIs expose syntax, output style, entry path and load paths; errors are returned as typed results. | 3 library unit tests + 5 external-consumer integration tests pass. Tests cover braced/indented input, compressed output, relative imports, and missing files. | **PASS** |
-| Benchmark regression protection | Nine-sample median measurements, 2,000 warm-up iterations, 20,000 iterations per sample, machine-readable output, same-runner PR base comparison, and 25% regression budget. | Checker unit tests and same-runner comparison pass for all three benchmark workloads. | **PASS** |
-| Evaluator compatibility | Source metadata wrappers are traversed by `@extend` selector collection, selector rewriting, and placeholder removal. | Regression test verifies imported rules remain extendable and imported placeholders are removed. Full workspace tests pass. | **PASS** |
+Historical CI run [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890) completed 17/17 jobs successfully on PR #7 head `24657ee`. Its line coverage was 78.16% and branch coverage was 65.50% under the then-current thresholds.
 
-## Benchmark results
+## Historical benchmark values
 
-The candidate was measured against the PR base on the same hosted runner and using the same harness:
+| Workload | Base median | Candidate median | Change |
+|---|---:|---:|---:|
+| Parser / braced / small | 3,592 ns | 3,537 ns | -1.5% |
+| Evaluate + render / expanded / small | 1,695 ns | 1,744 ns | +2.9% |
+| Full pipeline / compressed / small | 6,249 ns | 6,443 ns | +3.1% |
 
-| Workload | Base median | Candidate median | Change | Result |
-| --- | ---: | ---: | ---: | --- |
-| Parser / braced / small | 3,592 ns | 3,537 ns | -1.5% | PASS |
-| Evaluate + render / expanded / small | 1,695 ns | 1,744 ns | +2.9% | PASS |
-| Full pipeline / compressed / small | 6,249 ns | 6,443 ns | +3.1% | PASS |
+These values are a dated same-runner regression check, not a current performance claim or cross-machine guarantee.
 
-The enforced maximum regression is 25%. This is a same-runner CI guard, not a cross-machine benchmark guarantee.
+## Historical release limitations
 
-## Exact-head CI verification
+At the time of this snapshot, no public GitHub Release or npm package was verified. PR #7 remained unmerged at that time. Those statements are historical and have since been superseded for source integration by PR #13's merge; current publication status is tracked in [production-readiness.md](production-readiness.md).
 
-CI run [50411517890](https://github.com/vass-css/vass/actions/runs/50411517890) completed with **17/17 jobs passing**:
-
-- Check, full Rust workspace tests, documentation, security, and benchmark regression.
-- Independent single-source and four-source Source Map consumers.
-- Embedded compiler external-consumer integration tests.
-- Headless Chrome WASM and VS Code extension-host runtime E2E.
-- Windows and macOS native tests.
-- Stable line coverage: **78.16% (10,008/12,804)**; required 78%.
-- Nightly branch coverage: **65.50% (2,649/4,044)**; required 59%.
-- Linux GNU x64, Linux musl x64, Windows x64, macOS x64, and macOS ARM64 release-target builds.
-
-## Remaining external release work
-
-The code and test targets above are verified; these are separate release prerequisites:
-
-1. PR #7 must be reviewed and merged before its changes become part of `main`.
-2. Main-branch CI must pass on the merge commit.
-3. Public npm publishing requires repository owner-controlled npm publish permission and either `NPM_TOKEN` or a verified Trusted Publisher setup.
-4. A matching version tag must trigger the release workflow.
-5. Published GitHub Release assets, SHA-256 checksums, provenance, npm package installation, and executable smoke tests must be verified on every declared target.
-6. VASS remains Sass-inspired and is not a drop-in Sass replacement; unsupported Sass features must not be implied.
-
-**Do not equate the verified four code targets with a published, production-ready release.**
+**Do not interpret this historical remediation record as a current release-readiness certificate.**

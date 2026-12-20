@@ -15,7 +15,7 @@ pub mod lint;
 pub mod parser;
 
 pub use lint::scan_balance;
-pub use parser::{detect_syntax, parse, parse_expr_snippet, parse_interp_text};
+pub use parser::{detect_syntax, parse, parse_expr_snippet, parse_interp_text, parse_with_spans};
 pub use vass_core::ast::input::Syntax;
 pub use vass_core::error::{Error, Result};
 
@@ -25,6 +25,14 @@ pub fn parse_file(
   path: &std::path::Path,
 ) -> Result<vass_core::ast::input::statement::Stylesheet> {
   parse(source, detect_syntax(path))
+}
+
+/// Parse a stylesheet using its path-derived syntax and retain AST source spans.
+pub fn parse_file_with_spans(
+  source: &str,
+  path: &std::path::Path,
+) -> Result<vass_core::ast::input::ParsedStylesheet> {
+  parse_with_spans(source, detect_syntax(path))
 }
 
 /// Parse a stylesheet written in the indented syntax
