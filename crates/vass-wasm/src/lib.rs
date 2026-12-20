@@ -189,12 +189,12 @@ mod tests {
   #[test]
   fn explicit_indented_syntax_handles_braces_inside_strings() {
     let result = compile_inner_with_syntax(
-      ".a\\n  content: \\"{}\\"\\n",
+      ".a\n  content: \"{}\"\n",
       Syntax::Indented,
       OutputStyle::Expanded,
     )
     .unwrap();
-    assert!(result.contains("content: \\"{}\\";"), "{result}");
+    assert!(result.contains("content: \"{}\";"), "{result}");
   }
 
   #[test]
@@ -214,7 +214,7 @@ mod tests {
       "compressed",
     )
     .unwrap();
-    assert_eq!(result, ".a{color:red}\\n");
+    assert_eq!(result, ".a{color:red}\n");
   }
 }
 
@@ -259,7 +259,7 @@ mod browser_runtime_tests {
 
   #[wasm_bindgen_test]
   fn browser_supports_explicit_syntax_selection() {
-    let css = compile_with_syntax(".card\\n  content: \\"{}\\"\\n", "indented").unwrap();
-    assert!(css.contains("content: \\"{}\\";"));
+    let css = compile_with_syntax(".card\n  content: \"{}\"\n", "indented").unwrap();
+    assert!(css.contains("content: \"{}\";"));
   }
 }
