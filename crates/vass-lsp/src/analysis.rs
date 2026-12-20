@@ -878,7 +878,12 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         }
       }
 
-      let is_identifier_start = scalar.is_alphabetic() || scalar == '_' || scalar == '-';
+      let starts_negative_number = scalar == '-'
+        && characters
+          .get(index + 1)
+          .is_some_and(|entry| entry.1.is_ascii_digit());
+      let is_identifier_start =
+        scalar.is_alphabetic() || scalar == '_' || (scalar == '-' && !starts_negative_number);
       if is_identifier_start {
         let mut end_index = index + 1;
         while end_index < characters.len() {
@@ -1342,6 +1347,18 @@ mod tests {
       .unwrap();
     assert_eq!(accent.start, 27);
     assert_eq!(accent.length, 7);
+  }
+
+  #[test]
+  fn semantic_tokens_split_negative_css_numbers_from_operators() {
+    let tokens = semantic_tokens(".a {\n  margin: -2px 1.5rem;\n}\n");
+    assert!(tokens.iter().any(|token| {
+      token.token_type == SemanticTokenKind::Operator && token.length == 1
+    }));
+    assert_eq!(
+      tokens.iter().filter(|token| token.token_type == SemanticTokenKind::Number).count(),
+      2
+    );
   }
 
   #[test]
