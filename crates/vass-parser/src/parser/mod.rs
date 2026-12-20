@@ -207,6 +207,37 @@ mod tests {
   }
 
   #[test]
+  fn test_indented_trailing_comment_has_separate_non_overlapping_span() {
+    let source = ".root\\n  color: red /* trailing */\\n";
+    let parsed = parse_with_spans(source, Syntax::Indented).unwrap();
+
+    let declaration = parsed
+      .node_spans
+      .iter()
+      .find(|entry| {
+        entry.kind == AstNodeKind::Statement
+          && source.get(entry.span.range()) == Some("color: red")
+      })
+      .expect("declaration span must exclude its trailing comment");
+    let comment = parsed
+      .node_spans
+      .iter()
+      .find(|entry| {
+        entry.kind == AstNodeKind::Statement
+          && source.get(entry.span.range()) == Some("/* trailing */")
+      })
+      .expect("trailing comment must have its own source span");
+
+    assert!(declaration.span.end.offset <= comment.span.start.offset);
+    assert_eq!(declaration.parent_id, comment.parent_id);
+    assert_eq!(
+      parsed.stylesheet,
+      parse(source, Syntax::Indented).unwrap(),
+      "span-aware parsing must preserve statement and comment AST nodes"
+    );
+  }
+
+  #[test]
   fn test_detect_syntax_vass() {
     let path = std::path::Path::new("test.vass");
     assert_eq!(detect_syntax(path), Syntax::Indented);
