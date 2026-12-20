@@ -1597,8 +1597,9 @@ mod tests {
     let selection = by_id(9)["result"][0].clone();
     assert_eq!(selection["range"]["start"]["character"], 9);
     assert_eq!(selection["range"]["end"]["character"], 14);
+    assert_eq!(selection["parent"]["range"]["end"]["line"], 2);
     assert!(
-      selection["parent"]["range"]["end"]["line"]
+      selection["parent"]["parent"]["range"]["end"]["line"]
         .as_u64()
         .unwrap()
         >= 4
