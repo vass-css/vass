@@ -345,6 +345,79 @@ impl Parser {
     self.with_ast_node(AstNodeKind::Expression, Self::parse_primary_inner)
   }
 
+  fn parse_string_token(&mut self, token: &crate::lexer::Token, quoted: bool) -> Result<Expr> {
+    let text = if quoted {
+      strip_quotes(&token.text)
+    } else {
+      token.text.clone()
+    };
+    if !text.contains("#{") {
+      return string_to_interp(&token.text, quoted);
+    }
+
+    let quote_offset = usize::from(quoted);
+    let chars: Vec<char> = text.chars().collect();
+    let byte_offsets: Vec<usize> = text.char_indices().map(|(offset, _)| offset).collect();
+    let mut parts = Vec::new();
+    let mut literal = String::new();
+    let mut index = 0usize;
+
+    while index < chars.len() {
+      if chars[index] == '\\\\' && index + 1 < chars.len() {
+        literal.push(chars[index + 1]);
+        index += 2;
+        continue;
+      }
+      if chars[index] == '#' && index + 1 < chars.len() && chars[index + 1] == '{' {
+        let mut depth = 1usize;
+        let mut end = index + 2;
+        while end < chars.len() && depth > 0 {
+          match chars[end] {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+          }
+          if depth == 0 {
+            break;
+          }
+          end += 1;
+        }
+        if depth != 0 {
+          return Err(Error::syntax("Unterminated interpolation in string."));
+        }
+
+        if !literal.is_empty() {
+          parts.push(StrPart::Text(std::mem::take(&mut literal)));
+        }
+        let inner_start = byte_offsets.get(index + 2).copied().unwrap_or(text.len());
+        let inner_end = byte_offsets.get(end).copied().unwrap_or(text.len());
+        let inner = text.get(inner_start..inner_end).unwrap_or_default();
+        let absolute_offset = token.start + quote_offset + inner_start;
+        let expression = if self.captures_ast_spans() {
+          let mut nested = Parser::with_syntax_and_spans(inner, Syntax::Braces)?;
+          let expression = nested.parse_value_expr()?;
+          if !nested.at(&Tok::Eof) {
+            return Err(nested.error_here("Unexpected trailing tokens in interpolation."));
+          }
+          self.append_nested_ast_spans(nested.take_ast_node_spans(), absolute_offset);
+          expression
+        } else {
+          parse_expr_snippet(inner)?
+        };
+        parts.push(StrPart::Expr(Box::new(expression)));
+        index = end + 1;
+        continue;
+      }
+      literal.push(chars[index]);
+      index += 1;
+    }
+
+    if !literal.is_empty() {
+      parts.push(StrPart::Text(literal));
+    }
+    Ok(Expr::Interp { parts, quoted })
+  }
+
   fn parse_primary_inner(&mut self) -> Result<Expr> {
     let tok = self.bump();
     match tok.kind {
@@ -352,7 +425,7 @@ impl Parser {
       Tok::Color => Ok(Expr::Color {
         hex: tok.text.clone(),
       }),
-      Tok::Str => Ok(string_to_interp(&tok.text, true)?),
+      Tok::Str => self.parse_string_token(&tok, true),
       Tok::Var => {
         // Namespaced variable: `module.$name`
         if self.at(&Tok::Period) && self.peek_n(1).kind == Tok::Ident {
