@@ -983,7 +983,7 @@ mod tests {
     let source = format!("$accent: red;\n{line} }}\n");
     let index = analyze(&source);
     let character = line.encode_utf16().count() as u32;
-    let items = completions(&index, source, 1, character);
+    let items = completions(&index, &source, 1, character);
     assert!(
       items.iter().any(|entry| entry["label"] == "$accent"),
       "expected $accent completion, got {items:?}"
