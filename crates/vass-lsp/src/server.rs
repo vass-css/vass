@@ -1822,12 +1822,14 @@ mod tests {
         .unwrap()
     };
 
-    let first = by_id(2)["result"]["data"].as_array().unwrap();
+    let first_response = by_id(2);
+    let first = first_response["result"]["data"].as_array().unwrap();
     assert!(
       first.chunks_exact(5).any(|token| token[3] == json!(8)),
       "VASS declarations and references must emit variable tokens"
     );
-    let after_change = by_id(3)["result"]["data"].as_array().unwrap();
+    let after_change_response = by_id(3);
+    let after_change = after_change_response["result"]["data"].as_array().unwrap();
     assert!(
       !after_change
         .chunks_exact(5)
