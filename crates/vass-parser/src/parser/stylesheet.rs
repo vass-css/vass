@@ -272,7 +272,10 @@ impl Parser {
       let op = match self.peek().kind {
         Tok::Plus => BinaryOp::Add,
         Tok::Minus => BinaryOp::Sub,
-        _ => break,
+        _ => {
+          self.pos = before_trailing_trivia;
+          break;
+        }
       };
       self.bump();
       self.skip_trivia_after_op();
@@ -301,7 +304,10 @@ impl Parser {
         Tok::Star => BinaryOp::Mul,
         Tok::Slash => BinaryOp::Div,
         Tok::Percent => BinaryOp::Mod,
-        _ => break,
+        _ => {
+          self.pos = before_trailing_trivia;
+          break;
+        }
       };
       self.bump();
       self.skip_trivia_after_op();
