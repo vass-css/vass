@@ -355,7 +355,7 @@ impl Parser {
       return string_to_interp(&token.text, quoted);
     }
 
-    let quote_offset = usize::from(quoted);
+    let quote_offset = if quoted { 1 } else { 0 };
     let chars: Vec<char> = text.chars().collect();
     let byte_offsets: Vec<usize> = text.char_indices().map(|(offset, _)| offset).collect();
     let mut parts = Vec::new();
@@ -363,7 +363,7 @@ impl Parser {
     let mut index = 0usize;
 
     while index < chars.len() {
-      if chars[index] == '\\\\' && index + 1 < chars.len() {
+      if chars[index] == '\\' && index + 1 < chars.len() {
         literal.push(chars[index + 1]);
         index += 2;
         continue;
