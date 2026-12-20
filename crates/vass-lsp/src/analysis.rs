@@ -900,6 +900,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let start_column = line[..start_byte].encode_utf16().count() as u32;
         let is_property = before.chars().all(char::is_whitespace) && after.starts_with(':');
         let is_function = after.starts_with('(');
+        let is_include = before.ends_with("@include");
         let is_declaration = symbols.iter().any(|symbol| {
           symbol.name == line[start_byte..end_byte]
             && symbol.line == line_number as u32
@@ -911,7 +912,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
         let (token_type, modifiers) = if is_property {
           (SemanticTokenKind::Property, 0)
         } else if is_function {
-          let kind = if is_declaration {
+          let kind = if is_declaration || is_include {
             SemanticTokenKind::Method
           } else {
             SemanticTokenKind::Function
