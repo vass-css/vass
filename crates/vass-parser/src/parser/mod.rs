@@ -208,7 +208,7 @@ mod tests {
 
   #[test]
   fn test_indented_trailing_comment_has_separate_non_overlapping_span() {
-    let source = ".root\n  color: red /* trailing */\n";
+    let source = ".root\n  color: red /*! trailing */\n";
     let parsed = parse_with_spans(source, Syntax::Indented).unwrap();
 
     let declaration = parsed
@@ -223,7 +223,7 @@ mod tests {
       .iter()
       .find(|entry| {
         entry.kind == AstNodeKind::Statement
-          && source.get(entry.span.range()) == Some("/* trailing */")
+          && source.get(entry.span.range()) == Some("/*! trailing */")
       })
       .expect("trailing comment must have its own source span");
 
