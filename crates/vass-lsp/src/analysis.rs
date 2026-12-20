@@ -36,7 +36,6 @@ pub enum SymbolKind {
   AtRule,
 }
 
-
 /// Category of an identifier occurrence relevant to local symbol navigation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdentifierKind {
@@ -820,7 +819,7 @@ mod tests {
     assert_eq!(line_text_at("one\r\ntwo\r\n", 1), Some("two"));
     assert_eq!(line_text_at("one\r\ntwo\r\n", 2), Some(""));
   }
-#[test]
+  #[test]
   fn collect_occurrences_finds_variables_and_callable_references() {
     let source = "$accent: red;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) {\n  @return $n * 2;\n}\n.a {\n  color: $accent;\n  @include card(4px);\n  width: double(2);\n}\n";
     let occurrences = collect_occurrences(source);
@@ -859,7 +858,10 @@ mod tests {
     assert!(!occurrences.iter().any(|item| item.name == "$hidden"));
     assert!(!occurrences.iter().any(|item| item.name == "ghost"));
     assert_eq!(
-      occurrences.iter().filter(|item| item.name == "$visible").count(),
+      occurrences
+        .iter()
+        .filter(|item| item.name == "$visible")
+        .count(),
       2
     );
   }
@@ -880,14 +882,18 @@ mod tests {
   fn collect_occurrences_supports_indented_vass_and_external_declarations() {
     let source = ".a\n  color: $external\n  @include shared\n";
     let occurrences = collect_occurrences(source);
-    let variable = occurrences.iter().find(|item| item.name == "$external").unwrap();
-    let mixin = occurrences.iter().find(|item| item.name == "shared").unwrap();
+    let variable = occurrences
+      .iter()
+      .find(|item| item.name == "$external")
+      .unwrap();
+    let mixin = occurrences
+      .iter()
+      .find(|item| item.name == "shared")
+      .unwrap();
 
     assert_eq!(variable.kind, IdentifierKind::Variable);
     assert!(!variable.is_declaration);
     assert_eq!(mixin.kind, IdentifierKind::Callable);
     assert!(!mixin.is_declaration);
   }
-
-
 }
