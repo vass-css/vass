@@ -333,7 +333,7 @@ const CSS_PROPERTIES: &[&str] = &[
   "text-wrap-style", "top", "touch-action", "transform", "transform-box", "transform-origin",
   "transform-style", "transition", "transition-behavior", "transition-delay", "transition-duration",
   "transition-property", "transition-timing-function", "translate", "unicode-bidi", "user-select",
-  "vertical-align", "visibility", " white-space", "widows", "width", "will-change", "word-break",
+  "vertical-align", "visibility", "white-space", "widows", "width", "will-change", "word-break",
   "word-spacing", "writing-mode", "z-index",
 ];
 
@@ -1450,13 +1450,11 @@ mod tests {
     let md = h["contents"]["value"].as_str().unwrap();
     assert!(md.contains("math.floor"), "{md}");
   }
-}
-
   #[test]
   fn css_properties_complete_in_braced_declarations() {
     let source = ".card {\n  col\n}\n";
     let index = analyze(source);
-    let items = completions(&index, source, 1, 5);
+    let items = completions(&index, &source, 1, 5);
     let labels: Vec<&str> = items.iter().filter_map(|entry| entry["label"].as_str()).collect();
     assert!(labels.contains(&"color"), "{labels:?}");
     assert!(labels.contains(&"column-gap"), "{labels:?}");
@@ -1467,7 +1465,7 @@ mod tests {
   fn css_properties_complete_in_indented_declarations() {
     let source = ".card\n  back\n";
     let index = analyze(source);
-    let items = completions(&index, source, 1, 6);
+    let items = completions(&index, &source, 1, 6);
     let labels: Vec<&str> = items.iter().filter_map(|entry| entry["label"].as_str()).collect();
     assert!(labels.contains(&"background"), "{labels:?}");
     assert!(labels.contains(&"background-color"), "{labels:?}");
@@ -1477,11 +1475,13 @@ mod tests {
   fn css_properties_do_not_override_value_or_selector_completion() {
     let value_source = ".card { color: re; }\n";
     let value_index = analyze(value_source);
-    let value_items = completions(&value_index, value_source, 0, 16);
+    let value_items = completions(&value_index, &value_source, 0, 16);
     assert!(!value_items.iter().any(|entry| entry["kind"] == 10));
 
     let selector_source = ".card\n";
     let selector_index = analyze(selector_source);
-    let selector_items = completions(&selector_index, selector_source, 0, 5);
+    let selector_items = completions(&selector_index, &selector_source, 0, 5);
     assert!(!selector_items.iter().any(|entry| entry["kind"] == 10));
   }
+
+}
