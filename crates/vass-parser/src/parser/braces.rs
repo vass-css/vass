@@ -63,8 +63,10 @@ impl Parser {
       let node_id = self.begin_ast_node(AstNodeKind::Statement);
       let stmt = match self.parse_vcss_stmt() {
         Ok(stmt) => {
-          let span = self.consumed_span(start_pos);
-          self.finish_ast_node(node_id, span);
+          if self.captures_ast_spans() {
+            let span = self.consumed_span(start_pos);
+            self.finish_ast_node(node_id, span);
+          }
           stmt
         }
         Err(error) => {
