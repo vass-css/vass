@@ -36,7 +36,10 @@ pub struct LintOptions {
 /// stylesheet is parsed and, unless parse_only is set, evaluated with the
 /// configured entry path and module search paths.
 pub fn lint_source(source: &str, syntax: Syntax, options: &LintOptions) -> Vec<Diagnostic> {
-  let file = options.entry.as_deref().map(|path| path.display().to_string());
+  let file = options
+    .entry
+    .as_deref()
+    .map(|path| path.display().to_string());
   let attach_file = |error: Error| match &file {
     Some(file) => error.with_file_if_none(file.clone()),
     None => error,
@@ -128,7 +131,11 @@ mod tests {
       &LintOptions::default(),
     );
     assert_eq!(diagnostics.len(), 3, "{diagnostics:?}");
-    assert!(diagnostics.iter().all(|item| item.code.as_deref() == Some("E0014")));
+    assert!(
+      diagnostics
+        .iter()
+        .all(|item| item.code.as_deref() == Some("E0014"))
+    );
   }
 
   #[test]
@@ -186,6 +193,9 @@ mod tests {
     let diagnostics = lint_file(&path, &LintOptions::default());
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].severity, Severity::Warning);
-    assert_eq!(diagnostics[0].file.as_deref(), Some(path.to_string_lossy().as_ref()));
+    assert_eq!(
+      diagnostics[0].file.as_deref(),
+      Some(path.to_string_lossy().as_ref())
+    );
   }
 }
