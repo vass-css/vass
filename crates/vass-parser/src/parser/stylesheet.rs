@@ -4,8 +4,8 @@
 //! comma list → space list → `or` → `and` → `not` → `==`/`!=` →
 //! `<`/`>`/`<=`/`>=` → `+`/`-` → `*`/`/`/`%` → unary → primary
 
-use vass_core::ast::input::{AstNodeKind, Syntax};
 use vass_core::ast::input::expression::{BinaryOp, CallArg, Expr, Param, StrPart, UnaryOp};
+use vass_core::ast::input::{AstNodeKind, Syntax};
 use vass_core::ast::input::statement::{CallableDecl, IfChain, ImportTarget, Statement, UseRule};
 use vass_core::error::{Error, FixKind, Result};
 use vass_core::token::{Position, Span};
