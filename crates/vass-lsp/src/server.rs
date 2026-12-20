@@ -21,6 +21,36 @@ fn lsp_range(start_line: u32, start_character: u32, end_line: u32, end_character
   })
 }
 
+/// Encode VASS semantic tokens using the LSP five-integer delta format.
+fn encode_semantic_tokens(source: &str) -> Vec<u32> {
+  let mut tokens = analysis::semantic_tokens(source);
+  tokens.sort_by_key(|token| (token.line, token.start));
+
+  let mut data = Vec::with_capacity(tokens.len() * 5);
+  let mut previous_line = 0;
+  let mut previous_start = 0;
+
+  for token in tokens {
+    let delta_line = token.line.saturating_sub(previous_line);
+    let delta_start = if delta_line == 0 {
+      token.start.saturating_sub(previous_start)
+    } else {
+      token.start
+    };
+    data.extend_from_slice(&[
+      delta_line,
+      delta_start,
+      token.length,
+      token.token_type as u32,
+      token.modifiers,
+    ]);
+    previous_line = token.line;
+    previous_start = token.start;
+  }
+
+  data
+}
+
 /// Find every exact occurrence of a VASS identifier in a document.
 fn identifier_ranges(source: &str, identifier: &str) -> Vec<Value> {
   analysis::collect_occurrences(source)
@@ -731,6 +761,13 @@ impl Server {
         }
         Ok(Value::Array(symbols))
       }
+      "textDocument/semanticTokens/full" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(json!({ "data": [] }));
+        };
+        Ok(json!({ "data": encode_semantic_tokens(&document.text) }))
+      }
       "textDocument/documentSymbol" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let Some(doc) = self.documents.get(uri) else {
@@ -837,6 +874,18 @@ impl Server {
             "foldingRangeProvider": true,
             "selectionRangeProvider": true,
             "workspaceSymbolProvider": true,
+            "semanticTokensProvider": {
+                "legend": {
+                    "tokenTypes": [
+                        "namespace", "type", "class", "enum", "interface", "struct",
+                        "typeParameter", "parameter", "variable", "property", "enumMember",
+                        "event", "function", "method", "macro", "keyword", "modifier",
+                        "comment", "string", "number", "regexp", "operator", "decorator"
+                    ],
+                    "tokenModifiers": ["declaration", "definition"]
+                },
+                "full": true
+            },
         },
         "serverInfo": {
             "name": "vass-lsp-server",
@@ -1592,4 +1641,172 @@ mod tests {
         >= 4
     );
   }
+  #[test]
+  fn semantic_tokens_full_protocol_encodes_sorted_utf16_delta_data() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/semantic.vcss";
+    let source = "$accent: red;\\n.card { color: $accent; content: \\"😀\\"; }\\n";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({ "capabilities": {} })));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": source
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(3, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| messages.iter().find(|message| message["id"] == id).cloned().unwrap();
+
+    let capability = &by_id(1)["result"]["capabilities"]["semanticTokensProvider"];
+    assert_eq!(capability["full"], true);
+    assert_eq!(capability["legend"]["tokenTypes"].as_array().unwrap().len(), 23);
+    assert_eq!(
+      capability["legend"]["tokenTypes"][8],
+      "variable"
+    );
+    assert_eq!(
+      capability["legend"]["tokenTypes"][17],
+      "comment"
+    );
+    assert_eq!(
+      capability["legend"]["tokenModifiers"],
+      json!(["declaration", "definition"])
+    );
+
+    let data = by_id(2)["result"]["data"].as_array().unwrap().clone();
+    assert!(!data.is_empty(), "semantic-token response must contain tokens");
+    assert_eq!(data.len() % 5, 0, "LSP semantic tokens use five integers per token");
+
+    let mut decoded = Vec::new();
+    let mut previous_line = 0u32;
+    let mut previous_start = 0u32;
+    for chunk in data.chunks_exact(5) {
+      let delta_line = chunk[0].as_u64().unwrap() as u32;
+      let delta_start = chunk[1].as_u64().unwrap() as u32;
+      let line = previous_line + delta_line;
+      let start = if delta_line == 0 {
+        previous_start + delta_start
+      } else {
+        delta_start
+      };
+      let token = [
+        line,
+        start,
+        chunk[2].as_u64().unwrap() as u32,
+        chunk[3].as_u64().unwrap() as u32,
+        chunk[4].as_u64().unwrap() as u32,
+      ];
+      decoded.push(token);
+      previous_line = line;
+      previous_start = start;
+    }
+
+    let expected: Vec<[u32; 5]> = analysis::semantic_tokens(source)
+      .into_iter()
+      .map(|token| [
+        token.line,
+        token.start,
+        token.length,
+        token.token_type as u32,
+        token.modifiers,
+      ])
+      .collect();
+    assert_eq!(decoded, expected, "delta data must round-trip to scanner tokens");
+    assert_eq!(decoded[0], [0, 0, 7, 8, 3], "variable definition modifiers are preserved");
+    let emoji_string = decoded
+      .iter()
+      .find(|token| token[0] == 1 && token[3] == analysis::SemanticTokenKind::String as u32)
+      .expect("the string token containing the non-BMP character must be returned");
+    assert_eq!(emoji_string[2], 4, "the quoted emoji occupies four UTF-16 code units");
+    assert!(
+      decoded.windows(2).all(|pair| {
+        pair[0][0] < pair[1][0]
+          || (pair[0][0] == pair[1][0] && pair[0][1] <= pair[1][1])
+      }),
+      "semantic tokens must be ordered by line and UTF-16 start"
+    );
+  }
+
+  #[test]
+  fn semantic_tokens_full_protocol_handles_vass_changes_and_missing_documents() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/semantic.vass";
+    let missing_uri = "file:///tmp/not-open.vass";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({})));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri,
+        "languageId": "vass",
+        "version": 1,
+        "text": "$tone: blue\\n.card\\n  color: $tone\\n"
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&notification(
+      "textDocument/didChange",
+      json!({
+        "textDocument": { "uri": uri, "version": 2 },
+        "contentChanges": [{ "text": ".card\\n  color: red\\n" }]
+      }),
+    ));
+    input.push_str(&request(
+      3,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(
+      4,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": missing_uri } }),
+    ));
+    input.push_str(&notification(
+      "textDocument/didClose",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(
+      5,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(6, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| messages.iter().find(|message| message["id"] == id).cloned().unwrap();
+
+    let first = by_id(2)["result"]["data"].as_array().unwrap();
+    assert!(
+      first.chunks_exact(5).any(|token| token[3] == json!(8)),
+      "VASS declarations and references must emit variable tokens"
+    );
+    let after_change = by_id(3)["result"]["data"].as_array().unwrap();
+    assert!(
+      !after_change.chunks_exact(5).any(|token| token[3] == json!(8)),
+      "a full request after didChange must reflect the current document"
+    );
+    assert_eq!(by_id(4)["result"]["data"], json!([]));
+    assert_eq!(by_id(5)["result"]["data"], json!([]));
+  }
+
 }
