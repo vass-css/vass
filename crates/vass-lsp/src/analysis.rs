@@ -62,7 +62,7 @@ pub struct IdentifierOccurrence {
   pub is_declaration: bool,
 }
 
-/// LSP semantic-token type indices, matching the legend advertised by the server.
+/// LSP semantic-token type indices used by the VASS semantic-token legend.
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SemanticTokenKind {
@@ -908,7 +908,7 @@ pub fn semantic_tokens(source: &str) -> Vec<SemanticToken> {
 
         let (token_type, modifiers) = if is_property {
           (SemanticTokenKind::Property, 0)
-        } else if is_function {
+        } else if is_function || is_include || is_declaration {
           let kind = if is_declaration || is_include {
             SemanticTokenKind::Method
           } else {
@@ -1400,6 +1400,27 @@ mod tests {
         .iter()
         .any(|token| token.token_type == SemanticTokenKind::Class)
     );
+  }
+
+  #[test]
+  fn semantic_tokens_classify_parenthesis_free_mixin_definitions_and_includes() {
+    let source = "@mixin surface\n  color: red\n.card\n  @include surface\n  @include surface($tone)\n";
+    let tokens = semantic_tokens(source);
+    let methods = tokens
+      .iter()
+      .filter(|token| token.token_type == SemanticTokenKind::Method)
+      .collect::<Vec<_>>();
+
+    assert_eq!(methods.len(), 3);
+    assert_eq!(methods[0].line, 0);
+    assert_eq!(
+      methods[0].modifiers,
+      SEMANTIC_MODIFIER_DECLARATION | SEMANTIC_MODIFIER_DEFINITION
+    );
+    assert_eq!(methods[1].line, 3);
+    assert_eq!(methods[1].modifiers, 0);
+    assert_eq!(methods[2].line, 4);
+    assert_eq!(methods[2].modifiers, 0);
   }
 
   #[test]
