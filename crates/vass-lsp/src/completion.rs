@@ -1195,7 +1195,7 @@ mod tests {
             "uri": uri,
             "languageId": "vcss",
             "version": 1,
-            "text": ".card {\\n  col\\n}\\n"
+            "text": ".card {\n  col\n}\n"
           }
         }
       }),
