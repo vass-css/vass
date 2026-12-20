@@ -1668,7 +1668,13 @@ mod tests {
 
     let (messages, code) = exchange(&mut server, &input);
     assert_eq!(code, 0);
-    let by_id = |id: u64| messages.iter().find(|message| message["id"] == id).cloned().unwrap();
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
 
     let capability = &by_id(1)["result"]["capabilities"]["semanticTokensProvider"];
     assert_eq!(capability["full"], true);
@@ -1733,8 +1739,7 @@ mod tests {
     assert_eq!(emoji_string[2], 4, "the quoted emoji occupies four UTF-16 code units");
     assert!(
       decoded.windows(2).all(|pair| {
-        pair[0][0] < pair[1][0]
-          || (pair[0][0] == pair[1][0] && pair[0][1] <= pair[1][1])
+        pair[0][0] < pair[1][0] || (pair[0][0] == pair[1][0] && pair[0][1] <= pair[1][1])
       }),
       "semantic tokens must be ordered by line and UTF-16 start"
     );
@@ -1802,11 +1807,12 @@ mod tests {
     );
     let after_change = by_id(3)["result"]["data"].as_array().unwrap();
     assert!(
-      !after_change.chunks_exact(5).any(|token| token[3] == json!(8)),
+      !after_change
+        .chunks_exact(5)
+        .any(|token| token[3] == json!(8)),
       "a full request after didChange must reflect the current document"
     );
     assert_eq!(by_id(4)["result"]["data"], json!([]));
     assert_eq!(by_id(5)["result"]["data"], json!([]));
   }
-
 }
