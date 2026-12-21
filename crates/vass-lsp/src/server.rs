@@ -531,7 +531,9 @@ fn resolve_workspace_occurrences(
       let Some(module_uri) = resolve_module_uri(uri, &module.url, workspace_documents) else {
         continue;
       };
-      let namespace = module.namespace.unwrap_or_else(|| default_module_namespace(&module.url));
+      let namespace = module
+        .namespace
+        .unwrap_or_else(|| default_module_namespace(&module.url));
       imports.push(WorkspaceImport {
         uri: module_uri,
         namespace,
@@ -546,7 +548,10 @@ fn resolve_workspace_occurrences(
     let Some(occurrences) = resolved_by_uri.get(uri) else {
       continue;
     };
-    let imports = imports_by_uri.get(uri).map(Vec::as_slice).unwrap_or_default();
+    let imports = imports_by_uri
+      .get(uri)
+      .map(Vec::as_slice)
+      .unwrap_or_default();
     for item in occurrences {
       let namespace = namespace_at_occurrence(source, &item.occurrence);
       if namespace.is_none()
@@ -575,7 +580,9 @@ fn resolve_workspace_occurrences(
 
       let expected_kind = match item.occurrence.kind {
         analysis::IdentifierKind::Variable => analysis::ResolvedSymbolKind::Variable,
-        analysis::IdentifierKind::Callable if analysis::is_mixin_occurrence(source, &item.occurrence) => {
+        analysis::IdentifierKind::Callable
+          if analysis::is_mixin_occurrence(source, &item.occurrence) =>
+        {
           analysis::ResolvedSymbolKind::Mixin
         }
         analysis::IdentifierKind::Callable => analysis::ResolvedSymbolKind::Function,
@@ -588,16 +595,17 @@ fn resolve_workspace_occurrences(
         for declaration in module_occurrences.iter().filter(|candidate| {
           candidate.is_declaration
             && candidate.occurrence.name == item.occurrence.name
-            && candidate.symbol.as_ref().is_some_and(|symbol| symbol.kind == expected_kind)
+            && candidate
+              .symbol
+              .as_ref()
+              .is_some_and(|symbol| symbol.kind == expected_kind)
         }) {
           if let Some(symbol) = declaration.symbol.clone() {
             targets.push((module.uri.clone(), symbol));
           }
         }
       }
-      targets.sort_by(|left, right| {
-        left.0.cmp(&right.0).then(left.1.id.cmp(&right.1.id))
-      });
+      targets.sort_by(|left, right| left.0.cmp(&right.0).then(left.1.id.cmp(&right.1.id)));
       targets.dedup_by(|left, right| left.0 == right.0 && left.1.id == right.1.id);
       if targets.len() == 1 {
         let (symbol_uri, symbol) = targets.remove(0);
@@ -782,24 +790,29 @@ impl Server {
           return Ok(Value::Null);
         }
         let occurrences = resolve_workspace_occurrences(&workspace_documents);
-        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
           return Ok(Value::Array(Vec::new()));
         };
         let include_declaration = params["context"]["includeDeclaration"]
           .as_bool()
           .unwrap_or(false);
-        let locations: Vec<Value> = occurrences.iter()
+        let locations: Vec<Value> = occurrences
+          .iter()
           .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
           .filter(|item| include_declaration || !item.is_declaration)
-          .map(|item| json!({
-            "uri": item.uri,
-            "range": lsp_range(
-              item.occurrence.line,
-              item.occurrence.start,
-              item.occurrence.line,
-              item.occurrence.end,
-            )
-          }))
+          .map(|item| {
+            json!({
+              "uri": item.uri,
+              "range": lsp_range(
+                item.occurrence.line,
+                item.occurrence.start,
+                item.occurrence.line,
+                item.occurrence.end,
+              )
+            })
+          })
           .collect();
         Ok(Value::Array(locations))
       }
@@ -812,24 +825,29 @@ impl Server {
           return Ok(Value::Null);
         }
         let occurrences = resolve_workspace_occurrences(&workspace_documents);
-        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
           return Ok(Value::Array(Vec::new()));
         };
-        let highlights: Vec<Value> = occurrences.iter()
+        let highlights: Vec<Value> = occurrences
+          .iter()
           .filter(|item| {
             item.uri == uri
               && item.symbol_uri == target.symbol_uri
               && item.symbol.id == target.symbol.id
           })
-          .map(|item| json!({
-            "range": lsp_range(
-              item.occurrence.line,
-              item.occurrence.start,
-              item.occurrence.line,
-              item.occurrence.end,
-            ),
-            "kind": if item.is_declaration { 3 } else { 2 }
-          }))
+          .map(|item| {
+            json!({
+              "range": lsp_range(
+                item.occurrence.line,
+                item.occurrence.start,
+                item.occurrence.line,
+                item.occurrence.end,
+              ),
+              "kind": if item.is_declaration { 3 } else { 2 }
+            })
+          })
           .collect();
         Ok(Value::Array(highlights))
       }
@@ -842,7 +860,9 @@ impl Server {
           return Ok(Value::Null);
         }
         let occurrences = resolve_workspace_occurrences(&workspace_documents);
-        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
           return Ok(Value::Null);
         };
         Ok(json!({
@@ -865,7 +885,9 @@ impl Server {
           return Ok(Value::Null);
         }
         let occurrences = resolve_workspace_occurrences(&workspace_documents);
-        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
           return Ok(Value::Null);
         };
         let bare_name = requested_name.strip_prefix('$').unwrap_or(requested_name);
@@ -882,25 +904,31 @@ impl Server {
           bare_name.to_string()
         };
         let mut edits_by_uri: HashMap<String, Vec<Value>> = HashMap::new();
-        for item in occurrences.iter().filter(|item| {
-          item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id
-        }) {
-          edits_by_uri.entry(item.uri.clone()).or_default().push(json!({
-            "range": lsp_range(
-              item.occurrence.line,
-              item.occurrence.start,
-              item.occurrence.line,
-              item.occurrence.end,
-            ),
-            "newText": replacement,
-          }));
+        for item in occurrences
+          .iter()
+          .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
+        {
+          edits_by_uri
+            .entry(item.uri.clone())
+            .or_default()
+            .push(json!({
+              "range": lsp_range(
+                item.occurrence.line,
+                item.occurrence.start,
+                item.occurrence.line,
+                item.occurrence.end,
+              ),
+              "newText": replacement,
+            }));
         }
         let mut changes = serde_json::Map::new();
         for (document_uri, mut edits) in edits_by_uri {
-          edits.sort_by_key(|edit| (
-            std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
-            std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
-          ));
+          edits.sort_by_key(|edit| {
+            (
+              std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
+              std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
+            )
+          });
           changes.insert(document_uri, Value::Array(edits));
         }
         Ok(json!({ "changes": changes }))
@@ -1319,7 +1347,9 @@ impl Server {
       return Value::Null;
     }
     let occurrences = resolve_workspace_occurrences(&workspace_documents);
-    let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
+    let Some(target) =
+      workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+    else {
       return Value::Null;
     };
     json!({
