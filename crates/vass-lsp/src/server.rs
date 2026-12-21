@@ -70,6 +70,48 @@ fn encode_semantic_tokens(source: &str) -> Vec<u32> {
   data
 }
 
+/// Split a parameter list on commas that are not nested or quoted.
+fn split_top_level_parameters(parameters: &str) -> Vec<&str> {
+  let mut result = Vec::new();
+  let mut start = 0usize;
+  let mut parentheses = 0usize;
+  let mut brackets = 0usize;
+  let mut braces = 0usize;
+  let mut quote: Option<char> = None;
+  let mut escaped = false;
+
+  for (offset, scalar) in parameters.char_indices() {
+    if let Some(delimiter) = quote {
+      if escaped {
+        escaped = false;
+      } else if scalar == '\\' {
+        escaped = true;
+      } else if scalar == delimiter {
+        quote = None;
+      }
+      continue;
+    }
+
+    match scalar {
+      '"' | '\'' => quote = Some(scalar),
+      '(' => parentheses = parentheses.saturating_add(1),
+      ')' => parentheses = parentheses.saturating_sub(1),
+      '[' => brackets = brackets.saturating_add(1),
+      ']' => brackets = brackets.saturating_sub(1),
+      '{' => braces = braces.saturating_add(1),
+      '}' => braces = braces.saturating_sub(1),
+      ',' if parentheses == 0 && brackets == 0 && braces == 0 => {
+        result.push(parameters[start..offset].trim());
+        start = offset + scalar.len_utf8();
+      }
+      _ => {}
+    }
+  }
+
+  result.push(parameters[start..].trim());
+  result
+}
+
 /// Parse a function or mixin signature into LSP parameter objects.
 fn signature_parameters(signature: &str) -> Vec<Value> {
   let Some(open) = signature.find('(') else {
@@ -82,9 +124,8 @@ fn signature_parameters(signature: &str) -> Vec<Value> {
     return Vec::new();
   }
 
-  signature[open + 1..close]
-    .split(',')
-    .map(str::trim)
+  split_top_level_parameters(&signature[open + 1..close])
+    .into_iter()
     .filter(|parameter| !parameter.is_empty())
     .map(|parameter| json!({ "label": parameter }))
     .collect()
@@ -110,8 +151,8 @@ fn active_parameter_count(text: &str) -> u32 {
     }
     match scalar {
       '"' | '\'' => quote = Some(scalar),
-      '(' | '[' => depth += 1,
-      ')' | ']' => depth -= 1,
+      '(' | '[' | '{' => depth += 1,
+      ')' | ']' | '}' => depth = (depth - 1).max(0),
       ',' if depth == 0 => commas = commas.saturating_add(1),
       _ => {}
     }
@@ -2149,6 +2190,39 @@ mod tests {
     );
     assert_eq!(uri_to_path("untitled:Untitled-1"), None);
   }
+  #[test]
+  fn signature_parameters_split_only_top_level_commas() {
+    let signature = r#"scale(
+      $color: rgb(1, 2, 3),
+      $label: "a,b",
+      $calc: calc(100% - fn(1, 2)),
+      $map: (primary: red, secondary: blue),
+      $template: #{map.get(($theme, "x,y"), fallback)}
+    )"#;
+    let parameters = signature_parameters(signature);
+    let labels: Vec<&str> = parameters
+      .iter()
+      .map(|parameter| parameter["label"].as_str().unwrap())
+      .collect();
+
+    assert_eq!(labels.len(), 5, "{labels:?}");
+    assert_eq!(labels[0], "$color: rgb(1, 2, 3)");
+    assert_eq!(labels[1], r#"$label: "a,b""#);
+    assert_eq!(labels[2], "$calc: calc(100% - fn(1, 2))");
+    assert_eq!(labels[3], "$map: (primary: red, secondary: blue)");
+    assert_eq!(
+      labels[4],
+      r##"$template: #{map.get(($theme, "x,y"), fallback)}"##
+    );
+  }
+
+  #[test]
+  fn active_parameter_count_ignores_nested_maps_and_quoted_commas() {
+    let arguments = r#"calc(1, 2), "a,b", #{map.get(($theme, "x,y"), fallback)}, 4"#;
+    assert_eq!(active_parameter_count(arguments), 3);
+    assert_eq!(active_parameter_count(r#"rgb(1, 2, 3), "a,b""#), 1);
+  }
+
   #[test]
   fn navigation_refactor_signature_and_outline_protocol_features() {
     let mut server = Server::new();
