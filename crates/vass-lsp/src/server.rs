@@ -377,11 +377,12 @@ fn collect_workspace_files(root: &Path, output: &mut HashMap<String, String>) {
       if !excluded {
         collect_workspace_files(&path, output);
       }
-    } else if file_type.is_file() && is_workspace_source(&path) {
-      if let Ok(source) = fs::read_to_string(&path) {
-        let uri = path.canonicalize().unwrap_or(path);
-        output.insert(path_to_uri(&uri), source);
-      }
+    } else if file_type.is_file()
+      && is_workspace_source(&path)
+      && let Ok(source) = fs::read_to_string(&path)
+    {
+      let uri = path.canonicalize().unwrap_or(path);
+      output.insert(path_to_uri(&uri), source);
     }
   }
 }
