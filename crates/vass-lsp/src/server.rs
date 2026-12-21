@@ -1917,17 +1917,17 @@ mod tests {
     let parsed_modules: HashMap<String, Vec<analysis::ModuleUse>> = workspace_documents
       .iter()
       .map(|(uri, source)| {
-        let syntax = if document_uses_indented_syntax(uri, language_ids.get(uri).map(String::as_str)) {
-          Syntax::Indented
-        } else {
-          Syntax::Braces
-        };
+        let syntax =
+          if document_uses_indented_syntax(uri, language_ids.get(uri).map(String::as_str)) {
+            Syntax::Indented
+          } else {
+            Syntax::Braces
+          };
         (uri.clone(), analysis::module_uses(source, syntax))
       })
       .collect();
     assert_eq!(
-      variable_definition["uri"],
-      tokens_uri,
+      variable_definition["uri"], tokens_uri,
       "workspace documents: {workspace_documents:#?}\nparsed modules: {parsed_modules:#?}\nresolved occurrences: {resolved:#?}"
     );
     assert_eq!(variable_definition["range"]["start"]["line"], 0);
