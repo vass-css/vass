@@ -24,7 +24,14 @@ local ok, err = pcall(function()
   local source_path = source_dir .. "/main.vcss"
 
   vim.fn.mkdir(source_dir, "p")
-  vim.fn.writefile({ "$accent: #e63946;", ".card { color: $accent; }" }, source_path)
+  vim.fn.writefile({
+    "$accent: #e63946;",
+    ".card {",
+    "  bac",
+    "  color: re",
+    "  .ba",
+    "}",
+  }, source_path)
 
   local bufnr = vim.fn.bufadd(source_path)
   vim.fn.bufload(bufnr)
@@ -74,6 +81,42 @@ local ok, err = pcall(function()
   })
   assert_true(type(symbols) == "table" and #symbols > 0, "documentSymbol returned no symbols")
 
+  local property_items = request(bufnr, "textDocument/completion", {
+    textDocument = text_document,
+    position = { line = 2, character = 5 },
+  })
+  assert_true(type(property_items) == "table", "property completion returned no item list")
+  local has_background = false
+  local has_background_color = false
+  for _, item in ipairs(property_items) do
+    if item.kind == 10 and item.label == "background" then
+      has_background = true
+    elseif item.kind == 10 and item.label == "background-color" then
+      has_background_color = true
+    end
+  end
+  assert_true(has_background, "CSS property completion did not offer background in a declaration")
+  assert_true(
+    has_background_color,
+    "CSS property completion did not offer background-color in a declaration"
+  )
+
+  local value_items = request(bufnr, "textDocument/completion", {
+    textDocument = text_document,
+    position = { line = 3, character = 11 },
+  })
+  for _, item in ipairs(value_items or {}) do
+    assert_true(item.kind ~= 10, "CSS property completion leaked into a property value")
+  end
+
+  local selector_items = request(bufnr, "textDocument/completion", {
+    textDocument = text_document,
+    position = { line = 4, character = 5 },
+  })
+  for _, item in ipairs(selector_items or {}) do
+    assert_true(item.kind ~= 10, "CSS property completion leaked into a nested selector")
+  end
+
   local semantic_tokens = request(bufnr, "textDocument/semanticTokens/full", {
     textDocument = text_document,
   })
@@ -101,7 +144,7 @@ local ok, err = pcall(function()
   assert_true(type(edits) == "table", "formatting did not return a TextEdit array")
   assert_true(#edits > 0, "formatting did not produce edits for deliberately unformatted source")
 
-  print("PASS: Neovim built-in LSP initialized, attached, returned document symbols, semantic tokens, and formatting edits.")
+  print("PASS: Neovim built-in LSP initialized, returned symbols, semantic tokens, formatting edits, and context-aware CSS property completion.")
   vim.lsp.stop_client(client_id, true)
 end)
 
