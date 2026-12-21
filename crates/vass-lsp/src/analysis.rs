@@ -2142,4 +2142,76 @@ mod tests {
       1
     );
   }
+  #[test]
+  fn resolves_nested_variable_shadowing_by_binding_identity() {
+    let source = "$tone: red;\n.outer {\n  $tone: blue;\n  color: $tone;\n  .inner {\n    $tone: green;\n    color: $tone;\n  }\n  border-color: $tone;\n}\n.other { color: $tone; }\n";
+    let occurrences = resolve_occurrences(source, Syntax::Braces);
+    let symbol_at = |line: u32| {
+      occurrences
+        .iter()
+        .find(|item| item.occurrence.line == line && item.occurrence.name == "$tone")
+        .and_then(|item| item.symbol.clone())
+        .unwrap_or_else(|| panic!("unresolved $tone at line {line}: {occurrences:?}"))
+    };
+
+    let global = symbol_at(0);
+    let outer = symbol_at(2);
+    let outer_use = symbol_at(3);
+    let inner = symbol_at(5);
+    let inner_use = symbol_at(6);
+    let outer_after_inner = symbol_at(8);
+    let outside = symbol_at(10);
+
+    assert_ne!(global.id, outer.id);
+    assert_ne!(outer.id, inner.id);
+    assert_eq!(outer.id, outer_use.id);
+    assert_eq!(outer.id, outer_after_inner.id);
+    assert_eq!(inner.id, inner_use.id);
+    assert_eq!(global.id, outside.id);
+  }
+
+  #[test]
+  fn resolves_indented_vass_shadowing_without_cross_scope_collisions() {
+    let source = "$tone: red\n.outer\n  $tone: blue\n  color: $tone\n.other\n  color: $tone\n";
+    let occurrences = resolve_occurrences(source, Syntax::Indented);
+    let symbol_at = |line: u32| {
+      occurrences
+        .iter()
+        .find(|item| item.occurrence.line == line && item.occurrence.name == "$tone")
+        .and_then(|item| item.symbol.clone())
+        .unwrap_or_else(|| panic!("unresolved $tone at line {line}: {occurrences:?}"))
+    };
+
+    let global = symbol_at(0);
+    let local = symbol_at(2);
+    let local_use = symbol_at(3);
+    let outside_use = symbol_at(5);
+    assert_ne!(global.id, local.id);
+    assert_eq!(local.id, local_use.id);
+    assert_eq!(global.id, outside_use.id);
+  }
+
+  #[test]
+  fn resolves_function_parameters_separately_from_outer_variables() {
+    let source = "$x: 1;\n@function scale($x) {\n  @return $x * 2;\n}\n.a { width: scale($x); }\n";
+    let occurrences = resolve_occurrences(source, Syntax::Braces);
+    let symbol_at = |line: u32, occurrence_index: usize| {
+      occurrences
+        .iter()
+        .filter(|item| item.occurrence.line == line && item.occurrence.name == "$x")
+        .nth(occurrence_index)
+        .and_then(|item| item.symbol.clone())
+        .unwrap_or_else(|| panic!("unresolved $x on line {line}: {occurrences:?}"))
+    };
+
+    let global_declaration = symbol_at(0, 0);
+    let parameter = symbol_at(1, 0);
+    let parameter_use = symbol_at(2, 0);
+    let call_argument = symbol_at(4, 0);
+    assert_ne!(global_declaration.id, parameter.id);
+    assert_eq!(parameter.id, parameter_use.id);
+    assert_eq!(global_declaration.id, call_argument.id);
+  }
+
+
 }
