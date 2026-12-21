@@ -1401,6 +1401,113 @@ mod tests {
   }
 
   #[test]
+  fn resolves_namespaced_workspace_symbols_across_direct_use_modules() {
+    let workspace = tempfile::tempdir().unwrap();
+    let tokens_path = workspace.path().join("_tokens.vcss");
+    let main_path = workspace.path().join("main.vcss");
+    fs::write(
+      &tokens_path,
+      "$tone: red;\n@function scale($n) { @return $n * 2; }\n",
+    )
+    .unwrap();
+    let main_source =
+      "@use \"tokens\" as palette;\n.card { color: palette.$tone; width: palette.scale(2); }\n";
+    fs::write(&main_path, main_source).unwrap();
+
+    let tokens_uri = path_to_uri(&tokens_path.canonicalize().unwrap());
+    let main_uri = path_to_uri(&main_path.canonicalize().unwrap());
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let variable_position = main_source.lines().nth(1).unwrap().find("$tone").unwrap() as u32 + 2;
+    let definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": variable_position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(definition["uri"], tokens_uri);
+    assert_eq!(definition["range"]["start"]["line"], 0);
+
+    let references = server
+      .handle_request(
+        "textDocument/references",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": variable_position },
+          "context": { "includeDeclaration": true }
+        }),
+      )
+      .unwrap();
+    let references = references.as_array().unwrap();
+    assert_eq!(references.len(), 2, "{references:?}");
+    assert!(references.iter().any(|item| item["uri"] == tokens_uri));
+    assert!(references.iter().any(|item| item["uri"] == main_uri));
+
+    let rename = server
+      .handle_request(
+        "textDocument/rename",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": variable_position },
+          "newName": "brand"
+        }),
+      )
+      .unwrap();
+    let changes = rename["changes"].as_object().unwrap();
+    assert_eq!(changes.len(), 2, "{changes:?}");
+    assert!(
+      changes.values().all(|edits| edits.as_array().unwrap().iter().all(|edit| edit["newText"] == "$brand"))
+    );
+    assert_eq!(changes[&tokens_uri].as_array().unwrap().len(), 1);
+    assert_eq!(changes[&main_uri].as_array().unwrap().len(), 1);
+
+    let function_position = main_source.lines().nth(1).unwrap().find("scale").unwrap() as u32 + 2;
+    let function_definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": function_position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(function_definition["uri"], tokens_uri);
+    assert_eq!(function_definition["range"]["start"]["line"], 1);
+  }
+
+  #[test]
+  fn wildcard_use_resolves_unqualified_external_variables() {
+    let workspace = tempfile::tempdir().unwrap();
+    let module_path = workspace.path().join("tokens.vass");
+    let main_path = workspace.path().join("main.vass");
+    fs::write(&module_path, "$sharedTone: blue\n").unwrap();
+    let main_source = "@use \"tokens\" as *\n.card\n  color: $sharedTone\n";
+    fs::write(&main_path, main_source).unwrap();
+
+    let module_uri = path_to_uri(&module_path.canonicalize().unwrap());
+    let main_uri = path_to_uri(&main_path.canonicalize().unwrap());
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let position = main_source.lines().nth(2).unwrap().find("$sharedTone").unwrap() as u32 + 4;
+    let definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 2, "character": position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(definition["uri"], module_uri);
+    assert_eq!(definition["range"]["start"]["line"], 0);
+  }
+
+  #[test]
   fn workspace_symbol_search_indexes_unopened_vass_and_vcss_files() {
     let workspace = tempfile::tempdir().unwrap();
     let source_dir = workspace.path().join("src");
