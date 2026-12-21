@@ -639,7 +639,6 @@ pub fn collect_occurrences(source: &str) -> Vec<IdentifierOccurrence> {
   occurrences
 }
 
-
 /// The semantic category of a symbol resolved by the navigation index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResolvedSymbolKind {
@@ -747,8 +746,16 @@ fn statement_count(statements: &[Statement]) -> usize {
           content.as_deref().map(statement_count).unwrap_or_default()
         }
         Statement::If(chain) => {
-          chain.clauses.iter().map(|(_, body)| statement_count(body)).sum::<usize>()
-            + chain.else_body.as_deref().map(statement_count).unwrap_or_default()
+          chain
+            .clauses
+            .iter()
+            .map(|(_, body)| statement_count(body))
+            .sum::<usize>()
+            + chain
+              .else_body
+              .as_deref()
+              .map(statement_count)
+              .unwrap_or_default()
         }
         _ => 0,
       }
@@ -797,7 +804,9 @@ fn occurrence_in_range(
     .filter(|(index, occurrence)| {
       !reserved.contains(index)
         && occurrence.name == name
-        && offsets.get(*index).is_some_and(|offset| *offset >= start && *offset < end)
+        && offsets
+          .get(*index)
+          .is_some_and(|offset| *offset >= start && *offset < end)
         && (!declaration_only || occurrence.is_declaration)
     })
     .min_by_key(|(index, _)| offsets[*index])
@@ -925,73 +934,194 @@ fn walk_statement_tree(
     *cursor += 1;
 
     match statement {
-      Statement::VariableDecl { name, guarded, global, .. } => add_variable_declaration_event(
-        name, *global, *guarded, &span, parent_scope, occurrences, offsets, reserved, events,
+      Statement::VariableDecl {
+        name,
+        guarded,
+        global,
+        ..
+      } => add_variable_declaration_event(
+        name,
+        *global,
+        *guarded,
+        &span,
+        parent_scope,
+        occurrences,
+        offsets,
+        reserved,
+        events,
       ),
       Statement::Declaration { children, .. } => walk_statement_tree(
-        children, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+        children,
+        parent_scope,
+        statement_spans,
+        cursor,
+        occurrences,
+        offsets,
+        reserved,
+        events,
+        scopes,
       ),
       Statement::StyleRule { body, .. } => {
-        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, true, scopes) {
-          walk_statement_tree(body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes);
+        if let Some(scope) =
+          add_body_scope(body, statement_spans, *cursor, parent_scope, true, scopes)
+        {
+          walk_statement_tree(
+            body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
+          );
         }
       }
       Statement::AtRule { body, .. } => {
         let inherited = scopes[parent_scope].local_assign;
-        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
-          walk_statement_tree(body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes);
+        if let Some(scope) = add_body_scope(
+          body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          inherited,
+          scopes,
+        ) {
+          walk_statement_tree(
+            body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
+          );
         }
       }
       Statement::MixinDecl(declaration) => {
         if let Some(scope) = add_body_scope(
-          &declaration.body, statement_spans, *cursor, parent_scope, true, scopes,
+          &declaration.body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          true,
+          scopes,
         ) {
           add_callable_declaration_event(
-            declaration, ResolvedSymbolKind::Mixin, &span, scopes[scope].start,
-            occurrences, offsets, reserved, events,
+            declaration,
+            ResolvedSymbolKind::Mixin,
+            &span,
+            scopes[scope].start,
+            occurrences,
+            offsets,
+            reserved,
+            events,
           );
           for parameter in &declaration.params {
             add_parameter_event(
-              &parameter.name, span.span.start.offset, scopes[scope].start, scope,
-              occurrences, offsets, reserved, events,
+              &parameter.name,
+              span.span.start.offset,
+              scopes[scope].start,
+              scope,
+              occurrences,
+              offsets,
+              reserved,
+              events,
             );
           }
           walk_statement_tree(
-            &declaration.body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            &declaration.body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
       }
       Statement::FunctionDecl(declaration) => {
         if let Some(scope) = add_body_scope(
-          &declaration.body, statement_spans, *cursor, parent_scope, false, scopes,
+          &declaration.body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          false,
+          scopes,
         ) {
           add_callable_declaration_event(
-            declaration, ResolvedSymbolKind::Function, &span, scopes[scope].start,
-            occurrences, offsets, reserved, events,
+            declaration,
+            ResolvedSymbolKind::Function,
+            &span,
+            scopes[scope].start,
+            occurrences,
+            offsets,
+            reserved,
+            events,
           );
           for parameter in &declaration.params {
             add_parameter_event(
-              &parameter.name, span.span.start.offset, scopes[scope].start, scope,
-              occurrences, offsets, reserved, events,
+              &parameter.name,
+              span.span.start.offset,
+              scopes[scope].start,
+              scope,
+              occurrences,
+              offsets,
+              reserved,
+              events,
             );
           }
           walk_statement_tree(
-            &declaration.body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            &declaration.body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
       }
       Statement::Include { content, using, .. } => {
         if let Some(body) = content {
           let inherited = scopes[parent_scope].local_assign;
-          if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+          if let Some(scope) = add_body_scope(
+            body,
+            statement_spans,
+            *cursor,
+            parent_scope,
+            inherited,
+            scopes,
+          ) {
             for parameter in using {
               add_parameter_event(
-                &parameter.name, span.span.start.offset, scopes[scope].start, scope,
-                occurrences, offsets, reserved, events,
+                &parameter.name,
+                span.span.start.offset,
+                scopes[scope].start,
+                scope,
+                occurrences,
+                offsets,
+                reserved,
+                events,
               );
             }
             walk_statement_tree(
-              body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+              body,
+              scope,
+              statement_spans,
+              cursor,
+              occurrences,
+              offsets,
+              reserved,
+              events,
+              scopes,
             );
           }
         }
@@ -999,50 +1129,131 @@ fn walk_statement_tree(
       Statement::If(chain) => {
         for (_, body) in &chain.clauses {
           walk_statement_tree(
-            body, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            body,
+            parent_scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
         if let Some(body) = &chain.else_body {
           walk_statement_tree(
-            body, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            body,
+            parent_scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
       }
       Statement::Each { vars, body, .. } => {
         let inherited = scopes[parent_scope].local_assign;
-        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+        if let Some(scope) = add_body_scope(
+          body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          inherited,
+          scopes,
+        ) {
           for name in vars {
             add_parameter_event(
-              name, span.span.start.offset, scopes[scope].start, scope,
-              occurrences, offsets, reserved, events,
+              name,
+              span.span.start.offset,
+              scopes[scope].start,
+              scope,
+              occurrences,
+              offsets,
+              reserved,
+              events,
             );
           }
           walk_statement_tree(
-            body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
       }
       Statement::For { var, body, .. } => {
         let inherited = scopes[parent_scope].local_assign;
-        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+        if let Some(scope) = add_body_scope(
+          body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          inherited,
+          scopes,
+        ) {
           add_parameter_event(
-            var, span.span.start.offset, scopes[scope].start, scope,
-            occurrences, offsets, reserved, events,
+            var,
+            span.span.start.offset,
+            scopes[scope].start,
+            scope,
+            occurrences,
+            offsets,
+            reserved,
+            events,
           );
           walk_statement_tree(
-            body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
       }
       // @if and @while share the surrounding evaluator scope.
       Statement::While { body, .. } => walk_statement_tree(
-        body, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+        body,
+        parent_scope,
+        statement_spans,
+        cursor,
+        occurrences,
+        offsets,
+        reserved,
+        events,
+        scopes,
       ),
       Statement::AtRoot { body, .. } => {
         let inherited = scopes[parent_scope].local_assign;
-        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+        if let Some(scope) = add_body_scope(
+          body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          inherited,
+          scopes,
+        ) {
           walk_statement_tree(
-            body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            body,
+            scope,
+            statement_spans,
+            cursor,
+            occurrences,
+            offsets,
+            reserved,
+            events,
+            scopes,
           );
         }
       }
@@ -1132,22 +1343,33 @@ pub fn resolve_occurrences(source: &str, syntax: Syntax) -> Vec<ResolvedOccurren
   let parsed = match parse_with_spans(normalized, syntax) {
     Ok(parsed) => parsed,
     Err(_) => {
-      return occurrences.into_iter().map(|occurrence| ResolvedOccurrence {
-        is_declaration: occurrence.is_declaration,
-        occurrence,
-        symbol: None,
-      }).collect();
+      return occurrences
+        .into_iter()
+        .map(|occurrence| ResolvedOccurrence {
+          is_declaration: occurrence.is_declaration,
+          occurrence,
+          symbol: None,
+        })
+        .collect();
     }
   };
-  let statement_spans: Vec<_> = parsed.node_spans
+  let statement_spans: Vec<_> = parsed
+    .node_spans
     .into_iter()
     .filter(|entry| entry.kind == AstNodeKind::Statement)
     .collect();
   let mut events = Vec::new();
   let mut cursor = 0usize;
   walk_statement_tree(
-    &parsed.stylesheet.body, 0, &statement_spans, &mut cursor,
-    &occurrences, &offsets, &mut reserved, &mut events, &mut scopes,
+    &parsed.stylesheet.body,
+    0,
+    &statement_spans,
+    &mut cursor,
+    &occurrences,
+    &offsets,
+    &mut reserved,
+    &mut events,
+    &mut scopes,
   );
 
   // Binding events at an offset run before references beginning at that offset.
@@ -1173,27 +1395,44 @@ pub fn resolve_occurrences(source: &str, syntax: Syntax) -> Vec<ResolvedOccurren
       let event = &events[index];
       match &event.kind {
         BindingEventKind::Variable {
-          name, occurrence, global, guarded, force_local,
+          name,
+          occurrence,
+          global,
+          guarded,
+          force_local,
         } => {
-          let existing = nearest_variable_binding(
-            &scopes, &variable_bindings, event.scope, name, true,
-          );
+          let existing =
+            nearest_variable_binding(&scopes, &variable_bindings, event.scope, name, true);
           let target = if *force_local {
-            Some((event.scope, variable_bindings[event.scope].get(name).cloned()))
+            Some((
+              event.scope,
+              variable_bindings[event.scope].get(name).cloned(),
+            ))
           } else if *guarded && existing.is_some() {
-            existing.as_ref().map(|(scope, symbol)| (*scope, Some(symbol.clone())))
+            existing
+              .as_ref()
+              .map(|(scope, symbol)| (*scope, Some(symbol.clone())))
           } else if *global {
             Some((0, variable_bindings[0].get(name).cloned()))
           } else if scopes[event.scope].local_assign {
-            nearest_variable_binding(
-              &scopes, &variable_bindings, event.scope, name, false,
-            )
-            .map(|(scope, symbol)| (scope, Some(symbol)))
-            .or_else(|| Some((event.scope, variable_bindings[event.scope].get(name).cloned())))
-          } else {
-            existing.clone()
+            nearest_variable_binding(&scopes, &variable_bindings, event.scope, name, false)
               .map(|(scope, symbol)| (scope, Some(symbol)))
-              .or_else(|| Some((event.scope, variable_bindings[event.scope].get(name).cloned())))
+              .or_else(|| {
+                Some((
+                  event.scope,
+                  variable_bindings[event.scope].get(name).cloned(),
+                ))
+              })
+          } else {
+            existing
+              .clone()
+              .map(|(scope, symbol)| (scope, Some(symbol)))
+              .or_else(|| {
+                Some((
+                  event.scope,
+                  variable_bindings[event.scope].get(name).cloned(),
+                ))
+              })
           };
 
           if let Some((target_scope, previous)) = target {
@@ -1215,13 +1454,24 @@ pub fn resolve_occurrences(source: &str, syntax: Syntax) -> Vec<ResolvedOccurren
             resolved[*occurrence] = Some(symbol);
           }
         }
-        BindingEventKind::Callable { name, occurrence, kind } => {
+        BindingEventKind::Callable {
+          name,
+          occurrence,
+          kind,
+        } => {
           let symbol = make_resolved_symbol(
-            &mut next_symbol_id, *kind, name.clone(), &occurrences[*occurrence],
+            &mut next_symbol_id,
+            *kind,
+            name.clone(),
+            &occurrences[*occurrence],
           );
           match kind {
-            ResolvedSymbolKind::Mixin => { mixin_bindings.insert(name.clone(), symbol.clone()); }
-            ResolvedSymbolKind::Function => { function_bindings.insert(name.clone(), symbol.clone()); }
+            ResolvedSymbolKind::Mixin => {
+              mixin_bindings.insert(name.clone(), symbol.clone());
+            }
+            ResolvedSymbolKind::Function => {
+              function_bindings.insert(name.clone(), symbol.clone());
+            }
             ResolvedSymbolKind::Variable => {}
           }
           resolved[*occurrence] = Some(symbol);
@@ -1231,9 +1481,10 @@ pub fn resolve_occurrences(source: &str, syntax: Syntax) -> Vec<ResolvedOccurren
       let occurrence = &occurrences[index];
       let scope = scope_at(&scopes, offsets[index]);
       let symbol = match occurrence.kind {
-        IdentifierKind::Variable => nearest_variable_binding(
-          &scopes, &variable_bindings, scope, &occurrence.name, true,
-        ).map(|(_, symbol)| symbol),
+        IdentifierKind::Variable => {
+          nearest_variable_binding(&scopes, &variable_bindings, scope, &occurrence.name, true)
+            .map(|(_, symbol)| symbol)
+        }
         IdentifierKind::Callable => {
           if is_mixin_call(normalized, occurrence) {
             mixin_bindings.get(&occurrence.name).cloned()
@@ -1246,13 +1497,15 @@ pub fn resolve_occurrences(source: &str, syntax: Syntax) -> Vec<ResolvedOccurren
     }
   }
 
-  occurrences.into_iter().enumerate().map(|(index, occurrence)| {
-    ResolvedOccurrence {
+  occurrences
+    .into_iter()
+    .enumerate()
+    .map(|(index, occurrence)| ResolvedOccurrence {
       is_declaration: occurrence.is_declaration || reserved.contains(&index),
       occurrence,
       symbol: resolved[index].clone(),
-    }
-  }).collect()
+    })
+    .collect()
 }
 
 /// Collect semantic tokens for both braced VCSS and indented VASS syntax.
@@ -2212,6 +2465,4 @@ mod tests {
     assert_eq!(parameter.id, parameter_use.id);
     assert_eq!(global_declaration.id, call_argument.id);
   }
-
-
 }
