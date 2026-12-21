@@ -553,7 +553,8 @@ fn workspace_module_exports(
 
   visiting.remove(module_uri);
   exports.sort_by(|left, right| {
-    left.public_name
+    left
+      .public_name
       .cmp(&right.public_name)
       .then(left.uri.cmp(&right.uri))
       .then(left.symbol.id.cmp(&right.symbol.id))
@@ -763,7 +764,8 @@ fn resolve_workspace_occurrences(
         }
       }
       targets.sort_by(|left, right| {
-        left.uri
+        left
+          .uri
           .cmp(&right.uri)
           .then(left.symbol.id.cmp(&right.symbol.id))
           .then(left.public_prefix.cmp(&right.public_prefix))
@@ -1089,7 +1091,7 @@ impl Server {
           return Ok(Value::Null);
         }
         let mut edits_by_uri: HashMap<String, Vec<Value>>::new();
-p::new();
+        p::new();
         for item in occurrences
           .iter()
           .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
