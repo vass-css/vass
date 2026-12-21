@@ -675,11 +675,16 @@ pub fn module_uses(source: &str, syntax: Syntax) -> Vec<ModuleUse> {
   let Ok(parsed) = parse_with_spans(normalized_source(source), syntax) else {
     return Vec::new();
   };
-  parsed.stylesheet.body.iter().filter_map(|statement| match statement {
-    Statement::Use(rule) => Some(module_use_from_rule(rule, false)),
-    Statement::Forward(rule) => Some(module_use_from_rule(rule, true)),
-    _ => None,
-  }).collect()
+  parsed
+    .stylesheet
+    .body
+    .iter()
+    .filter_map(|statement| match statement {
+      Statement::Use(rule) => Some(module_use_from_rule(rule, false)),
+      Statement::Forward(rule) => Some(module_use_from_rule(rule, true)),
+      _ => None,
+    })
+    .collect()
 }
 
 /// The semantic category of a symbol resolved by the navigation index.
