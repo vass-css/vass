@@ -215,10 +215,23 @@ suite("VASS VS Code Runtime E2E", () => {
       { tabSize: 4, insertSpaces: false },
     );
 
-    assert.equal(vcssSpaces[0].newText, ".card {\n    color: red;\n}\n");
-    assert.equal(vcssTabs[0].newText, ".card {\n\tcolor: red;\n}\n");
-    assert.equal(vassSpaces[0].newText, ".card\n    color: red\n");
-    assert.equal(vassTabs[0].newText, ".card\n\tcolor: red\n");
+    const applyEdits = (document, edits) => {
+      let formatted = document.getText();
+      const ordered = [...edits].sort((left, right) =>
+        document.offsetAt(right.range.start) - document.offsetAt(left.range.start)
+      );
+      for (const edit of ordered) {
+        const start = document.offsetAt(edit.range.start);
+        const end = document.offsetAt(edit.range.end);
+        formatted = formatted.slice(0, start) + edit.newText + formatted.slice(end);
+      }
+      return formatted;
+    };
+
+    assert.equal(applyEdits(vcss, vcssSpaces), ".card {\n    color: red;\n}\n");
+    assert.equal(applyEdits(vcss, vcssTabs), ".card {\n\tcolor: red;\n}\n");
+    assert.equal(applyEdits(vass, vassSpaces), ".card\n    color: red\n");
+    assert.equal(applyEdits(vass, vassTabs), ".card\n\tcolor: red\n");
   });
 
   test("provides references and document highlights through the real language server", async () => {
