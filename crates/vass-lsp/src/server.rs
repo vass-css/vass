@@ -407,6 +407,234 @@ fn percent_decode(s: &str) -> String {
   String::from_utf8_lossy(&out).into_owned()
 }
 
+#[derive(Debug, Clone)]
+struct WorkspaceOccurrence {
+  /// Source document containing this occurrence.
+  uri: String,
+  /// Source range and lexical classification.
+  occurrence: analysis::IdentifierOccurrence,
+  /// URI of the document that declares the resolved symbol.
+  symbol_uri: String,
+  /// Resolved binding identity in the declaration document.
+  symbol: analysis::ResolvedSymbol,
+  /// Whether this particular occurrence is a declaration.
+  is_declaration: bool,
+}
+
+#[derive(Debug, Clone)]
+struct WorkspaceImport {
+  uri: String,
+  namespace: String,
+}
+
+fn default_module_namespace(url: &str) -> String {
+  Path::new(url)
+    .file_stem()
+    .and_then(|stem| stem.to_str())
+    .unwrap_or(url)
+    .trim_start_matches('_')
+    .to_string()
+}
+
+fn module_candidate_paths(base: &Path) -> Vec<PathBuf> {
+  let mut candidates = Vec::new();
+  let extension = base.extension().and_then(|value| value.to_str());
+  if matches!(extension, Some("vcss" | "vass")) {
+    candidates.push(base.to_path_buf());
+    if let (Some(parent), Some(name)) = (base.parent(), base.file_name().and_then(|v| v.to_str())) {
+      candidates.push(parent.join(format!("_{name}")));
+    }
+  } else if extension.is_none() {
+    candidates.push(base.with_extension("vcss"));
+    candidates.push(base.with_extension("vass"));
+    if let (Some(parent), Some(name)) = (base.parent(), base.file_name().and_then(|v| v.to_str())) {
+      candidates.push(parent.join(format!("_{name}.vcss")));
+      candidates.push(parent.join(format!("_{name}.vass")));
+    }
+    candidates.push(base.join("index.vcss"));
+    candidates.push(base.join("index.vass"));
+    candidates.push(base.join("_index.vcss"));
+    candidates.push(base.join("_index.vass"));
+  }
+  candidates
+}
+
+fn resolve_module_uri(
+  source_uri: &str,
+  import_url: &str,
+  workspace_documents: &HashMap<String, String>,
+) -> Option<String> {
+  if import_url.is_empty()
+    || import_url.starts_with("vass:")
+    || import_url.starts_with("http:")
+    || import_url.starts_with("https:")
+    || import_url.starts_with("//")
+    || import_url.ends_with(".css")
+  {
+    return None;
+  }
+  let source_path = uri_to_path(source_uri)?;
+  let parent = source_path.parent()?;
+  let requested = PathBuf::from(import_url);
+  let base = if requested.is_absolute() {
+    requested
+  } else {
+    parent.join(requested)
+  };
+  for candidate in module_candidate_paths(&base) {
+    let canonical = candidate.canonicalize().unwrap_or(candidate);
+    let candidate_uri = path_to_uri(&canonical);
+    if workspace_documents.contains_key(&candidate_uri) {
+      return Some(candidate_uri);
+    }
+  }
+  None
+}
+
+fn namespace_at_occurrence(
+  source: &str,
+  occurrence: &analysis::IdentifierOccurrence,
+) -> Option<String> {
+  let line = analysis::line_text_at(source, occurrence.line)?;
+  let start = analysis::utf16_column_to_byte_index(line, occurrence.start);
+  let before = line.get(..start)?.strip_suffix('.')?;
+  let end = before.len();
+  let mut start = end;
+  for (offset, scalar) in before.char_indices().rev() {
+    if scalar.is_alphanumeric() || scalar == '_' || scalar == '-' {
+      start = offset;
+    } else {
+      break;
+    }
+  }
+  (start < end).then(|| before[start..end].to_string())
+}
+
+fn resolve_workspace_occurrences(
+  workspace_documents: &HashMap<String, String>,
+) -> Vec<WorkspaceOccurrence> {
+  let mut resolved_by_uri: HashMap<String, Vec<analysis::ResolvedOccurrence>> = HashMap::new();
+  let mut imports_by_uri: HashMap<String, Vec<WorkspaceImport>> = HashMap::new();
+
+  for (uri, source) in workspace_documents {
+    let syntax = if Server::doc_syntax_is_indented(uri) {
+      Syntax::Indented
+    } else {
+      Syntax::Braces
+    };
+    let resolved = analysis::resolve_occurrences(source, syntax);
+    let mut imports = Vec::new();
+    for module in analysis::module_uses(source, syntax)
+      .into_iter()
+      .filter(|module| !module.is_forward)
+    {
+      let Some(module_uri) = resolve_module_uri(uri, &module.url, workspace_documents) else {
+        continue;
+      };
+      let namespace = module.namespace.unwrap_or_else(|| default_module_namespace(&module.url));
+      imports.push(WorkspaceImport {
+        uri: module_uri,
+        namespace,
+      });
+    }
+    resolved_by_uri.insert(uri.clone(), resolved);
+    imports_by_uri.insert(uri.clone(), imports);
+  }
+
+  let mut result = Vec::new();
+  for (uri, source) in workspace_documents {
+    let Some(occurrences) = resolved_by_uri.get(uri) else {
+      continue;
+    };
+    let imports = imports_by_uri.get(uri).map(Vec::as_slice).unwrap_or_default();
+    for item in occurrences {
+      let namespace = namespace_at_occurrence(source, &item.occurrence);
+      if namespace.is_none()
+        && let Some(symbol) = item.symbol.clone()
+      {
+        result.push(WorkspaceOccurrence {
+          uri: uri.clone(),
+          occurrence: item.occurrence.clone(),
+          symbol_uri: uri.clone(),
+          symbol,
+          is_declaration: item.is_declaration,
+        });
+        continue;
+      }
+
+      let matching_imports: Vec<&WorkspaceImport> = imports
+        .iter()
+        .filter(|module| match namespace.as_deref() {
+          Some(namespace) => !module.namespace.is_empty() && module.namespace == namespace,
+          None => module.namespace.is_empty(),
+        })
+        .collect();
+      if matching_imports.is_empty() {
+        continue;
+      }
+
+      let expected_kind = match item.occurrence.kind {
+        analysis::IdentifierKind::Variable => analysis::ResolvedSymbolKind::Variable,
+        analysis::IdentifierKind::Callable if analysis::is_mixin_occurrence(source, &item.occurrence) => {
+          analysis::ResolvedSymbolKind::Mixin
+        }
+        analysis::IdentifierKind::Callable => analysis::ResolvedSymbolKind::Function,
+      };
+      let mut targets = Vec::new();
+      for module in matching_imports {
+        let Some(module_occurrences) = resolved_by_uri.get(&module.uri) else {
+          continue;
+        };
+        for declaration in module_occurrences.iter().filter(|candidate| {
+          candidate.is_declaration
+            && candidate.occurrence.name == item.occurrence.name
+            && candidate.symbol.as_ref().is_some_and(|symbol| symbol.kind == expected_kind)
+        }) {
+          if let Some(symbol) = declaration.symbol.clone() {
+            targets.push((module.uri.clone(), symbol));
+          }
+        }
+      }
+      targets.sort_by(|left, right| {
+        left.0.cmp(&right.0).then(left.1.id.cmp(&right.1.id))
+      });
+      targets.dedup_by(|left, right| left.0 == right.0 && left.1.id == right.1.id);
+      if targets.len() == 1 {
+        let (symbol_uri, symbol) = targets.remove(0);
+        result.push(WorkspaceOccurrence {
+          uri: uri.clone(),
+          occurrence: item.occurrence.clone(),
+          symbol_uri,
+          symbol,
+          is_declaration: false,
+        });
+      }
+    }
+  }
+  result
+}
+
+fn workspace_occurrence_at(
+  workspace_documents: &HashMap<String, String>,
+  occurrences: &[WorkspaceOccurrence],
+  uri: &str,
+  line: u32,
+  character: u32,
+) -> Option<WorkspaceOccurrence> {
+  let source = workspace_documents.get(uri)?;
+  let (name, start, end) = analysis::word_at(source, line, character)?;
+  occurrences
+    .iter()
+    .find(|item| {
+      item.uri == uri
+        && item.occurrence.name == name
+        && item.occurrence.line == line
+        && item.occurrence.start == start
+        && item.occurrence.end == end
+    })
+    .cloned()
+}
+
 struct Document {
   text: String,
   _version: Option<i64>,
@@ -549,29 +777,28 @@ impl Server {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
-        let Some(document) = self.documents.get(uri) else {
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
-        };
-        let syntax = if Self::doc_syntax_is_indented(uri) {
-          Syntax::Indented
-        } else {
-          Syntax::Braces
-        };
-        let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
-        else {
+        }
+        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
           return Ok(Value::Array(Vec::new()));
         };
-        let symbol = target.symbol.as_ref().unwrap();
         let include_declaration = params["context"]["includeDeclaration"]
           .as_bool()
           .unwrap_or(false);
         let locations: Vec<Value> = occurrences.iter()
-          .filter(|item| item.symbol.as_ref().is_some_and(|resolved| resolved.id == symbol.id))
-          .filter(|item| include_declaration || item.occurrence.line != symbol.line || item.occurrence.start != symbol.start)
+          .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
+          .filter(|item| include_declaration || !item.is_declaration)
           .map(|item| json!({
-            "uri": uri,
-            "range": lsp_range(item.occurrence.line, item.occurrence.start, item.occurrence.line, item.occurrence.end)
+            "uri": item.uri,
+            "range": lsp_range(
+              item.occurrence.line,
+              item.occurrence.start,
+              item.occurrence.line,
+              item.occurrence.end,
+            )
           }))
           .collect();
         Ok(Value::Array(locations))
@@ -580,24 +807,27 @@ impl Server {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
-        let Some(document) = self.documents.get(uri) else {
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
-        };
-        let syntax = if Self::doc_syntax_is_indented(uri) {
-          Syntax::Indented
-        } else {
-          Syntax::Braces
-        };
-        let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
-        else {
+        }
+        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
           return Ok(Value::Array(Vec::new()));
         };
-        let symbol = target.symbol.as_ref().unwrap();
         let highlights: Vec<Value> = occurrences.iter()
-          .filter(|item| item.symbol.as_ref().is_some_and(|resolved| resolved.id == symbol.id))
+          .filter(|item| {
+            item.uri == uri
+              && item.symbol_uri == target.symbol_uri
+              && item.symbol.id == target.symbol.id
+          })
           .map(|item| json!({
-            "range": lsp_range(item.occurrence.line, item.occurrence.start, item.occurrence.line, item.occurrence.end),
+            "range": lsp_range(
+              item.occurrence.line,
+              item.occurrence.start,
+              item.occurrence.line,
+              item.occurrence.end,
+            ),
             "kind": if item.is_declaration { 3 } else { 2 }
           }))
           .collect();
@@ -607,21 +837,21 @@ impl Server {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
-        let Some(document) = self.documents.get(uri) else {
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
-        };
-        let syntax = if Self::doc_syntax_is_indented(uri) {
-          Syntax::Indented
-        } else {
-          Syntax::Braces
-        };
-        let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
-        else {
+        }
+        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
           return Ok(Value::Null);
         };
         Ok(json!({
-          "range": lsp_range(target.occurrence.line, target.occurrence.start, target.occurrence.line, target.occurrence.end),
+          "range": lsp_range(
+            target.occurrence.line,
+            target.occurrence.start,
+            target.occurrence.line,
+            target.occurrence.end,
+          ),
           "placeholder": target.occurrence.name
         }))
       }
@@ -630,20 +860,14 @@ impl Server {
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
         let requested_name = params["newName"].as_str().unwrap_or("").trim();
-        let Some(document) = self.documents.get(uri) else {
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
+          return Ok(Value::Null);
+        }
+        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
           return Ok(Value::Null);
         };
-        let syntax = if Self::doc_syntax_is_indented(uri) {
-          Syntax::Indented
-        } else {
-          Syntax::Braces
-        };
-        let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
-        else {
-          return Ok(Value::Null);
-        };
-        let symbol = target.symbol.as_ref().unwrap();
         let bare_name = requested_name.strip_prefix('$').unwrap_or(requested_name);
         if bare_name.is_empty()
           || !bare_name
@@ -652,27 +876,32 @@ impl Server {
         {
           return Ok(Value::Null);
         }
-        let replacement = if symbol.kind == analysis::ResolvedSymbolKind::Variable {
+        let replacement = if target.symbol.kind == analysis::ResolvedSymbolKind::Variable {
           format!("{}{}", "$", bare_name)
         } else {
           bare_name.to_string()
         };
-        let mut edits: Vec<Value> = occurrences.iter()
-          .filter(|item| item.symbol.as_ref().is_some_and(|resolved| resolved.id == symbol.id))
-          .map(|item| json!({
-            "range": lsp_range(item.occurrence.line, item.occurrence.start, item.occurrence.line, item.occurrence.end),
+        let mut edits_by_uri: HashMap<String, Vec<Value>> = HashMap::new();
+        for item in occurrences.iter().filter(|item| {
+          item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id
+        }) {
+          edits_by_uri.entry(item.uri.clone()).or_default().push(json!({
+            "range": lsp_range(
+              item.occurrence.line,
+              item.occurrence.start,
+              item.occurrence.line,
+              item.occurrence.end,
+            ),
             "newText": replacement,
-          }))
-          .collect();
-        edits.sort_by_key(|edit| {
-          (
+          }));
+        }
+        let mut changes = serde_json::Map::new();
+        for (document_uri, mut edits) in edits_by_uri {
+          edits.sort_by_key(|edit| (
             std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
             std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
-          )
-        });
-        let mut changes = serde_json::Map::new();
-        if !edits.is_empty() {
-          changes.insert(uri.to_string(), Value::Array(edits));
+          ));
+          changes.insert(document_uri, Value::Array(edits));
         }
         Ok(json!({ "changes": changes }))
       }
@@ -1084,23 +1313,23 @@ impl Server {
     rpc::write_message(output, &msg)
   }
 
-  fn definition(&self, uri: &str, line: u32, character: u32) -> Value {
-    let Some(document) = self.documents.get(uri) else {
+  fn definition(&mut self, uri: &str, line: u32, character: u32) -> Value {
+    let workspace_documents = self.workspace_documents();
+    if !workspace_documents.contains_key(uri) {
+      return Value::Null;
+    }
+    let occurrences = resolve_workspace_occurrences(&workspace_documents);
+    let Some(target) = workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character) else {
       return Value::Null;
     };
-    let syntax = if Self::doc_syntax_is_indented(uri) {
-      Syntax::Indented
-    } else {
-      Syntax::Braces
-    };
-    let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-    let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
-      return Value::Null;
-    };
-    let symbol = target.symbol.as_ref().unwrap();
     json!({
-      "uri": uri,
-      "range": lsp_range(symbol.line, symbol.start, symbol.line, symbol.end),
+      "uri": target.symbol_uri,
+      "range": lsp_range(
+        target.symbol.line,
+        target.symbol.start,
+        target.symbol.line,
+        target.symbol.end,
+      ),
     })
   }
 }
