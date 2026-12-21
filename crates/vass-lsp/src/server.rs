@@ -801,7 +801,7 @@ impl Server {
           return Ok(Value::Null);
         }
         let language_ids = self.workspace_language_ids();
-let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -837,7 +837,7 @@ let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_
           return Ok(Value::Null);
         }
         let language_ids = self.workspace_language_ids();
-let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -873,7 +873,7 @@ let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_
           return Ok(Value::Null);
         }
         let language_ids = self.workspace_language_ids();
-let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -899,7 +899,7 @@ let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_
           return Ok(Value::Null);
         }
         let language_ids = self.workspace_language_ids();
-let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -1243,7 +1243,8 @@ let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_
   }
 
   fn workspace_language_ids(&self) -> HashMap<String, String> {
-    self.documents
+    self
+      .documents
       .iter()
       .map(|(uri, document)| (uri.clone(), document.language_id.clone()))
       .collect()
@@ -1379,7 +1380,7 @@ let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_
       return Value::Null;
     }
     let language_ids = self.workspace_language_ids();
-let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+    let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
     let Some(target) =
       workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
     else {
