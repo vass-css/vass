@@ -183,4 +183,45 @@ suite("VASS VS Code Runtime E2E", () => {
     assert.ok(Array.isArray(edits), "the formatter provider should return an edit array");
     assert.ok(edits.length > 0, "the formatter should correct deliberately unformatted input");
   });
+  test("provides full semantic tokens through the real language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const legend = await vscode.commands.executeCommand(
+      "vscode.provideDocumentSemanticTokensLegend",
+      document.uri,
+    );
+    assert.ok(legend, "the language server should provide a semantic-token legend");
+    const variableTokenType = legend.tokenTypes.indexOf("variable");
+    assert.notEqual(
+      variableTokenType,
+      -1,
+      "the semantic-token legend should include variable tokens",
+    );
+
+    const tokens = await vscode.commands.executeCommand(
+      "vscode.provideDocumentSemanticTokens",
+      document.uri,
+    );
+    assert.ok(tokens, "the language server should provide full-document semantic tokens");
+    const data = Array.from(tokens.data ?? []);
+    assert.ok(data.length > 0, "semantic tokens should not be empty for the fixture");
+    assert.equal(data.length % 5, 0, "semantic-token data must use five-integer groups");
+
+    let containsVariableToken = false;
+    for (let index = 0; index < data.length; index += 5) {
+      if (data[index + 3] === variableTokenType) {
+        containsVariableToken = true;
+        break;
+      }
+    }
+    assert.ok(
+      containsVariableToken,
+      "semantic tokens should classify the VASS variable declaration or reference",
+    );
+  });
+
 });
