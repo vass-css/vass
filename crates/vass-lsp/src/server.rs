@@ -1090,8 +1090,7 @@ impl Server {
         {
           return Ok(Value::Null);
         }
-        let mut edits_by_uri: HashMap<String, Vec<Value>>::new();
-        p::new();
+        let mut edits_by_uri: HashMap<String, Vec<Value>> = HashMap::new();
         for item in occurrences
           .iter()
           .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
