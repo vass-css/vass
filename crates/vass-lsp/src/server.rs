@@ -1157,6 +1157,61 @@ mod tests {
   }
 
   #[test]
+  fn workspace_symbol_search_indexes_unopened_vass_and_vcss_files() {
+    let workspace = tempfile::tempdir().unwrap();
+    let source_dir = workspace.path().join("src");
+    fs::create_dir_all(&source_dir).unwrap();
+    let vcss = source_dir.join("_tokens.vcss");
+    let vass = source_dir.join("layout.vass");
+    fs::write(&vcss, "$workspaceTone: red;\n@mixin workspace-button() {}\n").unwrap();
+    fs::write(&vass, "$layoutGap: 8px\n").unwrap();
+
+    let ignored = workspace.path().join("target");
+    fs::create_dir_all(&ignored).unwrap();
+    fs::write(ignored.join("generated.vcss"), "$hiddenBuildSymbol: red;\n").unwrap();
+
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let variable_symbols = server.workspace_symbols("workspaceTone");
+    let variables = variable_symbols.as_array().unwrap();
+    assert_eq!(variables.len(), 1, "{variables:?}");
+    assert_eq!(variables[0]["name"], "$workspaceTone");
+    assert_eq!(variables[0]["location"]["uri"], path_to_uri(&vcss.canonicalize().unwrap()));
+
+    let callable_symbols = server.workspace_symbols("workspace-button");
+    assert_eq!(callable_symbols.as_array().unwrap().len(), 1);
+
+    let indented_symbols = server.workspace_symbols("layoutGap");
+    assert_eq!(indented_symbols.as_array().unwrap().len(), 1);
+
+    let ignored_symbols = server.workspace_symbols("hiddenBuildSymbol");
+    assert!(ignored_symbols.as_array().unwrap().is_empty());
+  }
+
+  #[test]
+  fn workspace_symbol_index_prefers_open_unsaved_document_content() {
+    let workspace = tempfile::tempdir().unwrap();
+    let file = workspace.path().join("theme.vcss");
+    fs::write(&file, "$diskOnly: red;\n").unwrap();
+    let uri = path_to_uri(&file.canonicalize().unwrap());
+
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+    server.ensure_workspace_index();
+    server.documents.insert(
+      uri,
+      Document {
+        text: "$unsavedOnly: blue;\n".to_string(),
+        _version: Some(2),
+      },
+    );
+
+    assert!(server.workspace_symbols("unsavedOnly").as_array().unwrap().len() == 1);
+    assert!(server.workspace_symbols("diskOnly").as_array().unwrap().is_empty());
+  }
+
+  #[test]
   fn full_session_vcss() {
     let mut server = Server::new();
     let uri = "file:///tmp/lsp_test.vcss";
