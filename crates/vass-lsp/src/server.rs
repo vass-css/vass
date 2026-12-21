@@ -1911,7 +1911,25 @@ mod tests {
         }),
       )
       .unwrap();
-    assert_eq!(variable_definition["uri"], tokens_uri);
+    let workspace_documents = server.workspace_documents();
+    let language_ids = server.workspace_language_ids();
+    let resolved = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+    let parsed_modules: HashMap<String, Vec<analysis::ModuleUse>> = workspace_documents
+      .iter()
+      .map(|(uri, source)| {
+        let syntax = if document_uses_indented_syntax(uri, language_ids.get(uri).map(String::as_str)) {
+          Syntax::Indented
+        } else {
+          Syntax::Braces
+        };
+        (uri.clone(), analysis::module_uses(source, syntax))
+      })
+      .collect();
+    assert_eq!(
+      variable_definition["uri"],
+      tokens_uri,
+      "workspace documents: {workspace_documents:#?}\nparsed modules: {parsed_modules:#?}\nresolved occurrences: {resolved:#?}"
+    );
     assert_eq!(variable_definition["range"]["start"]["line"], 0);
 
     let references = server
