@@ -1667,7 +1667,7 @@ mod tests {
     input.push_str(&notification(
       "textDocument/didOpen",
       json!({ "textDocument": {
-          "uri": uri, "languageId": "vass", "version": 1,
+          "uri": uri, "languageId": "vcss", "version": 1,
           "text": "$accent: #e63946;\n.a { color: $accent; }\n"
       }}),
     ));
@@ -1852,7 +1852,7 @@ mod tests {
     input.push_str(&notification(
       "textDocument/didOpen",
       json!({ "textDocument": {
-          "uri": uri, "languageId": "vass", "version": 1,
+          "uri": uri, "languageId": "vcss", "version": 1,
           "text": ".a { color: $missing; }\n"
       }}),
     ));
@@ -1987,7 +1987,7 @@ mod tests {
     input.push_str(&notification(
       "textDocument/didOpen",
       json!({ "textDocument": {
-          "uri": uri, "languageId": "vass", "version": 1,
+          "uri": uri, "languageId": "vcss", "version": 1,
           "text": ".a { x: base.$v; }\n"
       }}),
     ));
