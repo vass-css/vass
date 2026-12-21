@@ -183,6 +183,149 @@ suite("VASS VS Code Runtime E2E", () => {
     assert.ok(Array.isArray(edits), "the formatter provider should return an edit array");
     assert.ok(edits.length > 0, "the formatter should correct deliberately unformatted input");
   });
+  test("provides references and document highlights through the real language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const references = await vscode.commands.executeCommand(
+      "vscode.executeReferenceProvider",
+      document.uri,
+      new vscode.Position(1, 18),
+    );
+    assert.ok(Array.isArray(references), "references provider should return locations");
+    assert.ok(references.length >= 1, "references should include the variable usage");
+
+    const highlights = await vscode.commands.executeCommand(
+      "vscode.executeDocumentHighlights",
+      document.uri,
+      new vscode.Position(1, 18),
+    );
+    assert.ok(Array.isArray(highlights), "document highlight provider should return highlights");
+    assert.ok(highlights.length >= 1, "document highlights should include the variable usage");
+  });
+
+  test("prepares and executes variable rename through the real language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$accent: #e63946;\n.card { color: $accent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+    const position = new vscode.Position(1, 18);
+
+    const prepared = await vscode.commands.executeCommand(
+      "vscode.prepareRename",
+      document.uri,
+      position,
+    );
+    assert.ok(prepared, "prepareRename should accept a declared variable");
+    assert.equal(prepared.placeholder, "$accent");
+
+    const edit = await vscode.commands.executeCommand(
+      "vscode.executeDocumentRenameProvider",
+      document.uri,
+      position,
+      "brand",
+    );
+    assert.ok(edit, "rename provider should return a WorkspaceEdit");
+    const entries = edit.entries();
+    assert.ok(entries.some(([uri, edits]) =>
+      uri.toString() === document.uri.toString() &&
+      edits.some((item) => item.newText === "$brand")
+    ), "rename should replace the selected variable with $brand");
+  });
+
+  test("preserves diagnostic quick-fix metadata for VS Code code actions", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vcss",
+      content: ".a { x: base.$v; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const diagnostics = await waitForDiagnostics(document.uri);
+    const target = diagnostics.find((item) => item.code === "E0011");
+    assert.ok(target, "the fixture should publish the E0011 missing-use diagnostic");
+    assert.equal(target.source, "vass");
+    assert.ok(target.data?.fix, "the extension must preserve diagnostic.data.fix");
+
+    const actions = await vscode.commands.executeCommand(
+      "vscode.executeCodeActionProvider",
+      document.uri,
+      target.range,
+      vscode.CodeActionKind.QuickFix,
+    );
+    assert.ok(Array.isArray(actions), "code action provider should return an action array");
+    assert.ok(
+      actions.some((item) => item.title === "Add @use 'base';" && item.edit),
+      "the missing-use diagnostic should expose its executable quick fix",
+    );
+  });
+
+  test("provides signature help for nested function arguments", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vcss",
+      content: ".a { color: rgb(1, 2, 3); }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const help = await vscode.commands.executeCommand(
+      "vscode.executeSignatureHelpProvider",
+      document.uri,
+      new vscode.Position(0, 19),
+      ",",
+    );
+    assert.ok(help, "signature help should resolve the rgb call");
+    assert.ok(help.signatures.length > 0, "signature help should provide a signature");
+    assert.ok(
+      help.signatures[0].parameters.length >= 3,
+      "rgb signature should expose its arguments as separate parameters",
+    );
+  });
+
+  test("provides folding and selection ranges through the real language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vcss",
+      content: ".a {\n  color: red;\n  .b {\n    color: blue;\n  }\n}\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const folding = await vscode.commands.executeCommand(
+      "vscode.executeFoldingRangeProvider",
+      document.uri,
+    );
+    assert.ok(Array.isArray(folding), "folding provider should return a range array");
+    assert.ok(folding.length >= 1, "nested stylesheet blocks should be foldable");
+
+    const selections = await vscode.commands.executeCommand(
+      "vscode.executeSelectionRangeProvider",
+      document.uri,
+      [new vscode.Position(1, 4)],
+    );
+    assert.ok(Array.isArray(selections), "selection provider should return a range array");
+    assert.ok(selections.length >= 1, "selection provider should return a range for the cursor");
+    assert.ok(selections[0].range, "selection provider result should contain a range");
+  });
+
+  test("provides workspace symbols through the real language server", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: "$workspaceAccent: #e63946;\n.card { color: $workspaceAccent; }\n",
+    });
+    await vscode.window.showTextDocument(document);
+
+    const symbols = await vscode.commands.executeCommand(
+      "vscode.executeWorkspaceSymbolProvider",
+      "workspaceAccent",
+    );
+    assert.ok(Array.isArray(symbols), "workspace symbol provider should return an array");
+    assert.ok(
+      symbols.some((symbol) => symbol.name === "$workspaceAccent"),
+      "workspace symbols should include the open document's variable",
+    );
+  });
+
   test("provides full semantic tokens through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
       language: "vass",
