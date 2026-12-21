@@ -254,7 +254,7 @@ suite("VASS VS Code Runtime E2E", () => {
       "vscode.executeCodeActionProvider",
       document.uri,
       target.range,
-      vscode.CodeActionKind.QuickFix,
+      "quickfix",
     );
     assert.ok(Array.isArray(actions), "code action provider should return an action array");
     assert.ok(
@@ -301,7 +301,7 @@ suite("VASS VS Code Runtime E2E", () => {
     const selections = await vscode.commands.executeCommand(
       "vscode.executeSelectionRangeProvider",
       document.uri,
-      new vscode.Position(1, 4),
+      [new vscode.Position(1, 4)],
     );
     assert.ok(Array.isArray(selections), "selection provider should return a range array");
     assert.ok(selections.length >= 1, "selection provider should return a range for the cursor");
