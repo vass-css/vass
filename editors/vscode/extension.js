@@ -225,14 +225,32 @@ class VassLspSession {
     });
 
     client.onNotification('textDocument/publishDiagnostics', (params) => {
-      const diags = (params.diagnostics || []).map((d) => new vscode.Diagnostic(
-        toVsRange(d.range),
-        d.message || 'unknown diagnostic',
-        d.severity === 2 ? vscode.DiagnosticSeverity.Warning
-          : d.severity === 3 ? vscode.DiagnosticSeverity.Information
-          : d.severity === 4 ? vscode.DiagnosticSeverity.Hint
-          : vscode.DiagnosticSeverity.Error
-      ));
+      const diags = (params.diagnostics || []).map((d) => {
+        const diagnostic = new vscode.Diagnostic(
+          toVsRange(d.range),
+          d.message || 'unknown diagnostic',
+          d.severity === 2 ? vscode.DiagnosticSeverity.Warning
+            : d.severity === 3 ? vscode.DiagnosticSeverity.Information
+            : d.severity === 4 ? vscode.DiagnosticSeverity.Hint
+            : vscode.DiagnosticSeverity.Error
+        );
+        if (d.code !== undefined) diagnostic.code = d.code;
+        if (d.source !== undefined) diagnostic.source = d.source;
+        if (Array.isArray(d.tags)) diagnostic.tags = d.tags;
+        if (Array.isArray(d.relatedInformation)) {
+          diagnostic.relatedInformation = d.relatedInformation.map((item) =>
+            new vscode.DiagnosticRelatedInformation(
+              new vscode.Location(vscode.Uri.parse(item.location.uri), toVsRange(item.location.range)),
+              item.message
+            )
+          );
+        }
+        // vscode.Diagnostic has no standard data field. Keep the LSP payload
+        // on the Diagnostic instance so the custom CodeActionProvider can
+        // round-trip server-owned quick-fix metadata without losing it.
+        if (d.data !== undefined) diagnostic.data = d.data;
+        return diagnostic;
+      });
       this.diagnostics.set(vscode.Uri.parse(params.uri), diags);
     });
 
@@ -380,7 +398,10 @@ async function activate(context) {
   const callServer = async (method, doc, posOrParams, map) => {
     if (!session.active(doc)) return null;
     try {
-      const params = posOrParams && posOrParams.position
+      const params = posOrParams && typeof posOrParams === 'object' &&
+        (Object.prototype.hasOwnProperty.call(posOrParams, 'textDocument') ||
+          Object.prototype.hasOwnProperty.call(posOrParams, 'position') ||
+          Object.prototype.hasOwnProperty.call(posOrParams, 'query'))
         ? posOrParams
         : { textDocument: { uri: String(doc.uri) }, position: toLspPosition(posOrParams) };
       const result = await session.client.request(method, params);
@@ -457,6 +478,136 @@ async function activate(context) {
       }),
   }));
 
+  // --- advanced LSP providers ---------------------------------------------
+
+  context.subscriptions.push(vscode.languages.registerReferenceProvider(selector, {
+    provideReferences: (doc, position, referenceContext) =>
+      callServer('textDocument/references', doc, {
+        textDocument: { uri: String(doc.uri) },
+        position: toLspPosition(position),
+        context: { includeDeclaration: !!referenceContext.includeDeclaration },
+      }, (result) => (Array.isArray(result) ? result.map(toVsLocation).filter(Boolean) : [])),
+  }));
+
+  context.subscriptions.push(vscode.languages.registerDocumentHighlightProvider(selector, {
+    provideDocumentHighlights: (doc, position) =>
+      callServer('textDocument/documentHighlight', doc, {
+        textDocument: { uri: String(doc.uri) },
+        position: toLspPosition(position),
+      }, (result) => (Array.isArray(result) ? result.map((item) =>
+        new vscode.DocumentHighlight(
+          toVsRange(item.range),
+          item.kind === 3 ? vscode.DocumentHighlightKind.Write
+            : item.kind === 2 ? vscode.DocumentHighlightKind.Read
+            : vscode.DocumentHighlightKind.Text
+        )
+      ) : [])),
+  }));
+
+  context.subscriptions.push(vscode.languages.registerRenameProvider(selector, {
+    prepareRename: (doc, position) =>
+      callServer('textDocument/prepareRename', doc, {
+        textDocument: { uri: String(doc.uri) },
+        position: toLspPosition(position),
+      }, (result) => {
+        if (!result || !result.range) return null;
+        return { range: toVsRange(result.range), placeholder: result.placeholder || '' };
+      }),
+    provideRenameEdits: (doc, position, newName) =>
+      callServer('textDocument/rename', doc, {
+        textDocument: { uri: String(doc.uri) },
+        position: toLspPosition(position),
+        newName,
+      }, toVsWorkspaceEdit),
+  }));
+
+  context.subscriptions.push(vscode.languages.registerCodeActionsProvider(selector, {
+    provideCodeActions: (doc, range, actionContext) =>
+      callServer('textDocument/codeAction', doc, {
+        textDocument: { uri: String(doc.uri) },
+        range: toLspRange(range),
+        context: {
+          diagnostics: (actionContext.diagnostics || []).map(toLspDiagnostic),
+          only: actionContext.only ? [String(actionContext.only)] : undefined,
+          triggerKind: actionContext.triggerKind === vscode.CodeActionTriggerKind.Invoke ? 1 : 2,
+        },
+      }, (result) => (Array.isArray(result) ? result.map((item) => {
+        const action = new vscode.CodeAction(
+          item.title || 'VASS Code Action',
+          item.kind ? new vscode.CodeActionKind(item.kind) : vscode.CodeActionKind.QuickFix
+        );
+        if (Array.isArray(item.diagnostics)) {
+          action.diagnostics = item.diagnostics.map((diagnostic) =>
+            actionContext.diagnostics.find((candidate) =>
+              candidate.message === diagnostic.message &&
+              candidate.range.start.line === diagnostic.range.start.line &&
+              candidate.range.start.character === diagnostic.range.start.character
+            )
+          ).filter(Boolean);
+        }
+        if (item.edit) action.edit = toVsWorkspaceEdit(item.edit);
+        if (item.command) action.command = item.command;
+        if (item.isPreferred !== undefined) action.isPreferred = !!item.isPreferred;
+        if (item.disabled) action.disabled = item.disabled;
+        return action;
+      }) : [])),
+  }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.Refactor] }));
+
+  context.subscriptions.push(vscode.languages.registerSignatureHelpProvider(selector, {
+    provideSignatureHelp: (doc, position) =>
+      callServer('textDocument/signatureHelp', doc, {
+        textDocument: { uri: String(doc.uri) },
+        position: toLspPosition(position),
+      }, toVsSignatureHelp),
+  }, '(', ','));
+
+  context.subscriptions.push(vscode.languages.registerFoldingRangeProvider(selector, {
+    provideFoldingRanges: (doc) =>
+      callServer('textDocument/foldingRange', doc, {
+        textDocument: { uri: String(doc.uri) },
+      }, (result) => (Array.isArray(result) ? result.map((item) =>
+        new vscode.FoldingRange(
+          item.startLine,
+          item.endLine,
+          item.kind === 'comment' ? vscode.FoldingRangeKind.Comment
+            : item.kind === 'imports' ? vscode.FoldingRangeKind.Imports
+            : item.kind === 'region' ? vscode.FoldingRangeKind.Region
+            : undefined
+        )
+      ) : [])),
+  }));
+
+  context.subscriptions.push(vscode.languages.registerSelectionRangeProvider(selector, {
+    provideSelectionRanges: (doc, positions) =>
+      callServer('textDocument/selectionRange', doc, {
+        textDocument: { uri: String(doc.uri) },
+        positions: positions.map(toLspPosition),
+      }, (result) => (Array.isArray(result) ? result.map(toVsSelectionRange) : [])),
+  }));
+
+  context.subscriptions.push(vscode.languages.registerWorkspaceSymbolProvider({
+    provideWorkspaceSymbols: async (query) => {
+      if (!session.client || session.client.closed) return [];
+      try {
+        const result = await session.client.request('workspace/symbol', { query });
+        return Array.isArray(result) ? result.map((symbol) => {
+          const location = toVsLocation(symbol.location);
+          return location
+            ? new vscode.SymbolInformation(
+              symbol.name,
+              symbolKind(symbol.kind),
+              symbol.containerName || '',
+              location
+            )
+            : null;
+        }).filter(Boolean) : [];
+      } catch (err) {
+        session.log(`workspace/symbol failed: ${err.message}`);
+        return [];
+      }
+    },
+  }));
+
   const semanticTokensLegend = new vscode.SemanticTokensLegend(
     SEMANTIC_TOKEN_TYPES,
     SEMANTIC_TOKEN_MODIFIERS
@@ -512,7 +663,7 @@ async function activate(context) {
   }, semanticTokensLegend));
 
   context.subscriptions.push(vscode.languages.registerDocumentFormattingEditProvider(selector, {
-    provideDocumentFormattingEdits: (doc) => {
+    provideDocumentFormattingEdits: (doc, options) => {
       if (!session.active(doc)) {
         // Never fail silently on Ctrl+S — tell the user why nothing happened.
         session.warnFormatterUnavailable(doc);
@@ -520,7 +671,7 @@ async function activate(context) {
       }
       return callServer('textDocument/formatting', doc, {
         textDocument: { uri: String(doc.uri) },
-        options: { tabSize: (doc.options || {}).tabSize || 2, insertSpaces: (doc.options || {}).insertSpaces !== false },
+        options: { tabSize: options?.tabSize || 2, insertSpaces: options?.insertSpaces !== false },
       }, (res) => (Array.isArray(res) ? res.map((e) => new vscode.TextEdit(toVsRange(e.range), e.newText)) : []));
     },
   }));
@@ -583,6 +734,92 @@ async function activate(context) {
   for (const editor of vscode.window.visibleTextEditors) maybeOfferFormatOnSave(editor.document);
 
   function cfgPath() { return vscode.workspace.getConfiguration('vass').get('server.path') || 'vass'; }
+}
+
+function toVsLocation(location) {
+  if (!location || !location.uri || !location.range) return null;
+  return new vscode.Location(vscode.Uri.parse(location.uri), toVsRange(location.range));
+}
+
+function toLspDiagnostic(diagnostic) {
+  const severity = diagnostic.severity === vscode.DiagnosticSeverity.Warning ? 2
+    : diagnostic.severity === vscode.DiagnosticSeverity.Information ? 3
+    : diagnostic.severity === vscode.DiagnosticSeverity.Hint ? 4
+    : 1;
+  const result = {
+    range: toLspRange(diagnostic.range),
+    message: diagnostic.message,
+    severity,
+  };
+  if (diagnostic.code !== undefined) result.code = diagnostic.code;
+  if (diagnostic.source !== undefined) result.source = diagnostic.source;
+  if (Array.isArray(diagnostic.tags)) result.tags = diagnostic.tags;
+  if (diagnostic.data !== undefined) result.data = diagnostic.data;
+  if (Array.isArray(diagnostic.relatedInformation)) {
+    result.relatedInformation = diagnostic.relatedInformation.map((item) => ({
+      location: {
+        uri: String(item.location.uri),
+        range: toLspRange(item.location.range),
+      },
+      message: item.message,
+    }));
+  }
+  return result;
+}
+
+function toVsWorkspaceEdit(edit) {
+  const workspaceEdit = new vscode.WorkspaceEdit();
+  if (edit && edit.changes && typeof edit.changes === 'object') {
+    for (const [uri, edits] of Object.entries(edit.changes)) {
+      const textEdits = (edits || []).map((item) =>
+        new vscode.TextEdit(toVsRange(item.range), item.newText || '')
+      );
+      workspaceEdit.set(vscode.Uri.parse(uri), textEdits);
+    }
+  }
+  if (edit && Array.isArray(edit.documentChanges)) {
+    for (const change of edit.documentChanges) {
+      if (change.textDocument && Array.isArray(change.edits)) {
+        workspaceEdit.set(
+          vscode.Uri.parse(change.textDocument.uri),
+          change.edits.map((item) => new vscode.TextEdit(toVsRange(item.range), item.newText || ''))
+        );
+      }
+    }
+  }
+  return workspaceEdit;
+}
+
+function toVsSelectionRange(selection) {
+  if (!selection || !selection.range) return null;
+  let parent = selection.parent ? toVsSelectionRange(selection.parent) : undefined;
+  return new vscode.SelectionRange(toVsRange(selection.range), parent || undefined);
+}
+
+function toVsSignatureHelp(result) {
+  if (!result || !Array.isArray(result.signatures)) return null;
+  const help = new vscode.SignatureHelp();
+  help.signatures = result.signatures.map((signature) => {
+    const info = new vscode.SignatureInformation(
+      signature.label || '',
+      typeof signature.documentation === 'string'
+        ? signature.documentation
+        : signature.documentation?.value || ''
+    );
+    info.parameters = (signature.parameters || []).map((parameter) =>
+      new vscode.ParameterInformation(
+        typeof parameter.label === 'string' ? parameter.label : '',
+        typeof parameter.documentation === 'string'
+          ? parameter.documentation
+          : parameter.documentation?.value || ''
+      )
+    );
+    if (signature.activeParameter !== undefined) info.activeParameter = signature.activeParameter;
+    return info;
+  });
+  help.activeSignature = result.activeSignature || 0;
+  help.activeParameter = result.activeParameter || 0;
+  return help;
 }
 
 function kindOf(k) {
