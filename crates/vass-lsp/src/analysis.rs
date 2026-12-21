@@ -1216,7 +1216,10 @@ fn is_mixin_call(source: &str, occurrence: &IdentifierOccurrence) -> bool {
   before.ends_with("@include")
     || before.rsplit_once("@include").is_some_and(|(_, trailing)| {
       trailing.trim().chars().all(|scalar| {
-        scalar.is_alphanumeric() || matches!(scalar, '_' | '-' | '.' | '
+        scalar.is_alphanumeric() || matches!(scalar, '_' | '-' | '.' | '$')
+      })
+    })
+}
 
 /// Whether a callable occurrence is written as an @include target.
 pub fn is_mixin_occurrence(source: &str, occurrence: &IdentifierOccurrence) -> bool {
