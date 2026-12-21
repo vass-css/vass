@@ -19,6 +19,13 @@ const fs = require('fs');
 const path = require('path');
 
 const LANGUAGES = ['vass', 'vcss'];
+const SEMANTIC_TOKEN_TYPES = [
+  'namespace', 'type', 'class', 'enum', 'interface', 'struct',
+  'typeParameter', 'parameter', 'variable', 'property', 'enumMember',
+  'event', 'function', 'method', 'macro', 'keyword', 'modifier',
+  'comment', 'string', 'number', 'regexp', 'operator', 'decorator',
+];
+const SEMANTIC_TOKEN_MODIFIERS = ['declaration', 'definition'];
 
 /** Minimal JSON-RPC client over a child process' stdio. */
 class LspClient {
@@ -441,6 +448,60 @@ async function activate(context) {
         });
       }),
   }));
+
+  const semanticTokensLegend = new vscode.SemanticTokensLegend(
+    SEMANTIC_TOKEN_TYPES,
+    SEMANTIC_TOKEN_MODIFIERS
+  );
+  context.subscriptions.push(vscode.languages.registerDocumentSemanticTokensProvider(selector, {
+    provideDocumentSemanticTokens: async (doc) => {
+      if (!session.active(doc)) return undefined;
+
+      try {
+        const response = await session.client.request('textDocument/semanticTokens/full', {
+          textDocument: { uri: String(doc.uri) },
+        });
+        const data = response && response.data;
+        if (!Array.isArray(data) || data.length === 0) {
+          return new vscode.SemanticTokens(new Uint32Array());
+        }
+        if (data.length % 5 !== 0) {
+          throw new Error('server returned semantic-token data that is not five-integer aligned');
+        }
+
+        const builder = new vscode.SemanticTokensBuilder(semanticTokensLegend);
+        let line = 0;
+        let start = 0;
+        const maxModifierBits = (1 << SEMANTIC_TOKEN_MODIFIERS.length) - 1;
+
+        for (let index = 0; index < data.length; index += 5) {
+          const deltaLine = data[index];
+          const deltaStart = data[index + 1];
+          const length = data[index + 2];
+          const tokenType = data[index + 3];
+          const modifiers = data[index + 4];
+
+          if (
+            ![deltaLine, deltaStart, length, tokenType, modifiers].every(Number.isSafeInteger) ||
+            deltaLine < 0 || deltaStart < 0 || length <= 0 ||
+            tokenType < 0 || tokenType >= SEMANTIC_TOKEN_TYPES.length ||
+            modifiers < 0 || (modifiers & ~maxModifierBits) !== 0
+          ) {
+            throw new Error(`server returned an invalid semantic token at data offset ${index}`);
+          }
+
+          line += deltaLine;
+          start = deltaLine === 0 ? start + deltaStart : deltaStart;
+          builder.push(line, start, length, tokenType, modifiers);
+        }
+
+        return builder.build();
+      } catch (err) {
+        session.log(`textDocument/semanticTokens/full failed: ${err.message}`);
+        return undefined;
+      }
+    },
+  }, semanticTokensLegend));
 
   context.subscriptions.push(vscode.languages.registerDocumentFormattingEditProvider(selector, {
     provideDocumentFormattingEdits: (doc) => {
