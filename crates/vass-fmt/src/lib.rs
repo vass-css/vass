@@ -21,13 +21,55 @@ pub enum Error {
   Parse(String),
 }
 
-/// Format a document. `braces` selects the `.vcss` style; `false` formats the
-/// indented `.vass` style.
+/// Editor formatting options used by the VASS formatter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FormatOptions {
+  /// Number of spaces per indentation level when `insert_spaces` is true.
+  /// Values outside 1..=16 are clamped to that safe range.
+  pub tab_size: usize,
+  /// Use spaces when true; use one tab per indentation level otherwise.
+  pub insert_spaces: bool,
+}
+
+impl Default for FormatOptions {
+  fn default() -> Self {
+    Self {
+      tab_size: 2,
+      insert_spaces: true,
+    }
+  }
+}
+
+impl FormatOptions {
+  fn indentation_unit(self) -> String {
+    if self.insert_spaces {
+      " ".repeat(self.tab_size.clamp(1, 16))
+    } else {
+      "\t".to_string()
+    }
+  }
+}
+
+/// Format a document using the historic two-space indentation contract.
+/// `braces` selects the `.vcss` style; `false` formats the indented `.vass` style.
 pub fn format_source(source: &str, braces: bool) -> String {
+  format_source_with_options(source, braces, FormatOptions::default())
+}
+
+/// Format a document using editor-provided indentation options.
+///
+/// This function is additive; existing callers of `format_source` retain
+/// their original two-space output.
+pub fn format_source_with_options(
+  source: &str,
+  braces: bool,
+  options: FormatOptions,
+) -> String {
+  let indentation_unit = options.indentation_unit();
   if braces {
-    format_braces(source)
+    format_braces(source, &indentation_unit)
   } else {
-    format_indented(source)
+    format_indented(source, &indentation_unit)
   }
 }
 
@@ -177,6 +219,7 @@ fn normalize_decl(line: &str) -> String {
 struct Writer {
   out: String,
   depth: usize,
+  indentation_unit: String,
   line: String,
   pending_blank: bool,
   just_emitted: bool,
@@ -186,7 +229,7 @@ struct Writer {
 
 impl Writer {
   fn indent(&self) -> String {
-    "  ".repeat(self.depth)
+    self.indentation_unit.repeat(self.depth)
   }
 
   /// Append pending statement text as its own line; `is_decl` selects
@@ -215,10 +258,11 @@ impl Writer {
 }
 
 /// Formatter for the braced syntax.
-fn format_braces(source: &str) -> String {
+fn format_braces(source: &str, indentation_unit: &str) -> String {
   let mut w = Writer {
     out: String::new(),
     depth: 0,
+    indentation_unit: indentation_unit.to_string(),
     line: String::new(),
     pending_blank: false,
     just_emitted: false,
@@ -402,7 +446,7 @@ fn format_braces(source: &str) -> String {
 /// Conservative formatter for the indented syntax: leading indentation is
 /// normalized to two-space levels (a tab counts as one level), interior
 /// whitespace runs collapse to single spaces outside strings.
-fn format_indented(source: &str) -> String {
+fn format_indented(source: &str, indentation_unit: &str) -> String {
   let mut out_lines: Vec<String> = Vec::new();
   let mut blank_run = false;
   for raw in source.lines() {
@@ -434,7 +478,7 @@ fn format_indented(source: &str) -> String {
       blank_run = false;
     }
     let level = tabs + spaces / 2;
-    out_lines.push(format!("{}{}", "  ".repeat(level), rest));
+    out_lines.push(format!("{}{}", indentation_unit.repeat(level), rest));
   }
   let mut s = out_lines.join("\n");
   if !s.is_empty() {
@@ -566,6 +610,67 @@ mod tests {
     let src = ".a\n  color: red\n  .b\n    color: blue\n";
     let out = format_source(src, false);
     assert_eq!(out, src);
+  }
+
+  #[test]
+  fn formats_vcss_using_editor_tab_size() {
+    let source = ".a { color: red; .b { padding: 0; } }";
+    let options = FormatOptions {
+      tab_size: 4,
+      insert_spaces: true,
+    };
+    let formatted = format_source_with_options(source, true, options);
+    assert_eq!(
+      formatted,
+      ".a {\n    color: red;\n    .b {\n        padding: 0;\n    }\n}\n"
+    );
+  }
+
+  #[test]
+  fn formats_vcss_using_tabs_when_insert_spaces_is_false() {
+    let source = ".a { color: red; .b { padding: 0; } }";
+    let options = FormatOptions {
+      tab_size: 4,
+      insert_spaces: false,
+    };
+    let formatted = format_source_with_options(source, true, options);
+    assert_eq!(
+      formatted,
+      ".a {\n\tcolor: red;\n\t.b {\n\t\tpadding: 0;\n\t}\n}\n"
+    );
+  }
+
+  #[test]
+  fn formats_vass_using_editor_tab_size_and_indentation_style() {
+    let source = ".a\n  color: red\n  .b\n    color: blue\n";
+    let spaces = FormatOptions {
+      tab_size: 4,
+      insert_spaces: true,
+    };
+    let tabs = FormatOptions {
+      tab_size: 4,
+      insert_spaces: false,
+    };
+    assert_eq!(
+      format_source_with_options(source, false, spaces),
+      ".a\n    color: red\n    .b\n        color: blue\n"
+    );
+    assert_eq!(
+      format_source_with_options(source, false, tabs),
+      ".a\n\tcolor: red\n\t.b\n\t\tcolor: blue\n"
+    );
+  }
+
+  #[test]
+  fn formatter_options_clamp_invalid_tab_sizes() {
+    let options = FormatOptions {
+      tab_size: 0,
+      insert_spaces: true,
+    };
+    assert_eq!(
+      format_source_with_options(".a { color: red; }", true, options),
+      ".a {\n color: red;\n}\n"
+    );
   }
 
   #[test]
