@@ -6,6 +6,12 @@
 
 use serde_json::Value;
 
+use std::collections::{HashMap, HashSet};
+
+use vass_core::ast::input::statement::{CallableDecl, Statement};
+use vass_core::ast::input::{AstNodeKind, Syntax};
+use vass_parser::parse_with_spans;
+
 /// A top-level or nested symbol found in the source
 #[derive(Debug, Clone)]
 pub struct Symbol {
@@ -631,6 +637,622 @@ pub fn collect_occurrences(source: &str) -> Vec<IdentifierOccurrence> {
   }
 
   occurrences
+}
+
+
+/// The semantic category of a symbol resolved by the navigation index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ResolvedSymbolKind {
+  /// A Sass-style variable binding.
+  Variable,
+  /// A user-defined mixin.
+  Mixin,
+  /// A user-defined function.
+  Function,
+}
+
+/// Stable identity for one lexical binding in a document.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ResolvedSymbol {
+  /// Identity unique within this document analysis.
+  pub id: u32,
+  /// Spelling, including the leading dollar sign for variables.
+  pub name: String,
+  /// Symbol category.
+  pub kind: ResolvedSymbolKind,
+  /// Zero-based declaration line.
+  pub line: u32,
+  /// Zero-based UTF-16 declaration start.
+  pub start: u32,
+  /// Zero-based UTF-16 declaration end.
+  pub end: u32,
+}
+
+/// One source occurrence together with the lexical binding it refers to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedOccurrence {
+  /// Original lexical occurrence.
+  pub occurrence: IdentifierOccurrence,
+  /// Resolved binding, or None for external/unknown identifiers.
+  pub symbol: Option<ResolvedSymbol>,
+  /// Whether this occurrence declares or writes the binding.
+  pub is_declaration: bool,
+}
+
+#[derive(Debug, Clone)]
+struct LexicalScope {
+  parent: Option<usize>,
+  start: usize,
+  end: usize,
+  depth: usize,
+  /// Mirrors evaluator assignment behaviour inside style-rule bodies.
+  local_assign: bool,
+}
+
+#[derive(Debug, Clone)]
+enum BindingEventKind {
+  Variable {
+    name: String,
+    occurrence: usize,
+    global: bool,
+    guarded: bool,
+    force_local: bool,
+  },
+  Callable {
+    name: String,
+    occurrence: usize,
+    kind: ResolvedSymbolKind,
+  },
+}
+
+#[derive(Debug, Clone)]
+struct BindingEvent {
+  offset: usize,
+  scope: usize,
+  kind: BindingEventKind,
+}
+
+fn normalized_source(source: &str) -> &str {
+  source.strip_prefix('\u{feff}').unwrap_or(source)
+}
+
+fn occurrence_byte_offset(source: &str, occurrence: &IdentifierOccurrence) -> Option<usize> {
+  let source = normalized_source(source);
+  let mut line_start = 0usize;
+  for (line_number, raw_line) in source.split('\n').enumerate() {
+    if line_number == occurrence.line as usize {
+      let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+      return Some(line_start + utf16_column_to_byte_index(line, occurrence.start));
+    }
+    line_start = line_start.saturating_add(raw_line.len()).saturating_add(1);
+  }
+  None
+}
+
+fn statement_count(statements: &[Statement]) -> usize {
+  statements
+    .iter()
+    .map(|statement| {
+      1 + match statement {
+        Statement::Declaration { children, .. } => statement_count(children),
+        Statement::StyleRule { body, .. }
+        | Statement::AtRule { body, .. }
+        | Statement::MixinDecl(CallableDecl { body, .. })
+        | Statement::FunctionDecl(CallableDecl { body, .. })
+        | Statement::Each { body, .. }
+        | Statement::For { body, .. }
+        | Statement::While { body, .. }
+        | Statement::AtRoot { body, .. } => statement_count(body),
+        Statement::Include { content, .. } => {
+          content.as_deref().map(statement_count).unwrap_or_default()
+        }
+        Statement::If(chain) => {
+          chain.clauses.iter().map(|(_, body)| statement_count(body)).sum::<usize>()
+            + chain.else_body.as_deref().map(statement_count).unwrap_or_default()
+        }
+        _ => 0,
+      }
+    })
+    .sum()
+}
+
+fn add_body_scope(
+  statements: &[Statement],
+  statement_spans: &[vass_core::ast::input::AstNodeSpan],
+  cursor: usize,
+  parent: usize,
+  local_assign: bool,
+  scopes: &mut Vec<LexicalScope>,
+) -> Option<usize> {
+  let count = statement_count(statements);
+  if count == 0 || cursor.checked_add(count)? > statement_spans.len() {
+    return None;
+  }
+  let start = statement_spans.get(cursor)?.span.start.offset;
+  let end = statement_spans.get(cursor + count - 1)?.span.end.offset;
+  let depth = scopes.get(parent)?.depth.saturating_add(1);
+  let id = scopes.len();
+  scopes.push(LexicalScope {
+    parent: Some(parent),
+    start,
+    end,
+    depth,
+    local_assign,
+  });
+  Some(id)
+}
+
+fn occurrence_in_range(
+  occurrences: &[IdentifierOccurrence],
+  offsets: &[usize],
+  reserved: &HashSet<usize>,
+  name: &str,
+  start: usize,
+  end: usize,
+  declaration_only: bool,
+) -> Option<usize> {
+  occurrences
+    .iter()
+    .enumerate()
+    .filter(|(index, occurrence)| {
+      !reserved.contains(index)
+        && occurrence.name == name
+        && offsets.get(*index).is_some_and(|offset| *offset >= start && *offset < end)
+        && (!declaration_only || occurrence.is_declaration)
+    })
+    .min_by_key(|(index, _)| offsets[*index])
+    .map(|(index, _)| index)
+}
+
+fn add_parameter_event(
+  name: &str,
+  header_start: usize,
+  body_start: usize,
+  scope: usize,
+  occurrences: &[IdentifierOccurrence],
+  offsets: &[usize],
+  reserved: &mut HashSet<usize>,
+  events: &mut Vec<BindingEvent>,
+) {
+  let spelling = format!("${name}");
+  if let Some(index) = occurrence_in_range(
+    occurrences,
+    offsets,
+    reserved,
+    &spelling,
+    header_start,
+    body_start,
+    false,
+  ) {
+    reserved.insert(index);
+    events.push(BindingEvent {
+      offset: body_start,
+      scope,
+      kind: BindingEventKind::Variable {
+        name: spelling,
+        occurrence: index,
+        global: false,
+        guarded: false,
+        force_local: true,
+      },
+    });
+  }
+}
+
+fn add_variable_declaration_event(
+  name: &str,
+  global: bool,
+  guarded: bool,
+  span: &vass_core::ast::input::AstNodeSpan,
+  scope: usize,
+  occurrences: &[IdentifierOccurrence],
+  offsets: &[usize],
+  reserved: &mut HashSet<usize>,
+  events: &mut Vec<BindingEvent>,
+) {
+  let spelling = format!("${name}");
+  if let Some(index) = occurrence_in_range(
+    occurrences,
+    offsets,
+    reserved,
+    &spelling,
+    span.span.start.offset,
+    span.span.end.offset.saturating_add(1),
+    true,
+  ) {
+    reserved.insert(index);
+    events.push(BindingEvent {
+      offset: span.span.end.offset,
+      scope,
+      kind: BindingEventKind::Variable {
+        name: spelling,
+        occurrence: index,
+        global,
+        guarded,
+        force_local: false,
+      },
+    });
+  }
+}
+
+fn add_callable_declaration_event(
+  declaration: &CallableDecl,
+  kind: ResolvedSymbolKind,
+  span: &vass_core::ast::input::AstNodeSpan,
+  body_start: usize,
+  occurrences: &[IdentifierOccurrence],
+  offsets: &[usize],
+  reserved: &mut HashSet<usize>,
+  events: &mut Vec<BindingEvent>,
+) {
+  if let Some(index) = occurrence_in_range(
+    occurrences,
+    offsets,
+    reserved,
+    &declaration.name,
+    span.span.start.offset,
+    body_start,
+    true,
+  ) {
+    reserved.insert(index);
+    events.push(BindingEvent {
+      offset: body_start,
+      scope: 0,
+      kind: BindingEventKind::Callable {
+        name: declaration.name.clone(),
+        occurrence: index,
+        kind,
+      },
+    });
+  }
+}
+
+fn walk_statement_tree(
+  statements: &[Statement],
+  parent_scope: usize,
+  statement_spans: &[vass_core::ast::input::AstNodeSpan],
+  cursor: &mut usize,
+  occurrences: &[IdentifierOccurrence],
+  offsets: &[usize],
+  reserved: &mut HashSet<usize>,
+  events: &mut Vec<BindingEvent>,
+  scopes: &mut Vec<LexicalScope>,
+) {
+  for statement in statements {
+    let Some(span) = statement_spans.get(*cursor).cloned() else {
+      return;
+    };
+    *cursor += 1;
+
+    match statement {
+      Statement::VariableDecl { name, guarded, global, .. } => add_variable_declaration_event(
+        name, *global, *guarded, &span, parent_scope, occurrences, offsets, reserved, events,
+      ),
+      Statement::Declaration { children, .. } => walk_statement_tree(
+        children, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+      ),
+      Statement::StyleRule { body, .. } => {
+        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, true, scopes) {
+          walk_statement_tree(body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes);
+        }
+      }
+      Statement::AtRule { body, .. } => {
+        let inherited = scopes[parent_scope].local_assign;
+        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+          walk_statement_tree(body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes);
+        }
+      }
+      Statement::MixinDecl(declaration) => {
+        if let Some(scope) = add_body_scope(
+          &declaration.body, statement_spans, *cursor, parent_scope, true, scopes,
+        ) {
+          add_callable_declaration_event(
+            declaration, ResolvedSymbolKind::Mixin, &span, scopes[scope].start,
+            occurrences, offsets, reserved, events,
+          );
+          for parameter in &declaration.params {
+            add_parameter_event(
+              &parameter.name, span.span.start.offset, scopes[scope].start, scope,
+              occurrences, offsets, reserved, events,
+            );
+          }
+          walk_statement_tree(
+            &declaration.body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+      }
+      Statement::FunctionDecl(declaration) => {
+        if let Some(scope) = add_body_scope(
+          &declaration.body, statement_spans, *cursor, parent_scope, false, scopes,
+        ) {
+          add_callable_declaration_event(
+            declaration, ResolvedSymbolKind::Function, &span, scopes[scope].start,
+            occurrences, offsets, reserved, events,
+          );
+          for parameter in &declaration.params {
+            add_parameter_event(
+              &parameter.name, span.span.start.offset, scopes[scope].start, scope,
+              occurrences, offsets, reserved, events,
+            );
+          }
+          walk_statement_tree(
+            &declaration.body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+      }
+      Statement::Include { content, using, .. } => {
+        if let Some(body) = content {
+          let inherited = scopes[parent_scope].local_assign;
+          if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+            for parameter in using {
+              add_parameter_event(
+                &parameter.name, span.span.start.offset, scopes[scope].start, scope,
+                occurrences, offsets, reserved, events,
+              );
+            }
+            walk_statement_tree(
+              body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+            );
+          }
+        }
+      }
+      Statement::If(chain) => {
+        for (_, body) in &chain.clauses {
+          walk_statement_tree(
+            body, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+        if let Some(body) = &chain.else_body {
+          walk_statement_tree(
+            body, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+      }
+      Statement::Each { vars, body, .. } => {
+        let inherited = scopes[parent_scope].local_assign;
+        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+          for name in vars {
+            add_parameter_event(
+              name, span.span.start.offset, scopes[scope].start, scope,
+              occurrences, offsets, reserved, events,
+            );
+          }
+          walk_statement_tree(
+            body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+      }
+      Statement::For { var, body, .. } => {
+        let inherited = scopes[parent_scope].local_assign;
+        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+          add_parameter_event(
+            var, span.span.start.offset, scopes[scope].start, scope,
+            occurrences, offsets, reserved, events,
+          );
+          walk_statement_tree(
+            body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+      }
+      // @if and @while share the surrounding evaluator scope.
+      Statement::While { body, .. } => walk_statement_tree(
+        body, parent_scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+      ),
+      Statement::AtRoot { body, .. } => {
+        let inherited = scopes[parent_scope].local_assign;
+        if let Some(scope) = add_body_scope(body, statement_spans, *cursor, parent_scope, inherited, scopes) {
+          walk_statement_tree(
+            body, scope, statement_spans, cursor, occurrences, offsets, reserved, events, scopes,
+          );
+        }
+      }
+      _ => {}
+    }
+  }
+}
+
+fn scope_at(scopes: &[LexicalScope], offset: usize) -> usize {
+  scopes
+    .iter()
+    .enumerate()
+    .filter(|(_, scope)| offset >= scope.start && offset < scope.end)
+    .max_by_key(|(_, scope)| scope.depth)
+    .map(|(index, _)| index)
+    .unwrap_or(0)
+}
+
+fn nearest_variable_binding(
+  scopes: &[LexicalScope],
+  bindings: &[HashMap<String, ResolvedSymbol>],
+  mut scope: usize,
+  name: &str,
+  include_root: bool,
+) -> Option<(usize, ResolvedSymbol)> {
+  loop {
+    if (include_root || scope != 0)
+      && let Some(symbol) = bindings.get(scope).and_then(|items| items.get(name))
+    {
+      return Some((scope, symbol.clone()));
+    }
+    let Some(parent) = scopes.get(scope).and_then(|entry| entry.parent) else {
+      break;
+    };
+    scope = parent;
+  }
+  None
+}
+
+fn make_resolved_symbol(
+  next_id: &mut u32,
+  kind: ResolvedSymbolKind,
+  name: String,
+  occurrence: &IdentifierOccurrence,
+) -> ResolvedSymbol {
+  let symbol = ResolvedSymbol {
+    id: *next_id,
+    name,
+    kind,
+    line: occurrence.line,
+    start: occurrence.start,
+    end: occurrence.end,
+  };
+  *next_id = next_id.saturating_add(1);
+  symbol
+}
+
+fn is_mixin_call(source: &str, occurrence: &IdentifierOccurrence) -> bool {
+  let Some(line) = line_text_at(source, occurrence.line) else {
+    return false;
+  };
+  let start = utf16_column_to_byte_index(line, occurrence.start);
+  line[..start].trim_end().ends_with("@include")
+}
+
+/// Resolve variable, function and mixin occurrences using the parser's AST
+/// statement spans and the evaluator's lexical assignment rules.
+///
+/// This index resolves symbols within one document. Import-aware cross-file
+/// linking is handled by the workspace module index.
+pub fn resolve_occurrences(source: &str, syntax: Syntax) -> Vec<ResolvedOccurrence> {
+  let occurrences = collect_occurrences(source);
+  let normalized = normalized_source(source);
+  let offsets: Vec<usize> = occurrences
+    .iter()
+    .map(|occurrence| occurrence_byte_offset(normalized, occurrence).unwrap_or(usize::MAX))
+    .collect();
+  let mut resolved = vec![None; occurrences.len()];
+  let mut reserved = HashSet::new();
+  let mut scopes = vec![LexicalScope {
+    parent: None,
+    start: 0,
+    end: normalized.len(),
+    depth: 0,
+    local_assign: false,
+  }];
+  let parsed = match parse_with_spans(normalized, syntax) {
+    Ok(parsed) => parsed,
+    Err(_) => {
+      return occurrences.into_iter().map(|occurrence| ResolvedOccurrence {
+        is_declaration: occurrence.is_declaration,
+        occurrence,
+        symbol: None,
+      }).collect();
+    }
+  };
+  let statement_spans: Vec<_> = parsed.node_spans
+    .into_iter()
+    .filter(|entry| entry.kind == AstNodeKind::Statement)
+    .collect();
+  let mut events = Vec::new();
+  let mut cursor = 0usize;
+  walk_statement_tree(
+    &parsed.stylesheet.body, 0, &statement_spans, &mut cursor,
+    &occurrences, &offsets, &mut reserved, &mut events, &mut scopes,
+  );
+
+  // Binding events at an offset run before references beginning at that offset.
+  let mut actions: Vec<(usize, u8, usize)> = Vec::new();
+  for (event_index, event) in events.iter().enumerate() {
+    actions.push((event.offset, 0, event_index));
+  }
+  for (occurrence_index, offset) in offsets.iter().enumerate() {
+    if !reserved.contains(&occurrence_index) && *offset != usize::MAX {
+      actions.push((*offset, 1, occurrence_index));
+    }
+  }
+  actions.sort_by_key(|action| (action.0, action.1));
+
+  let mut variable_bindings: Vec<HashMap<String, ResolvedSymbol>> =
+    (0..scopes.len()).map(|_| HashMap::new()).collect();
+  let mut mixin_bindings: HashMap<String, ResolvedSymbol> = HashMap::new();
+  let mut function_bindings: HashMap<String, ResolvedSymbol> = HashMap::new();
+  let mut next_symbol_id = 1u32;
+
+  for (_, action_kind, index) in actions {
+    if action_kind == 0 {
+      let event = &events[index];
+      match &event.kind {
+        BindingEventKind::Variable {
+          name, occurrence, global, guarded, force_local,
+        } => {
+          let existing = nearest_variable_binding(
+            &scopes, &variable_bindings, event.scope, name, true,
+          );
+          let target = if *force_local {
+            Some((event.scope, variable_bindings[event.scope].get(name).cloned()))
+          } else if *guarded && existing.is_some() {
+            existing.as_ref().map(|(scope, symbol)| (*scope, Some(symbol.clone())))
+          } else if *global {
+            Some((0, variable_bindings[0].get(name).cloned()))
+          } else if scopes[event.scope].local_assign {
+            nearest_variable_binding(
+              &scopes, &variable_bindings, event.scope, name, false,
+            )
+            .map(|(scope, symbol)| (scope, Some(symbol)))
+            .or_else(|| Some((event.scope, variable_bindings[event.scope].get(name).cloned())))
+          } else {
+            existing.clone()
+              .map(|(scope, symbol)| (scope, Some(symbol)))
+              .or_else(|| Some((event.scope, variable_bindings[event.scope].get(name).cloned())))
+          };
+
+          if let Some((target_scope, previous)) = target {
+            let symbol = if *guarded && existing.is_some() {
+              previous.expect("guarded binding must retain the visible definition")
+            } else if let Some(previous) = previous {
+              previous
+            } else {
+              make_resolved_symbol(
+                &mut next_symbol_id,
+                ResolvedSymbolKind::Variable,
+                name.clone(),
+                &occurrences[*occurrence],
+              )
+            };
+            if !(*guarded && existing.is_some()) {
+              variable_bindings[target_scope].insert(name.clone(), symbol.clone());
+            }
+            resolved[*occurrence] = Some(symbol);
+          }
+        }
+        BindingEventKind::Callable { name, occurrence, kind } => {
+          let symbol = make_resolved_symbol(
+            &mut next_symbol_id, *kind, name.clone(), &occurrences[*occurrence],
+          );
+          match kind {
+            ResolvedSymbolKind::Mixin => { mixin_bindings.insert(name.clone(), symbol.clone()); }
+            ResolvedSymbolKind::Function => { function_bindings.insert(name.clone(), symbol.clone()); }
+            ResolvedSymbolKind::Variable => {}
+          }
+          resolved[*occurrence] = Some(symbol);
+        }
+      }
+    } else {
+      let occurrence = &occurrences[index];
+      let scope = scope_at(&scopes, offsets[index]);
+      let symbol = match occurrence.kind {
+        IdentifierKind::Variable => nearest_variable_binding(
+          &scopes, &variable_bindings, scope, &occurrence.name, true,
+        ).map(|(_, symbol)| symbol),
+        IdentifierKind::Callable => {
+          if is_mixin_call(normalized, occurrence) {
+            mixin_bindings.get(&occurrence.name).cloned()
+          } else {
+            function_bindings.get(&occurrence.name).cloned()
+          }
+        }
+      };
+      resolved[index] = symbol;
+    }
+  }
+
+  occurrences.into_iter().enumerate().map(|(index, occurrence)| {
+    ResolvedOccurrence {
+      is_declaration: occurrence.is_declaration || reserved.contains(&index),
+      occurrence,
+      symbol: resolved[index].clone(),
+    }
+  }).collect()
 }
 
 /// Collect semantic tokens for both braced VCSS and indented VASS syntax.
