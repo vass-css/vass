@@ -1212,7 +1212,16 @@ fn is_mixin_call(source: &str, occurrence: &IdentifierOccurrence) -> bool {
     return false;
   };
   let start = utf16_column_to_byte_index(line, occurrence.start);
-  line[..start].trim_end().ends_with("@include")
+  let before = line[..start].trim_end();
+  before.ends_with("@include")
+    || before
+      .rsplit_once("@include")
+      .is_some_and(|(_, trailing)| trailing.trim().ends_with('.'))
+}
+
+/// Whether a callable occurrence is written as an @include target.
+pub fn is_mixin_occurrence(source: &str, occurrence: &IdentifierOccurrence) -> bool {
+  occurrence.kind == IdentifierKind::Callable && is_mixin_call(source, occurrence)
 }
 
 /// Resolve variable, function and mixin occurrences using the parser's AST
