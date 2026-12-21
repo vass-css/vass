@@ -60,11 +60,7 @@ pub fn format_source(source: &str, braces: bool) -> String {
 ///
 /// This function is additive; existing callers of `format_source` retain
 /// their original two-space output.
-pub fn format_source_with_options(
-  source: &str,
-  braces: bool,
-  options: FormatOptions,
-) -> String {
+pub fn format_source_with_options(source: &str, braces: bool, options: FormatOptions) -> String {
   let indentation_unit = options.indentation_unit();
   if braces {
     format_braces(source, &indentation_unit)
