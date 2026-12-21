@@ -934,25 +934,19 @@ fn walk_statement_tree(
         guarded,
         global,
         ..
-      } => add_variable_declaration_event(
-        name,
-        *global,
-        *guarded,
-        &span,
-        parent_scope,
-        context,
-      ),
-      Statement::Declaration { children, .. } => walk_statement_tree(
-        children,
-        parent_scope,
-        statement_spans,
-        cursor,
-        context,
-      ),
+      } => add_variable_declaration_event(name, *global, *guarded, &span, parent_scope, context),
+      Statement::Declaration { children, .. } => {
+        walk_statement_tree(children, parent_scope, statement_spans, cursor, context)
+      }
       Statement::StyleRule { body, .. } => {
-        if let Some(scope) =
-          add_body_scope(body, statement_spans, *cursor, parent_scope, true, context.scopes)
-        {
+        if let Some(scope) = add_body_scope(
+          body,
+          statement_spans,
+          *cursor,
+          parent_scope,
+          true,
+          context.scopes,
+        ) {
           walk_statement_tree(body, scope, statement_spans, cursor, context);
         }
       }
