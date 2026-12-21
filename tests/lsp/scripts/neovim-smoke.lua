@@ -81,10 +81,18 @@ local ok, err = pcall(function()
   })
   assert_true(type(symbols) == "table" and #symbols > 0, "documentSymbol returned no symbols")
 
-  local property_items = request(bufnr, "textDocument/completion", {
-    textDocument = text_document,
-    position = { line = 2, character = 5 },
-  })
+  local function completion_items(position)
+    local result = request(bufnr, "textDocument/completion", {
+      textDocument = text_document,
+      position = position,
+    })
+    if type(result) == "table" and type(result.items) == "table" then
+      return result.items
+    end
+    return result
+  end
+
+  local property_items = completion_items({ line = 2, character = 5 })
   assert_true(type(property_items) == "table", "property completion returned no item list")
   local has_background = false
   local has_background_color = false
@@ -101,18 +109,12 @@ local ok, err = pcall(function()
     "CSS property completion did not offer background-color in a declaration"
   )
 
-  local value_items = request(bufnr, "textDocument/completion", {
-    textDocument = text_document,
-    position = { line = 3, character = 11 },
-  })
+  local value_items = completion_items({ line = 3, character = 11 })
   for _, item in ipairs(value_items or {}) do
     assert_true(item.kind ~= 10, "CSS property completion leaked into a property value")
   end
 
-  local selector_items = request(bufnr, "textDocument/completion", {
-    textDocument = text_document,
-    position = { line = 4, character = 5 },
-  })
+  local selector_items = completion_items({ line = 4, character = 5 })
   for _, item in ipairs(selector_items or {}) do
     assert_true(item.kind ~= 10, "CSS property completion leaked into a nested selector")
   end
