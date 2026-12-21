@@ -517,15 +517,61 @@ impl Server {
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
         let requested_name = params["newName"].as_str().unwrap_or("").trim();
-        let Some(document) = self.documents.get(uri) else { return Ok(Value::Null); };
-        let syntax = if Self::doc_syntax_is_indented(uri) { Syntax::Indented } else { Syntax::Braces };
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let syntax = if Self::doc_syntax_is_indented(uri) {
+          Syntax::Indented
+        } else {
+          Syntax::Braces
+        };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
         let Some(target) = occurrences.iter().find(|item| {
-          item.occurrence.line == line && character >= item.occurrence.start
-            && character < item.occurrence.end && item.symbol.is_some()
-        }) else { return Ok(Value::Null); };
+          item.occurrence.line == line
+            && character >= item.occurrence.start
+            && character < item.occurrence.end
+            && item.symbol.is_some()
+        }) else {
+          return Ok(Value::Null);
+        };
         let symbol = target.symbol.as_ref().unwrap();
-        let bare_name = requested_name.strip_prefix('      "textDocument/signatureHelp" => {
+        let bare_name = requested_name.strip_prefix('$').unwrap_or(requested_name);
+        if bare_name.is_empty()
+          || !bare_name
+            .chars()
+            .all(|scalar| scalar.is_alphanumeric() || scalar == '-' || scalar == '_')
+        {
+          return Ok(Value::Null);
+        }
+        let replacement = if symbol.kind == analysis::ResolvedSymbolKind::Variable {
+          format!("{}{}", "$", bare_name)
+        } else {
+          bare_name.to_string()
+        };
+        let mut edits: Vec<Value> = occurrences
+          .iter()
+          .filter(|item| item.symbol.as_ref().is_some_and(|resolved| resolved.id == symbol.id))
+          .map(|item| json!({
+            "range": lsp_range(
+              item.occurrence.line,
+              item.occurrence.start,
+              item.occurrence.line,
+              item.occurrence.end,
+            ),
+            "newText": replacement,
+          }))
+          .collect();
+        edits.sort_by_key(|edit| (
+          std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
+          std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
+        ));
+        let mut changes = serde_json::Map::new();
+        if !edits.is_empty() {
+          changes.insert(uri.to_string(), Value::Array(edits));
+        }
+        Ok(json!({ "changes": changes }))
+      }
+      "textDocument/signatureHelp" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
