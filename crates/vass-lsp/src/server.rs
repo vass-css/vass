@@ -2,8 +2,9 @@
 //! handlers. Transport-agnostic — I/O is passed in as reader/writer.
 
 use std::collections::HashMap;
+use std::fs;
 use std::io::{BufRead, BufWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use vass_core::ast::input::Syntax;
@@ -317,6 +318,60 @@ pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
   Some(PathBuf::from(decoded))
 }
 
+/// Convert a native path into a percent-encoded file URI.
+fn path_to_uri(path: &Path) -> String {
+  let mut raw = path.to_string_lossy().replace('\\', "/");
+  if !raw.starts_with('/') {
+    raw.insert(0, '/');
+  }
+  let mut encoded = String::with_capacity(raw.len());
+  for byte in raw.bytes() {
+    if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b':' | b'-' | b'_' | b'.' | b'~') {
+      encoded.push(byte as char);
+    } else {
+      use std::fmt::Write as _;
+      let _ = write!(encoded, "%{byte:02X}");
+    }
+  }
+  format!("file://{encoded}")
+}
+
+fn is_workspace_source(path: &Path) -> bool {
+  matches!(
+    path.extension().and_then(|extension| extension.to_str()).map(str::to_ascii_lowercase).as_deref(),
+    Some("vcss" | "vass")
+  )
+}
+
+fn collect_workspace_files(root: &Path, output: &mut HashMap<String, String>) {
+  let Ok(entries) = fs::read_dir(root) else {
+    return;
+  };
+  for entry in entries.flatten() {
+    let path = entry.path();
+    let Ok(file_type) = entry.file_type() else {
+      continue;
+    };
+    if file_type.is_dir() {
+      let excluded = path.file_name().and_then(|name| name.to_str()).is_some_and(|name| {
+        matches!(
+          name,
+          ".git" | "node_modules" | "target" | "dist" | "build" | "coverage"
+            | ".vscode-test" | ".turbo" | ".next"
+        )
+      });
+      if !excluded {
+        collect_workspace_files(&path, output);
+      }
+    } else if file_type.is_file() && is_workspace_source(&path) {
+      if let Ok(source) = fs::read_to_string(&path) {
+        let uri = path.canonicalize().unwrap_or(path);
+        output.insert(path_to_uri(&uri), source);
+      }
+    }
+  }
+}
+
 /// Percent-decode a URI path component (UTF-8, lossy on bad escapes)
 fn percent_decode(s: &str) -> String {
   let b = s.as_bytes();
@@ -345,6 +400,9 @@ struct Document {
 /// The VASS language server.
 pub struct Server {
   documents: HashMap<String, Document>,
+  workspace_roots: Vec<PathBuf>,
+  workspace_files: HashMap<String, String>,
+  workspace_indexed: bool,
   initialized: bool,
   shutdown_requested: bool,
 }
@@ -360,6 +418,9 @@ impl Server {
   pub fn new() -> Self {
     Self {
       documents: HashMap::new(),
+      workspace_roots: Vec::new(),
+      workspace_files: HashMap::new(),
+      workspace_indexed: false,
       initialized: false,
       shutdown_requested: false,
     }
@@ -440,7 +501,7 @@ impl Server {
 
   fn handle_request(&mut self, method: &str, params: &Value) -> Result<Value, (i64, String)> {
     match method {
-      "initialize" => Ok(self.initialize()),
+      "initialize" => Ok(self.initialize(params)),
       "shutdown" => Ok(Value::Null),
       "textDocument/completion" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
@@ -696,42 +757,8 @@ impl Server {
         Ok(Value::Array(selections))
       }
       "workspace/symbol" => {
-        let query = params["query"].as_str().unwrap_or("").to_lowercase();
-        let mut symbols = Vec::new();
-        for (document_uri, document) in &self.documents {
-          let index = analysis::analyze(&document.text);
-          for symbol in index.symbols {
-            if !symbol.name.to_lowercase().contains(&query) {
-              continue;
-            }
-            let name = if symbol.kind == analysis::SymbolKind::Variable {
-              format!("{}{}", "$", symbol.name)
-            } else {
-              symbol.name.clone()
-            };
-            let kind = match symbol.kind {
-              analysis::SymbolKind::Variable => 13,
-              analysis::SymbolKind::Mixin => 6,
-              analysis::SymbolKind::Function => 12,
-              _ => continue,
-            };
-            let start = if symbol.kind == analysis::SymbolKind::Variable {
-              symbol.col.saturating_sub(1)
-            } else {
-              symbol.col
-            };
-            let end = start + name.encode_utf16().count() as u32;
-            symbols.push(json!({
-              "name": name,
-              "kind": kind,
-              "location": {
-                "uri": document_uri,
-                "range": lsp_range(symbol.line, start, symbol.line, end)
-              }
-            }));
-          }
-        }
-        Ok(Value::Array(symbols))
+        let query = params["query"].as_str().unwrap_or("");
+        Ok(self.workspace_symbols(query))
       }
       "textDocument/semanticTokens/full" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
@@ -821,7 +848,30 @@ impl Server {
     Value::Array(actions)
   }
 
-  fn initialize(&mut self) -> Value {
+  fn initialize(&mut self, params: &Value) -> Value {
+    self.workspace_roots.clear();
+    if let Some(folders) = params["workspaceFolders"].as_array() {
+      for folder in folders {
+        if let Some(uri) = folder["uri"].as_str()
+          && let Some(path) = uri_to_path(uri)
+        {
+          self.add_workspace_root(path);
+        }
+      }
+    }
+    if self.workspace_roots.is_empty()
+      && let Some(uri) = params["rootUri"].as_str()
+      && let Some(path) = uri_to_path(uri)
+    {
+      self.add_workspace_root(path);
+    }
+    if self.workspace_roots.is_empty()
+      && let Some(path) = params["rootPath"].as_str()
+    {
+      self.add_workspace_root(PathBuf::from(path));
+    }
+    self.workspace_indexed = false;
+    self.workspace_files.clear();
     self.initialized = true;
     json!({
         "capabilities": {
@@ -868,6 +918,78 @@ impl Server {
 
   fn doc_syntax_is_indented(uri: &str) -> bool {
     uri.ends_with(".vass")
+  }
+
+  fn add_workspace_root(&mut self, path: PathBuf) {
+    let normalized = fs::canonicalize(&path).unwrap_or(path);
+    if !self.workspace_roots.contains(&normalized) {
+      self.workspace_roots.push(normalized);
+    }
+  }
+
+  fn ensure_workspace_index(&mut self) {
+    if self.workspace_indexed {
+      return;
+    }
+    self.workspace_files.clear();
+    for root in &self.workspace_roots {
+      collect_workspace_files(root, &mut self.workspace_files);
+    }
+    self.workspace_indexed = true;
+  }
+
+  fn workspace_documents(&mut self) -> HashMap<String, String> {
+    self.ensure_workspace_index();
+    let mut documents = self.workspace_files.clone();
+    for (uri, document) in &self.documents {
+      documents.insert(uri.clone(), document.text.clone());
+    }
+    documents
+  }
+
+  fn workspace_symbols(&mut self, query: &str) -> Value {
+    let query = query.to_lowercase();
+    let documents = self.workspace_documents();
+    let mut uris: Vec<String> = documents.keys().cloned().collect();
+    uris.sort();
+    let mut symbols = Vec::new();
+    for document_uri in uris {
+      let Some(source) = documents.get(&document_uri) else {
+        continue;
+      };
+      let index = analysis::analyze(source);
+      for symbol in index.symbols {
+        let name = if symbol.kind == analysis::SymbolKind::Variable {
+          format!("{}{}", "$", symbol.name)
+        } else {
+          symbol.name.clone()
+        };
+        if !name.to_lowercase().contains(&query) {
+          continue;
+        }
+        let kind = match symbol.kind {
+          analysis::SymbolKind::Variable => 13,
+          analysis::SymbolKind::Mixin => 6,
+          analysis::SymbolKind::Function => 12,
+          _ => continue,
+        };
+        let start = if symbol.kind == analysis::SymbolKind::Variable {
+          symbol.col.saturating_sub(1)
+        } else {
+          symbol.col
+        };
+        let end = start + name.encode_utf16().count() as u32;
+        symbols.push(json!({
+          "name": name,
+          "kind": kind,
+          "location": {
+            "uri": document_uri,
+            "range": lsp_range(symbol.line, start, symbol.line, end)
+          }
+        }));
+      }
+    }
+    Value::Array(symbols)
   }
 
   fn compute_diagnostics(&self, uri: &str) -> Vec<Value> {
