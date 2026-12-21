@@ -190,7 +190,7 @@ suite("VASS VS Code Runtime E2E", () => {
     });
     const vass = await vscode.workspace.openTextDocument({
       language: "vass",
-      content: ".card\n  color:red\n",
+      content: ".card\n  color: red\n",
     });
     await vscode.window.showTextDocument(vcss);
 
