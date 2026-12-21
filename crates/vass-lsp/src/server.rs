@@ -338,7 +338,11 @@ fn path_to_uri(path: &Path) -> String {
 
 fn is_workspace_source(path: &Path) -> bool {
   matches!(
-    path.extension().and_then(|extension| extension.to_str()).map(str::to_ascii_lowercase).as_deref(),
+    path
+      .extension()
+      .and_then(|extension| extension.to_str())
+      .map(str::to_ascii_lowercase)
+      .as_deref(),
     Some("vcss" | "vass")
   )
 }
@@ -353,13 +357,23 @@ fn collect_workspace_files(root: &Path, output: &mut HashMap<String, String>) {
       continue;
     };
     if file_type.is_dir() {
-      let excluded = path.file_name().and_then(|name| name.to_str()).is_some_and(|name| {
-        matches!(
-          name,
-          ".git" | "node_modules" | "target" | "dist" | "build" | "coverage"
-            | ".vscode-test" | ".turbo" | ".next"
-        )
-      });
+      let excluded = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+          matches!(
+            name,
+            ".git"
+              | "node_modules"
+              | "target"
+              | "dist"
+              | "build"
+              | "coverage"
+              | ".vscode-test"
+              | ".turbo"
+              | ".next"
+          )
+        });
       if !excluded {
         collect_workspace_files(&path, output);
       }
@@ -1163,7 +1177,11 @@ mod tests {
     fs::create_dir_all(&source_dir).unwrap();
     let vcss = source_dir.join("_tokens.vcss");
     let vass = source_dir.join("layout.vass");
-    fs::write(&vcss, "$workspaceTone: red;\n@mixin workspace-button() {}\n").unwrap();
+    fs::write(
+      &vcss,
+      "$workspaceTone: red;\n@mixin workspace-button() {}\n",
+    )
+    .unwrap();
     fs::write(&vass, "$layoutGap: 8px\n").unwrap();
 
     let ignored = workspace.path().join("target");
@@ -1177,7 +1195,10 @@ mod tests {
     let variables = variable_symbols.as_array().unwrap();
     assert_eq!(variables.len(), 1, "{variables:?}");
     assert_eq!(variables[0]["name"], "$workspaceTone");
-    assert_eq!(variables[0]["location"]["uri"], path_to_uri(&vcss.canonicalize().unwrap()));
+    assert_eq!(
+      variables[0]["location"]["uri"],
+      path_to_uri(&vcss.canonicalize().unwrap())
+    );
 
     let callable_symbols = server.workspace_symbols("workspace-button");
     assert_eq!(callable_symbols.as_array().unwrap().len(), 1);
@@ -1207,8 +1228,21 @@ mod tests {
       },
     );
 
-    assert!(server.workspace_symbols("unsavedOnly").as_array().unwrap().len() == 1);
-    assert!(server.workspace_symbols("diskOnly").as_array().unwrap().is_empty());
+    assert!(
+      server
+        .workspace_symbols("unsavedOnly")
+        .as_array()
+        .unwrap()
+        .len()
+        == 1
+    );
+    assert!(
+      server
+        .workspace_symbols("diskOnly")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
   }
 
   #[test]
