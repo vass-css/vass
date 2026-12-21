@@ -183,6 +183,44 @@ suite("VASS VS Code Runtime E2E", () => {
     assert.ok(Array.isArray(edits), "the formatter provider should return an edit array");
     assert.ok(edits.length > 0, "the formatter should correct deliberately unformatted input");
   });
+  test("honors editor tabSize and insertSpaces for both stylesheet syntaxes", async () => {
+    const vcss = await vscode.workspace.openTextDocument({
+      language: "vcss",
+      content: ".card {\ncolor:red;\n}\n",
+    });
+    const vass = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: ".card\n  color:red\n",
+    });
+    await vscode.window.showTextDocument(vcss);
+
+    const vcssSpaces = await vscode.commands.executeCommand(
+      "vscode.executeFormatDocumentProvider",
+      vcss.uri,
+      { tabSize: 4, insertSpaces: true },
+    );
+    const vcssTabs = await vscode.commands.executeCommand(
+      "vscode.executeFormatDocumentProvider",
+      vcss.uri,
+      { tabSize: 4, insertSpaces: false },
+    );
+    const vassSpaces = await vscode.commands.executeCommand(
+      "vscode.executeFormatDocumentProvider",
+      vass.uri,
+      { tabSize: 4, insertSpaces: true },
+    );
+    const vassTabs = await vscode.commands.executeCommand(
+      "vscode.executeFormatDocumentProvider",
+      vass.uri,
+      { tabSize: 4, insertSpaces: false },
+    );
+
+    assert.equal(vcssSpaces[0].newText, ".card {\n    color: red;\n}\n");
+    assert.equal(vcssTabs[0].newText, ".card {\n\tcolor: red;\n}\n");
+    assert.equal(vassSpaces[0].newText, ".card\n    color: red\n");
+    assert.equal(vassTabs[0].newText, ".card\n\tcolor: red\n");
+  });
+
   test("provides references and document highlights through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
       language: "vass",
