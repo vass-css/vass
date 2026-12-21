@@ -2269,7 +2269,8 @@ mod tests {
     let outside = symbol_at(10);
 
     assert_ne!(global.id, outer.id);
-    assert_ne!(outer.id, inner.id);
+    // Nested style-rule assignment updates the nearest non-global local binding.
+    assert_eq!(outer.id, inner.id);
     assert_eq!(outer.id, outer_use.id);
     assert_eq!(outer.id, outer_after_inner.id);
     assert_eq!(inner.id, inner_use.id);
