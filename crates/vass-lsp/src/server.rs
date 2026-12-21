@@ -1053,7 +1053,19 @@ impl Server {
           return Ok(Value::Null);
         };
         let braces = !uri.ends_with(".vass");
-        let formatted = format::format_source(&doc.text, braces);
+        let tab_size = params["options"]["tabSize"]
+          .as_u64()
+          .and_then(|value| usize::try_from(value).ok())
+          .unwrap_or(2);
+        let insert_spaces = params["options"]["insertSpaces"].as_bool().unwrap_or(true);
+        let formatted = format::format_source_with_options(
+          &doc.text,
+          braces,
+          format::FormatOptions {
+            tab_size,
+            insert_spaces,
+          },
+        );
         if formatted == doc.text {
           return Ok(Value::Null);
         }
@@ -1714,6 +1726,92 @@ mod tests {
     let resp6 = by_id(6);
     let edits = resp6["result"].as_array().unwrap();
     assert!(edits[0]["newText"].as_str().unwrap().contains(".a {"));
+  }
+
+  #[test]
+  fn formatting_respects_editor_tab_size_and_insert_spaces() {
+    let mut server = Server::new();
+    let vcss_uri = "file:///tmp/format-options.vcss";
+    let vass_uri = "file:///tmp/format-options.vass";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({})));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": vcss_uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": ".a {\ncolor: red;\n}\n"
+      }}),
+    ));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": vass_uri,
+        "languageId": "vass",
+        "version": 1,
+        "text": ".a\n  color: red\n"
+      }}),
+    ));
+
+    input.push_str(&request(
+      2,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vcss_uri },
+        "options": { "tabSize": 4, "insertSpaces": true }
+      }),
+    ));
+    input.push_str(&request(
+      3,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vass_uri },
+        "options": { "tabSize": 4, "insertSpaces": true }
+      }),
+    ));
+    input.push_str(&request(
+      4,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vcss_uri },
+        "options": { "tabSize": 4, "insertSpaces": false }
+      }),
+    ));
+    input.push_str(&request(
+      5,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vass_uri },
+        "options": { "tabSize": 4, "insertSpaces": false }
+      }),
+    ));
+    input.push_str(&request(
+      6,
+      "textDocument/formatting",
+      json!({ "textDocument": { "uri": vcss_uri } }),
+    ));
+    input.push_str(&request(7, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
+    let formatted = |id| by_id(id)["result"][0]["newText"].as_str().unwrap().to_string();
+
+    assert_eq!(formatted(2), ".a {\n    color: red;\n}\n");
+    assert_eq!(formatted(3), ".a\n    color: red\n");
+    assert_eq!(formatted(4), ".a {\n\tcolor: red;\n}\n");
+    assert_eq!(formatted(5), ".a\n\tcolor: red\n");
+    // Missing options retain the historic two-space default.
+    assert_eq!(formatted(6), ".a {\n  color: red;\n}\n");
   }
 
   #[test]
