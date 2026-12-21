@@ -510,14 +510,24 @@ fn namespace_at_occurrence(
   (start < end).then(|| before[start..end].to_string())
 }
 
+fn document_uses_indented_syntax(uri: &str, language_id: Option<&str>) -> bool {
+  match language_id {
+    Some("vass") => true,
+    Some("vcss") => false,
+    _ => uri.ends_with(".vass"),
+  }
+}
+
 fn resolve_workspace_occurrences(
   workspace_documents: &HashMap<String, String>,
+  language_ids: &HashMap<String, String>,
 ) -> Vec<WorkspaceOccurrence> {
   let mut resolved_by_uri: HashMap<String, Vec<analysis::ResolvedOccurrence>> = HashMap::new();
   let mut imports_by_uri: HashMap<String, Vec<WorkspaceImport>> = HashMap::new();
 
   for (uri, source) in workspace_documents {
-    let syntax = if Server::doc_syntax_is_indented(uri) {
+    let language_id = language_ids.get(uri).map(String::as_str);
+    let syntax = if document_uses_indented_syntax(uri, language_id) {
       Syntax::Indented
     } else {
       Syntax::Braces
@@ -645,6 +655,7 @@ fn workspace_occurrence_at(
 
 struct Document {
   text: String,
+  language_id: String,
   _version: Option<i64>,
 }
 
@@ -789,7 +800,8 @@ impl Server {
         if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
         }
-        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let language_ids = self.workspace_language_ids();
+let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -824,7 +836,8 @@ impl Server {
         if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
         }
-        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let language_ids = self.workspace_language_ids();
+let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -859,7 +872,8 @@ impl Server {
         if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
         }
-        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let language_ids = self.workspace_language_ids();
+let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -884,7 +898,8 @@ impl Server {
         if !workspace_documents.contains_key(uri) {
           return Ok(Value::Null);
         }
-        let occurrences = resolve_workspace_occurrences(&workspace_documents);
+        let language_ids = self.workspace_language_ids();
+let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
         let Some(target) =
           workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
         else {
@@ -1052,7 +1067,7 @@ impl Server {
         let Some(doc) = self.documents.get(uri) else {
           return Ok(Value::Null);
         };
-        let braces = !uri.ends_with(".vass");
+        let braces = !document_uses_indented_syntax(uri, Some(&doc.language_id));
         let tab_size = params["options"]["tabSize"]
           .as_u64()
           .and_then(|value| usize::try_from(value).ok())
@@ -1200,10 +1215,6 @@ impl Server {
     })
   }
 
-  fn doc_syntax_is_indented(uri: &str) -> bool {
-    uri.ends_with(".vass")
-  }
-
   fn add_workspace_root(&mut self, path: PathBuf) {
     let normalized = fs::canonicalize(&path).unwrap_or(path);
     if !self.workspace_roots.contains(&normalized) {
@@ -1229,6 +1240,13 @@ impl Server {
       documents.insert(uri.clone(), document.text.clone());
     }
     documents
+  }
+
+  fn workspace_language_ids(&self) -> HashMap<String, String> {
+    self.documents
+      .iter()
+      .map(|(uri, document)| (uri.clone(), document.language_id.clone()))
+      .collect()
   }
 
   fn workspace_symbols(&mut self, query: &str) -> Value {
@@ -1297,11 +1315,13 @@ impl Server {
     let td = &params["textDocument"];
     let uri = td["uri"].as_str().unwrap_or("").to_string();
     let text = td["text"].as_str().unwrap_or("").to_string();
+    let language_id = td["languageId"].as_str().unwrap_or("").to_string();
     let version = td["version"].as_i64();
     self.documents.insert(
       uri.clone(),
       Document {
         text,
+        language_id,
         _version: version,
       },
     );
@@ -1358,7 +1378,8 @@ impl Server {
     if !workspace_documents.contains_key(uri) {
       return Value::Null;
     }
-    let occurrences = resolve_workspace_occurrences(&workspace_documents);
+    let language_ids = self.workspace_language_ids();
+let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
     let Some(target) =
       workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
     else {
@@ -1613,6 +1634,7 @@ mod tests {
       uri,
       Document {
         text: "$unsavedOnly: blue;\n".to_string(),
+        language_id: "vcss".to_string(),
         _version: Some(2),
       },
     );
@@ -1731,8 +1753,8 @@ mod tests {
   #[test]
   fn formatting_respects_editor_tab_size_and_insert_spaces() {
     let mut server = Server::new();
-    let vcss_uri = "file:///tmp/format-options.vcss";
-    let vass_uri = "file:///tmp/format-options.vass";
+    let vcss_uri = "untitled:format-options-vcss";
+    let vass_uri = "untitled:format-options-vass";
     let mut input = String::new();
     input.push_str(&request(1, "initialize", json!({})));
     input.push_str(&notification("initialized", json!({})));
