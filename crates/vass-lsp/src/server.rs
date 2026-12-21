@@ -22,6 +22,23 @@ fn lsp_range(start_line: u32, start_character: u32, end_line: u32, end_character
   })
 }
 
+/// Resolve a cursor position to its lexical occurrence, including cursors at token end.
+fn resolved_occurrence_at<'a>(
+  source: &str,
+  line: u32,
+  character: u32,
+  occurrences: &'a [analysis::ResolvedOccurrence],
+) -> Option<&'a analysis::ResolvedOccurrence> {
+  let (name, start, end) = analysis::word_at(source, line, character)?;
+  occurrences.iter().find(|item| {
+    item.occurrence.line == line
+      && item.occurrence.name == name
+      && item.occurrence.start == start
+      && item.occurrence.end == end
+      && item.symbol.is_some()
+  })
+}
+
 /// Encode VASS semantic tokens using the LSP five-integer delta format.
 fn encode_semantic_tokens(source: &str) -> Vec<u32> {
   let mut tokens = analysis::semantic_tokens(source);
@@ -465,12 +482,7 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| {
-          item.occurrence.line == line
-            && character >= item.occurrence.start
-            && character < item.occurrence.end
-            && item.symbol.is_some()
-        }) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
           return Ok(Value::Array(Vec::new()));
         };
         let symbol = target.symbol.as_ref().unwrap();
@@ -500,12 +512,7 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| {
-          item.occurrence.line == line
-            && character >= item.occurrence.start
-            && character < item.occurrence.end
-            && item.symbol.is_some()
-        }) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
           return Ok(Value::Array(Vec::new()));
         };
         let symbol = target.symbol.as_ref().unwrap();
@@ -531,12 +538,7 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| {
-          item.occurrence.line == line
-            && character >= item.occurrence.start
-            && character < item.occurrence.end
-            && item.symbol.is_some()
-        }) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
           return Ok(Value::Null);
         };
         Ok(json!({
@@ -558,12 +560,7 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| {
-          item.occurrence.line == line
-            && character >= item.occurrence.start
-            && character < item.occurrence.end
-            && item.symbol.is_some()
-        }) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
           return Ok(Value::Null);
         };
         let symbol = target.symbol.as_ref().unwrap();
@@ -956,12 +953,7 @@ impl Server {
       Syntax::Braces
     };
     let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-    let Some(target) = occurrences.iter().find(|item| {
-      item.occurrence.line == line
-        && character >= item.occurrence.start
-        && character < item.occurrence.end
-        && item.symbol.is_some()
-    }) else {
+    let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
       return Value::Null;
     };
     let symbol = target.symbol.as_ref().unwrap();
