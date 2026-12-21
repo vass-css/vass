@@ -1012,22 +1012,25 @@ fn walk_statement_tree(
         }
       }
       Statement::MixinDecl(declaration) => {
-        if let Some(scope) = add_body_scope(
+        let scope = add_body_scope(
           &declaration.body,
           statement_spans,
           *cursor,
           parent_scope,
           true,
           context.scopes,
-        ) {
-          let body_start = context.scopes[scope].start;
-          add_callable_declaration_event(
-            declaration,
-            ResolvedSymbolKind::Mixin,
-            &span,
-            body_start,
-            context,
-          );
+        );
+        let body_start = scope
+          .map(|scope| context.scopes[scope].start)
+          .unwrap_or(span.span.end.offset);
+        add_callable_declaration_event(
+          declaration,
+          ResolvedSymbolKind::Mixin,
+          &span,
+          body_start,
+          context,
+        );
+        if let Some(scope) = scope {
           for parameter in &declaration.params {
             add_parameter_event(
               &parameter.name,
@@ -1041,22 +1044,25 @@ fn walk_statement_tree(
         }
       }
       Statement::FunctionDecl(declaration) => {
-        if let Some(scope) = add_body_scope(
+        let scope = add_body_scope(
           &declaration.body,
           statement_spans,
           *cursor,
           parent_scope,
           false,
           context.scopes,
-        ) {
-          let body_start = context.scopes[scope].start;
-          add_callable_declaration_event(
-            declaration,
-            ResolvedSymbolKind::Function,
-            &span,
-            body_start,
-            context,
-          );
+        );
+        let body_start = scope
+          .map(|scope| context.scopes[scope].start)
+          .unwrap_or(span.span.end.offset);
+        add_callable_declaration_event(
+          declaration,
+          ResolvedSymbolKind::Function,
+          &span,
+          body_start,
+          context,
+        );
+        if let Some(scope) = scope {
           for parameter in &declaration.params {
             add_parameter_event(
               &parameter.name,
@@ -2359,6 +2365,26 @@ mod tests {
       .find(|occurrence| occurrence.name == "calculate")
       .expect("nested function should be an identifier");
     assert!(!is_mixin_occurrence(nested, &function));
+  }
+
+  #[test]
+  fn resolves_empty_mixin_and_function_declarations() {
+    let source = "@mixin empty-button() {}\n@function identity($value) {}\n";
+    let occurrences = resolve_occurrences(source, Syntax::Braces);
+
+    let mixin = occurrences
+      .iter()
+      .find(|item| item.is_declaration && item.occurrence.name == "empty-button")
+      .and_then(|item| item.symbol.as_ref())
+      .expect("empty mixin declaration should still have a symbol");
+    assert_eq!(mixin.kind, ResolvedSymbolKind::Mixin);
+
+    let function = occurrences
+      .iter()
+      .find(|item| item.is_declaration && item.occurrence.name == "identity")
+      .and_then(|item| item.symbol.as_ref())
+      .expect("empty function declaration should still have a symbol");
+    assert_eq!(function.kind, ResolvedSymbolKind::Function);
   }
 
   #[test]
