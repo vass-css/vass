@@ -1461,12 +1461,8 @@ mod tests {
     assert_eq!(capabilities["workspaceSymbolProvider"], true);
 
     let references = by_id(2)["result"].as_array().unwrap().clone();
-    assert_eq!(references.len(), 3, "{references:?}");
-    assert!(
-      references
-        .iter()
-        .any(|location| location["uri"] == second_uri)
-    );
+    assert_eq!(references.len(), 2, "{references:?}");
+    assert!(references.iter().all(|location| location["uri"] == uri));
 
     let highlights = by_id(3)["result"].as_array().unwrap().clone();
     assert_eq!(highlights.len(), 2, "{highlights:?}");
@@ -1479,7 +1475,7 @@ mod tests {
 
     let changes = &by_id(5)["result"]["changes"];
     assert_eq!(changes[uri].as_array().unwrap().len(), 2);
-    assert_eq!(changes[second_uri].as_array().unwrap().len(), 1);
+    assert!(changes.get(second_uri).is_none(), "unrelated documents must not be renamed");
     assert!(
       changes[uri]
         .as_array()
@@ -2705,12 +2701,8 @@ mod tests {
     assert_eq!(capabilities["workspaceSymbolProvider"], true);
 
     let references = by_id(2)["result"].as_array().unwrap().clone();
-    assert_eq!(references.len(), 3, "{references:?}");
-    assert!(
-      references
-        .iter()
-        .any(|location| location["uri"] == second_uri)
-    );
+    assert_eq!(references.len(), 2, "{references:?}");
+    assert!(references.iter().all(|location| location["uri"] == uri));
 
     let highlights = by_id(3)["result"].as_array().unwrap().clone();
     assert_eq!(highlights.len(), 2, "{highlights:?}");
@@ -2723,7 +2715,7 @@ mod tests {
 
     let changes = &by_id(5)["result"]["changes"];
     assert_eq!(changes[uri].as_array().unwrap().len(), 2);
-    assert_eq!(changes[second_uri].as_array().unwrap().len(), 1);
+    assert!(changes.get(second_uri).is_none(), "unrelated documents must not be renamed");
     assert!(
       changes[uri]
         .as_array()
