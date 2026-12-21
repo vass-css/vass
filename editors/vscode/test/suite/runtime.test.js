@@ -105,6 +105,62 @@ suite("VASS VS Code Runtime E2E", () => {
     );
   });
 
+  test("offers CSS property completion only in declaration contexts for vcss and vass", async () => {
+    const vcss = await vscode.workspace.openTextDocument({
+      language: "vcss",
+      content: ".card {\n  bac\n  color: re\n  .ba\n}\n",
+    });
+    const vass = await vscode.workspace.openTextDocument({
+      language: "vass",
+      content: ".card\n  bac\n  color: re\n.ba\n",
+    });
+    await vscode.window.showTextDocument(vcss);
+
+    const completeAt = async (document, line, character) => {
+      const result = await vscode.commands.executeCommand(
+        "vscode.executeCompletionItemProvider",
+        document.uri,
+        new vscode.Position(line, character),
+      );
+      return Array.isArray(result) ? result : result?.items ?? [];
+    };
+    const isCssProperty = (item) => item.kind === vscode.CompletionItemKind.Property;
+    const labelOf = (item) => item.label?.label ?? item.label;
+
+    const vcssProperties = await completeAt(vcss, 1, 5);
+    assert.ok(
+      vcssProperties.some((item) => isCssProperty(item) && labelOf(item) === "background"),
+      "vcss declaration completion should include background",
+    );
+    assert.ok(
+      vcssProperties.some((item) => isCssProperty(item) && labelOf(item) === "background-color"),
+      "vcss declaration completion should include background-color",
+    );
+
+    const vassProperties = await completeAt(vass, 1, 5);
+    assert.ok(
+      vassProperties.some((item) => isCssProperty(item) && labelOf(item) === "background"),
+      "vass declaration completion should include background",
+    );
+    assert.ok(
+      vassProperties.some((item) => isCssProperty(item) && labelOf(item) === "background-color"),
+      "vass declaration completion should include background-color",
+    );
+
+    for (const [document, line, character, context] of [
+      [vcss, 2, 11, "vcss property-value context"],
+      [vcss, 3, 5, "vcss nested selector context"],
+      [vass, 2, 11, "vass property-value context"],
+      [vass, 3, 3, "vass top-level selector context"],
+    ]) {
+      const items = await completeAt(document, line, character);
+      assert.ok(
+        items.every((item) => !isCssProperty(item)),
+        context + " must not offer CSS property declarations",
+      );
+    }
+  });
+
   test("provides variable hover documentation through the language server", async () => {
     const document = await vscode.workspace.openTextDocument({
       language: "vcss",
