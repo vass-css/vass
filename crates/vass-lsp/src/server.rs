@@ -1387,7 +1387,10 @@ impl Server {
 
   fn path_is_in_workspace(&self, path: &Path) -> bool {
     self.workspace_roots.is_empty()
-      || self.workspace_roots.iter().any(|root| path.starts_with(root))
+      || self
+        .workspace_roots
+        .iter()
+        .any(|root| path.starts_with(root))
   }
 
   fn remove_workspace_file(&mut self, uri: &str) {
@@ -1395,9 +1398,9 @@ impl Server {
     if let Some(path) = uri_to_path(uri) {
       let normalized = path.canonicalize().unwrap_or(path);
       self.workspace_files.remove(&path_to_uri(&normalized));
-      self.workspace_files.retain(|cached_uri, _| {
-        uri_to_path(cached_uri).is_none_or(|cached| cached != normalized)
-      });
+      self
+        .workspace_files
+        .retain(|cached_uri, _| uri_to_path(cached_uri).is_none_or(|cached| cached != normalized));
     }
   }
 
@@ -1420,7 +1423,9 @@ impl Server {
     }
     match fs::read_to_string(&normalized) {
       Ok(source) => {
-        self.workspace_files.insert(path_to_uri(&normalized), source);
+        self
+          .workspace_files
+          .insert(path_to_uri(&normalized), source);
       }
       Err(_) => self.remove_workspace_file(uri),
     }
@@ -1836,7 +1841,11 @@ mod tests {
     let mut server = Server::new();
     server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
     assert_eq!(
-      server.workspace_symbols("initialOnly").as_array().unwrap().len(),
+      server
+        .workspace_symbols("initialOnly")
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
 
@@ -1854,7 +1863,11 @@ mod tests {
       )
       .unwrap();
     assert_eq!(
-      server.workspace_symbols("createdOnly").as_array().unwrap().len(),
+      server
+        .workspace_symbols("createdOnly")
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
 
@@ -1870,9 +1883,19 @@ mod tests {
         &mut output,
       )
       .unwrap();
-    assert!(server.workspace_symbols("createdOnly").as_array().unwrap().is_empty());
+    assert!(
+      server
+        .workspace_symbols("createdOnly")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
     assert_eq!(
-      server.workspace_symbols("changedOnly").as_array().unwrap().len(),
+      server
+        .workspace_symbols("changedOnly")
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
 
@@ -1904,9 +1927,19 @@ mod tests {
         &mut output,
       )
       .unwrap();
-    assert!(server.workspace_symbols("changedOnly").as_array().unwrap().is_empty());
+    assert!(
+      server
+        .workspace_symbols("changedOnly")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
     assert_eq!(
-      server.workspace_symbols("initialOnly").as_array().unwrap().len(),
+      server
+        .workspace_symbols("initialOnly")
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
     assert_ne!(initial_uri, renamed_uri);
@@ -1928,10 +1961,20 @@ mod tests {
       "workspaceFolders": [{ "uri": first_uri, "name": "first" }]
     }));
     assert_eq!(
-      server.workspace_symbols("firstWorkspace").as_array().unwrap().len(),
+      server
+        .workspace_symbols("firstWorkspace")
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
-    assert!(server.workspace_symbols("secondWorkspace").as_array().unwrap().is_empty());
+    assert!(
+      server
+        .workspace_symbols("secondWorkspace")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
 
     let mut output = Vec::new();
     server
@@ -1949,9 +1992,19 @@ mod tests {
       )
       .unwrap();
 
-    assert!(server.workspace_symbols("firstWorkspace").as_array().unwrap().is_empty());
+    assert!(
+      server
+        .workspace_symbols("firstWorkspace")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
     assert_eq!(
-      server.workspace_symbols("secondWorkspace").as_array().unwrap().len(),
+      server
+        .workspace_symbols("secondWorkspace")
+        .as_array()
+        .unwrap()
+        .len(),
       1
     );
   }
