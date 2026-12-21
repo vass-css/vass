@@ -1804,7 +1804,12 @@ mod tests {
         .cloned()
         .unwrap()
     };
-    let formatted = |id| by_id(id)["result"][0]["newText"].as_str().unwrap().to_string();
+    let formatted = |id| {
+      by_id(id)["result"][0]["newText"]
+        .as_str()
+        .unwrap()
+        .to_string()
+    };
 
     assert_eq!(formatted(2), ".a {\n    color: red;\n}\n");
     assert_eq!(formatted(3), ".a\n    color: red\n");
