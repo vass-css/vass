@@ -1489,9 +1489,13 @@ mod tests {
       .unwrap();
     let changes = rename["changes"].as_object().unwrap();
     assert_eq!(changes.len(), 2, "{changes:?}");
-    assert!(
-      changes.values().all(|edits| edits.as_array().unwrap().iter().all(|edit| edit["newText"] == "$brand"))
-    );
+    assert!(changes.values().all(|edits| {
+      edits
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|edit| edit["newText"] == "$brand")
+    }));
     assert_eq!(changes[&tokens_uri].as_array().unwrap().len(), 1);
     assert_eq!(changes[&main_uri].as_array().unwrap().len(), 1);
 
@@ -1523,7 +1527,13 @@ mod tests {
     let mut server = Server::new();
     server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
 
-    let position = main_source.lines().nth(2).unwrap().find("$sharedTone").unwrap() as u32 + 4;
+    let position = main_source
+      .lines()
+      .nth(2)
+      .unwrap()
+      .find("$sharedTone")
+      .unwrap() as u32
+      + 4;
     let definition = server
       .handle_request(
         "textDocument/definition",
