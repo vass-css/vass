@@ -1,17 +1,295 @@
 //! The LSP server: state, dispatch loop and all request/notification
 //! handlers. Transport-agnostic — I/O is passed in as reader/writer.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::fs;
 use std::io::{BufRead, BufWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
+use vass_core::ast::input::Syntax;
 
-use crate::analysis::{self, Index};
+use crate::analysis;
 use crate::completion;
 use crate::diag;
 use crate::format;
 use crate::rpc;
+
+/// Build a JSON-RPC LSP range using zero-based UTF-16 positions.
+fn lsp_range(start_line: u32, start_character: u32, end_line: u32, end_character: u32) -> Value {
+  json!({
+    "start": { "line": start_line, "character": start_character },
+    "end": { "line": end_line, "character": end_character }
+  })
+}
+
+/// Resolve a cursor position to its lexical occurrence, including cursors at token end.
+fn resolved_occurrence_at<'a>(
+  source: &str,
+  line: u32,
+  character: u32,
+  occurrences: &'a [analysis::ResolvedOccurrence],
+) -> Option<&'a analysis::ResolvedOccurrence> {
+  let (name, start, end) = analysis::word_at(source, line, character)?;
+  occurrences.iter().find(|item| {
+    item.occurrence.line == line
+      && item.occurrence.name == name
+      && item.occurrence.start == start
+      && item.occurrence.end == end
+      && item.symbol.is_some()
+  })
+}
+
+/// Encode VASS semantic tokens using the LSP five-integer delta format.
+fn encode_semantic_tokens(source: &str) -> Vec<u32> {
+  let mut tokens = analysis::semantic_tokens(source);
+  tokens.sort_by_key(|token| (token.line, token.start));
+
+  let mut data = Vec::with_capacity(tokens.len() * 5);
+  let mut previous_line = 0;
+  let mut previous_start = 0;
+
+  for token in tokens {
+    let delta_line = token.line.saturating_sub(previous_line);
+    let delta_start = if delta_line == 0 {
+      token.start.saturating_sub(previous_start)
+    } else {
+      token.start
+    };
+    data.extend_from_slice(&[
+      delta_line,
+      delta_start,
+      token.length,
+      token.token_type as u32,
+      token.modifiers,
+    ]);
+    previous_line = token.line;
+    previous_start = token.start;
+  }
+
+  data
+}
+
+/// Split a parameter list on commas that are not nested or quoted.
+fn split_top_level_parameters(parameters: &str) -> Vec<&str> {
+  let mut result = Vec::new();
+  let mut start = 0usize;
+  let mut parentheses = 0usize;
+  let mut brackets = 0usize;
+  let mut braces = 0usize;
+  let mut quote: Option<char> = None;
+  let mut escaped = false;
+
+  for (offset, scalar) in parameters.char_indices() {
+    if let Some(delimiter) = quote {
+      if escaped {
+        escaped = false;
+      } else if scalar == '\\' {
+        escaped = true;
+      } else if scalar == delimiter {
+        quote = None;
+      }
+      continue;
+    }
+
+    match scalar {
+      '"' | '\'' => quote = Some(scalar),
+      '(' => parentheses = parentheses.saturating_add(1),
+      ')' => parentheses = parentheses.saturating_sub(1),
+      '[' => brackets = brackets.saturating_add(1),
+      ']' => brackets = brackets.saturating_sub(1),
+      '{' => braces = braces.saturating_add(1),
+      '}' => braces = braces.saturating_sub(1),
+      ',' if parentheses == 0 && brackets == 0 && braces == 0 => {
+        result.push(parameters[start..offset].trim());
+        start = offset + scalar.len_utf8();
+      }
+      _ => {}
+    }
+  }
+
+  result.push(parameters[start..].trim());
+  result
+}
+
+/// Parse a function or mixin signature into LSP parameter objects.
+fn signature_parameters(signature: &str) -> Vec<Value> {
+  let Some(open) = signature.find('(') else {
+    return Vec::new();
+  };
+  let Some(close) = signature.rfind(')') else {
+    return Vec::new();
+  };
+  if close <= open + 1 {
+    return Vec::new();
+  }
+
+  split_top_level_parameters(&signature[open + 1..close])
+    .into_iter()
+    .filter(|parameter| !parameter.is_empty())
+    .map(|parameter| json!({ "label": parameter }))
+    .collect()
+}
+
+/// Count commas at the current call depth to identify the active parameter.
+fn active_parameter_count(text: &str) -> u32 {
+  let mut depth = 0i32;
+  let mut quote: Option<char> = None;
+  let mut escaped = false;
+  let mut commas = 0u32;
+
+  for scalar in text.chars() {
+    if let Some(delimiter) = quote {
+      if escaped {
+        escaped = false;
+      } else if scalar == '\\' {
+        escaped = true;
+      } else if scalar == delimiter {
+        quote = None;
+      }
+      continue;
+    }
+    match scalar {
+      '"' | '\'' => quote = Some(scalar),
+      '(' | '[' | '{' => depth += 1,
+      ')' | ']' | '}' => depth = (depth - 1).max(0),
+      ',' if depth == 0 => commas = commas.saturating_add(1),
+      _ => {}
+    }
+  }
+  commas
+}
+
+/// Convert a source line into an LSP range covering all of its UTF-16 text.
+fn line_range(source: &str, line: u32) -> Value {
+  let text = analysis::line_text_at(source, line).unwrap_or("");
+  lsp_range(line, 0, line, text.encode_utf16().count() as u32)
+}
+
+/// Return line-based folding ranges for braced and indented source.
+fn compute_folding_ranges(source: &str) -> Vec<Value> {
+  let lines: Vec<&str> = source.split('\n').collect();
+  let has_braces = lines.iter().any(|line| line.contains('{'));
+  let mut ranges = Vec::new();
+
+  if has_braces {
+    let mut stack: Vec<u32> = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut block_comment = false;
+
+    for (line_number, line) in lines.iter().enumerate() {
+      let mut chars = line.chars().peekable();
+      while let Some(scalar) = chars.next() {
+        if block_comment {
+          if scalar == '*' && chars.peek() == Some(&'/') {
+            chars.next();
+            block_comment = false;
+          }
+          continue;
+        }
+        if let Some(delimiter) = quote {
+          if scalar == '\\' {
+            chars.next();
+          } else if scalar == delimiter {
+            quote = None;
+          }
+          continue;
+        }
+        match scalar {
+          '"' | '\'' => quote = Some(scalar),
+          '/' if chars.peek() == Some(&'/') => break,
+          '/' if chars.peek() == Some(&'*') => {
+            chars.next();
+            block_comment = true;
+          }
+          '{' if chars.peek() == Some(&'#') => {
+            chars.next();
+          }
+          '{' => stack.push(line_number as u32),
+          '}' => {
+            if let Some(start) = stack.pop()
+              && line_number as u32 > start
+            {
+              ranges.push(json!({
+                "startLine": start,
+                "endLine": line_number as u32,
+                "kind": "region"
+              }));
+            }
+          }
+          _ => {}
+        }
+      }
+    }
+  } else {
+    let mut stack: Vec<(u32, usize)> = Vec::new();
+    for (line_number, line) in lines.iter().enumerate() {
+      let trimmed = line.trim();
+      if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with("/*") {
+        continue;
+      }
+      let indent = line
+        .chars()
+        .take_while(|scalar| *scalar == ' ' || *scalar == '\t')
+        .map(|scalar| if scalar == '\t' { 2usize } else { 1usize })
+        .sum::<usize>();
+
+      while let Some((start, parent_indent)) = stack.last().copied() {
+        if indent <= parent_indent {
+          stack.pop();
+          if line_number as u32 > start {
+            ranges.push(json!({
+              "startLine": start,
+              "endLine": line_number as u32 - 1,
+              "kind": "region"
+            }));
+          }
+        } else {
+          break;
+        }
+      }
+      stack.push((line_number as u32, indent));
+    }
+
+    let final_line = lines.len().saturating_sub(1) as u32;
+    while let Some((start, _)) = stack.pop() {
+      if final_line > start {
+        ranges.push(json!({
+          "startLine": start,
+          "endLine": final_line,
+          "kind": "region"
+        }));
+      }
+    }
+  }
+
+  ranges.sort_by_key(|range| {
+    (
+      range["startLine"].as_u64().unwrap_or(0),
+      range["endLine"].as_u64().unwrap_or(0),
+    )
+  });
+  ranges
+}
+
+/// Create a nested SelectionRange chain from a word, line and document.
+fn selection_range_for_position(source: &str, line: u32, character: u32) -> Value {
+  let full_end = document_end_position(source);
+  let document_range = lsp_range(0, 0, full_end.0, full_end.1);
+  let line_selection = json!({
+    "range": line_range(source, line),
+    "parent": { "range": document_range }
+  });
+
+  if let Some((_word, start, end)) = analysis::word_at(source, line, character) {
+    json!({
+      "range": lsp_range(line, start, line, end),
+      "parent": line_selection
+    })
+  } else {
+    line_selection
+  }
+}
 
 /// Return the UTF-16 LSP position immediately after the final document character.
 /// Handles LF, CRLF, lone CR, and non-BMP characters.
@@ -81,6 +359,75 @@ pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
   Some(PathBuf::from(decoded))
 }
 
+/// Convert a native path into a percent-encoded file URI.
+fn path_to_uri(path: &Path) -> String {
+  let mut raw = path.to_string_lossy().replace('\\', "/");
+  if !raw.starts_with('/') {
+    raw.insert(0, '/');
+  }
+  let mut encoded = String::with_capacity(raw.len());
+  for byte in raw.bytes() {
+    if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b':' | b'-' | b'_' | b'.' | b'~') {
+      encoded.push(byte as char);
+    } else {
+      use std::fmt::Write as _;
+      let _ = write!(encoded, "%{byte:02X}");
+    }
+  }
+  format!("file://{encoded}")
+}
+
+fn is_workspace_source(path: &Path) -> bool {
+  matches!(
+    path
+      .extension()
+      .and_then(|extension| extension.to_str())
+      .map(str::to_ascii_lowercase)
+      .as_deref(),
+    Some("vcss" | "vass")
+  )
+}
+
+fn collect_workspace_files(root: &Path, output: &mut HashMap<String, String>) {
+  let Ok(entries) = fs::read_dir(root) else {
+    return;
+  };
+  for entry in entries.flatten() {
+    let path = entry.path();
+    let Ok(file_type) = entry.file_type() else {
+      continue;
+    };
+    if file_type.is_dir() {
+      let excluded = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+          matches!(
+            name,
+            ".git"
+              | "node_modules"
+              | "target"
+              | "dist"
+              | "build"
+              | "coverage"
+              | ".vscode-test"
+              | ".turbo"
+              | ".next"
+          )
+        });
+      if !excluded {
+        collect_workspace_files(&path, output);
+      }
+    } else if file_type.is_file()
+      && is_workspace_source(&path)
+      && let Ok(source) = fs::read_to_string(&path)
+    {
+      let uri = path.canonicalize().unwrap_or(path);
+      output.insert(path_to_uri(&uri), source);
+    }
+  }
+}
+
 /// Percent-decode a URI path component (UTF-8, lossy on bad escapes)
 fn percent_decode(s: &str) -> String {
   let b = s.as_bytes();
@@ -101,14 +448,382 @@ fn percent_decode(s: &str) -> String {
   String::from_utf8_lossy(&out).into_owned()
 }
 
+#[derive(Debug, Clone)]
+struct WorkspaceOccurrence {
+  /// Source document containing this occurrence.
+  uri: String,
+  /// Source range and lexical classification.
+  occurrence: analysis::IdentifierOccurrence,
+  /// URI of the document that declares the resolved symbol.
+  symbol_uri: String,
+  /// Resolved binding identity in the declaration document.
+  symbol: analysis::ResolvedSymbol,
+  /// Whether this particular occurrence is a declaration.
+  is_declaration: bool,
+  /// Prefix applied by one or more @forward rules at the use site.
+  public_prefix: String,
+}
+
+#[derive(Debug, Clone)]
+struct WorkspaceImport {
+  uri: String,
+  namespace: String,
+}
+
+#[derive(Debug, Clone)]
+struct WorkspaceForward {
+  uri: String,
+  rule: analysis::ModuleUse,
+}
+
+#[derive(Debug, Clone)]
+struct ExportedWorkspaceSymbol {
+  uri: String,
+  symbol: analysis::ResolvedSymbol,
+  public_name: String,
+  public_prefix: String,
+}
+
+fn forwarded_member_name(name: &str, prefix: &str) -> String {
+  if prefix.is_empty() {
+    return name.to_string();
+  }
+  if let Some(variable) = name.strip_prefix('$') {
+    format!("{}{}{}", "$", prefix, variable)
+  } else {
+    format!("{}{}", prefix, name)
+  }
+}
+
+fn forward_rule_allows(rule: &analysis::ModuleUse, name: &str) -> bool {
+  (rule.show.is_empty() || rule.show.iter().any(|item| item == name))
+    && !rule.hide.iter().any(|item| item == name)
+}
+
+/// Collect a module's public symbols, following @forward chains while
+/// preserving the original declaration identity and each exported spelling.
+fn workspace_module_exports(
+  module_uri: &str,
+  resolved_by_uri: &HashMap<String, Vec<analysis::ResolvedOccurrence>>,
+  forwards_by_uri: &HashMap<String, Vec<WorkspaceForward>>,
+  cache: &mut HashMap<String, Vec<ExportedWorkspaceSymbol>>,
+  visiting: &mut HashSet<String>,
+) -> Vec<ExportedWorkspaceSymbol> {
+  if let Some(cached) = cache.get(module_uri) {
+    return cached.clone();
+  }
+  if !visiting.insert(module_uri.to_string()) {
+    return Vec::new();
+  }
+
+  let mut exports = Vec::new();
+  if let Some(occurrences) = resolved_by_uri.get(module_uri) {
+    for occurrence in occurrences.iter().filter(|item| item.is_declaration) {
+      if let Some(symbol) = occurrence.symbol.clone() {
+        exports.push(ExportedWorkspaceSymbol {
+          uri: module_uri.to_string(),
+          public_name: symbol.name.clone(),
+          public_prefix: String::new(),
+          symbol,
+        });
+      }
+    }
+  }
+
+  if let Some(forwards) = forwards_by_uri.get(module_uri) {
+    for forward in forwards {
+      let upstream = workspace_module_exports(
+        &forward.uri,
+        resolved_by_uri,
+        forwards_by_uri,
+        cache,
+        visiting,
+      );
+      let prefix = forward.rule.prefix.as_deref().unwrap_or("");
+      for mut exported in upstream {
+        if !forward_rule_allows(&forward.rule, &exported.public_name) {
+          continue;
+        }
+        exported.public_name = forwarded_member_name(&exported.public_name, prefix);
+        exported.public_prefix = format!("{}{}", prefix, exported.public_prefix);
+        exports.push(exported);
+      }
+    }
+  }
+
+  visiting.remove(module_uri);
+  exports.sort_by(|left, right| {
+    left
+      .public_name
+      .cmp(&right.public_name)
+      .then(left.uri.cmp(&right.uri))
+      .then(left.symbol.id.cmp(&right.symbol.id))
+  });
+  exports.dedup_by(|left, right| {
+    left.uri == right.uri
+      && left.symbol.id == right.symbol.id
+      && left.public_name == right.public_name
+      && left.public_prefix == right.public_prefix
+  });
+  cache.insert(module_uri.to_string(), exports.clone());
+  exports
+}
+
+fn default_module_namespace(url: &str) -> String {
+  Path::new(url)
+    .file_stem()
+    .and_then(|stem| stem.to_str())
+    .unwrap_or(url)
+    .trim_start_matches('_')
+    .to_string()
+}
+
+fn module_candidate_paths(base: &Path) -> Vec<PathBuf> {
+  let mut candidates = Vec::new();
+  let extension = base.extension().and_then(|value| value.to_str());
+  if matches!(extension, Some("vcss" | "vass")) {
+    candidates.push(base.to_path_buf());
+    if let (Some(parent), Some(name)) = (base.parent(), base.file_name().and_then(|v| v.to_str())) {
+      candidates.push(parent.join(format!("_{name}")));
+    }
+  } else if extension.is_none() {
+    candidates.push(base.with_extension("vcss"));
+    candidates.push(base.with_extension("vass"));
+    if let (Some(parent), Some(name)) = (base.parent(), base.file_name().and_then(|v| v.to_str())) {
+      candidates.push(parent.join(format!("_{name}.vcss")));
+      candidates.push(parent.join(format!("_{name}.vass")));
+    }
+    candidates.push(base.join("index.vcss"));
+    candidates.push(base.join("index.vass"));
+    candidates.push(base.join("_index.vcss"));
+    candidates.push(base.join("_index.vass"));
+  }
+  candidates
+}
+
+fn resolve_module_uri(
+  source_uri: &str,
+  import_url: &str,
+  workspace_documents: &HashMap<String, String>,
+) -> Option<String> {
+  if import_url.is_empty()
+    || import_url.starts_with("vass:")
+    || import_url.starts_with("http:")
+    || import_url.starts_with("https:")
+    || import_url.starts_with("//")
+    || import_url.ends_with(".css")
+  {
+    return None;
+  }
+  let source_path = uri_to_path(source_uri)?;
+  let parent = source_path.parent()?;
+  let requested = PathBuf::from(import_url);
+  let base = if requested.is_absolute() {
+    requested
+  } else {
+    parent.join(requested)
+  };
+  for candidate in module_candidate_paths(&base) {
+    let canonical = candidate.canonicalize().unwrap_or(candidate);
+    let candidate_uri = path_to_uri(&canonical);
+    if workspace_documents.contains_key(&candidate_uri) {
+      return Some(candidate_uri);
+    }
+  }
+  None
+}
+
+fn namespace_at_occurrence(
+  source: &str,
+  occurrence: &analysis::IdentifierOccurrence,
+) -> Option<String> {
+  let line = analysis::line_text_at(source, occurrence.line)?;
+  let start = analysis::utf16_column_to_byte_index(line, occurrence.start);
+  let before = line.get(..start)?.strip_suffix('.')?;
+  let end = before.len();
+  let mut start = end;
+  for (offset, scalar) in before.char_indices().rev() {
+    if scalar.is_alphanumeric() || scalar == '_' || scalar == '-' {
+      start = offset;
+    } else {
+      break;
+    }
+  }
+  (start < end).then(|| before[start..end].to_string())
+}
+
+fn document_uses_indented_syntax(uri: &str, language_id: Option<&str>) -> bool {
+  match language_id {
+    Some("vass") => true,
+    Some("vcss") => false,
+    _ => uri.ends_with(".vass"),
+  }
+}
+
+fn resolve_workspace_occurrences(
+  workspace_documents: &HashMap<String, String>,
+  language_ids: &HashMap<String, String>,
+) -> Vec<WorkspaceOccurrence> {
+  let mut resolved_by_uri: HashMap<String, Vec<analysis::ResolvedOccurrence>> = HashMap::new();
+  let mut imports_by_uri: HashMap<String, Vec<WorkspaceImport>> = HashMap::new();
+  let mut forwards_by_uri: HashMap<String, Vec<WorkspaceForward>> = HashMap::new();
+
+  for (uri, source) in workspace_documents {
+    let language_id = language_ids.get(uri).map(String::as_str);
+    let syntax = if document_uses_indented_syntax(uri, language_id) {
+      Syntax::Indented
+    } else {
+      Syntax::Braces
+    };
+    let resolved = analysis::resolve_occurrences(source, syntax);
+    let mut imports = Vec::new();
+    let mut forwards = Vec::new();
+    for module in analysis::module_uses(source, syntax) {
+      let Some(module_uri) = resolve_module_uri(uri, &module.url, workspace_documents) else {
+        continue;
+      };
+      if module.is_forward {
+        forwards.push(WorkspaceForward {
+          uri: module_uri,
+          rule: module,
+        });
+      } else {
+        let namespace = module
+          .namespace
+          .unwrap_or_else(|| default_module_namespace(&module.url));
+        imports.push(WorkspaceImport {
+          uri: module_uri,
+          namespace,
+        });
+      }
+    }
+    resolved_by_uri.insert(uri.clone(), resolved);
+    imports_by_uri.insert(uri.clone(), imports);
+    forwards_by_uri.insert(uri.clone(), forwards);
+  }
+
+  let mut export_cache: HashMap<String, Vec<ExportedWorkspaceSymbol>> = HashMap::new();
+  let mut visiting = HashSet::new();
+  let mut result = Vec::new();
+  for (uri, source) in workspace_documents {
+    let Some(occurrences) = resolved_by_uri.get(uri) else {
+      continue;
+    };
+    let imports = imports_by_uri
+      .get(uri)
+      .map(Vec::as_slice)
+      .unwrap_or_default();
+    for item in occurrences {
+      let namespace = namespace_at_occurrence(source, &item.occurrence);
+      if namespace.is_none()
+        && let Some(symbol) = item.symbol.clone()
+      {
+        result.push(WorkspaceOccurrence {
+          uri: uri.clone(),
+          occurrence: item.occurrence.clone(),
+          symbol_uri: uri.clone(),
+          symbol,
+          is_declaration: item.is_declaration,
+          public_prefix: String::new(),
+        });
+        continue;
+      }
+
+      let matching_imports: Vec<&WorkspaceImport> = imports
+        .iter()
+        .filter(|module| match namespace.as_deref() {
+          Some(namespace) => !module.namespace.is_empty() && module.namespace == namespace,
+          None => module.namespace.is_empty(),
+        })
+        .collect();
+      if matching_imports.is_empty() {
+        continue;
+      }
+
+      let expected_kind = match item.occurrence.kind {
+        analysis::IdentifierKind::Variable => analysis::ResolvedSymbolKind::Variable,
+        analysis::IdentifierKind::Callable
+          if analysis::is_mixin_occurrence(source, &item.occurrence) =>
+        {
+          analysis::ResolvedSymbolKind::Mixin
+        }
+        analysis::IdentifierKind::Callable => analysis::ResolvedSymbolKind::Function,
+      };
+      let mut targets = Vec::new();
+      for module in matching_imports {
+        for exported in workspace_module_exports(
+          &module.uri,
+          &resolved_by_uri,
+          &forwards_by_uri,
+          &mut export_cache,
+          &mut visiting,
+        ) {
+          if exported.public_name == item.occurrence.name && exported.symbol.kind == expected_kind {
+            targets.push(exported);
+          }
+        }
+      }
+      targets.sort_by(|left, right| {
+        left
+          .uri
+          .cmp(&right.uri)
+          .then(left.symbol.id.cmp(&right.symbol.id))
+          .then(left.public_prefix.cmp(&right.public_prefix))
+      });
+      targets.dedup_by(|left, right| {
+        left.uri == right.uri
+          && left.symbol.id == right.symbol.id
+          && left.public_prefix == right.public_prefix
+      });
+      if targets.len() == 1 {
+        let exported = targets.remove(0);
+        result.push(WorkspaceOccurrence {
+          uri: uri.clone(),
+          occurrence: item.occurrence.clone(),
+          symbol_uri: exported.uri,
+          symbol: exported.symbol,
+          is_declaration: false,
+          public_prefix: exported.public_prefix,
+        });
+      }
+    }
+  }
+  result
+}
+
+fn workspace_occurrence_at(
+  workspace_documents: &HashMap<String, String>,
+  occurrences: &[WorkspaceOccurrence],
+  uri: &str,
+  line: u32,
+  character: u32,
+) -> Option<WorkspaceOccurrence> {
+  let source = workspace_documents.get(uri)?;
+  let (name, start, end) = analysis::word_at(source, line, character)?;
+  occurrences
+    .iter()
+    .find(|item| {
+      item.uri == uri
+        && item.occurrence.name == name
+        && item.occurrence.line == line
+        && item.occurrence.start == start
+        && item.occurrence.end == end
+    })
+    .cloned()
+}
+
 struct Document {
   text: String,
+  language_id: String,
   _version: Option<i64>,
 }
 
 /// The VASS language server.
 pub struct Server {
   documents: HashMap<String, Document>,
+  workspace_roots: Vec<PathBuf>,
+  workspace_files: HashMap<String, String>,
+  workspace_indexed: bool,
   initialized: bool,
   shutdown_requested: bool,
 }
@@ -124,6 +839,9 @@ impl Server {
   pub fn new() -> Self {
     Self {
       documents: HashMap::new(),
+      workspace_roots: Vec::new(),
+      workspace_files: HashMap::new(),
+      workspace_indexed: false,
       initialized: false,
       shutdown_requested: false,
     }
@@ -195,7 +913,25 @@ impl Server {
       "textDocument/didOpen" => self.did_open(&msg["params"], output)?,
       "textDocument/didChange" => self.did_change(&msg["params"], output)?,
       "textDocument/didClose" => self.did_close(&msg["params"], output)?,
-      "textDocument/didSave" => {}
+      "textDocument/didSave" => {
+        let uri = msg["params"]["textDocument"]["uri"].as_str().unwrap_or("");
+        self.refresh_workspace_file(uri);
+      }
+      "workspace/didChangeWatchedFiles" => {
+        self.did_change_watched_files(&msg["params"]);
+      }
+      "workspace/didChangeWorkspaceFolders" => {
+        self.did_change_workspace_folders(&msg["params"]);
+      }
+      "workspace/didCreateFiles" => {
+        self.did_create_files(&msg["params"]);
+      }
+      "workspace/didRenameFiles" => {
+        self.did_rename_files(&msg["params"]);
+      }
+      "workspace/didDeleteFiles" => {
+        self.did_delete_files(&msg["params"]);
+      }
       m if m.starts_with("$/") => {}
       _ => {}
     }
@@ -204,7 +940,7 @@ impl Server {
 
   fn handle_request(&mut self, method: &str, params: &Value) -> Result<Value, (i64, String)> {
     match method {
-      "initialize" => Ok(self.initialize()),
+      "initialize" => Ok(self.initialize(params)),
       "shutdown" => Ok(Value::Null),
       "textDocument/completion" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
@@ -233,6 +969,267 @@ impl Server {
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
         Ok(self.definition(uri, line, character))
       }
+      "textDocument/references" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
+          return Ok(Value::Null);
+        }
+        let language_ids = self.workspace_language_ids();
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
+          return Ok(Value::Array(Vec::new()));
+        };
+        let include_declaration = params["context"]["includeDeclaration"]
+          .as_bool()
+          .unwrap_or(false);
+        let locations: Vec<Value> = occurrences
+          .iter()
+          .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
+          .filter(|item| include_declaration || !item.is_declaration)
+          .map(|item| {
+            json!({
+              "uri": item.uri,
+              "range": lsp_range(
+                item.occurrence.line,
+                item.occurrence.start,
+                item.occurrence.line,
+                item.occurrence.end,
+              )
+            })
+          })
+          .collect();
+        Ok(Value::Array(locations))
+      }
+      "textDocument/documentHighlight" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
+          return Ok(Value::Null);
+        }
+        let language_ids = self.workspace_language_ids();
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
+          return Ok(Value::Array(Vec::new()));
+        };
+        let highlights: Vec<Value> = occurrences
+          .iter()
+          .filter(|item| {
+            item.uri == uri
+              && item.symbol_uri == target.symbol_uri
+              && item.symbol.id == target.symbol.id
+          })
+          .map(|item| {
+            json!({
+              "range": lsp_range(
+                item.occurrence.line,
+                item.occurrence.start,
+                item.occurrence.line,
+                item.occurrence.end,
+              ),
+              "kind": if item.is_declaration { 3 } else { 2 }
+            })
+          })
+          .collect();
+        Ok(Value::Array(highlights))
+      }
+      "textDocument/prepareRename" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
+          return Ok(Value::Null);
+        }
+        let language_ids = self.workspace_language_ids();
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
+          return Ok(Value::Null);
+        };
+        Ok(json!({
+          "range": lsp_range(
+            target.occurrence.line,
+            target.occurrence.start,
+            target.occurrence.line,
+            target.occurrence.end,
+          ),
+          "placeholder": target.occurrence.name
+        }))
+      }
+      "textDocument/rename" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let requested_name = params["newName"].as_str().unwrap_or("").trim();
+        let workspace_documents = self.workspace_documents();
+        if !workspace_documents.contains_key(uri) {
+          return Ok(Value::Null);
+        }
+        let language_ids = self.workspace_language_ids();
+        let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+        let Some(target) =
+          workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+        else {
+          return Ok(Value::Null);
+        };
+        let bare_name = requested_name.strip_prefix('$').unwrap_or(requested_name);
+        if bare_name.is_empty()
+          || !bare_name
+            .chars()
+            .all(|scalar| scalar.is_alphanumeric() || scalar == '-' || scalar == '_')
+        {
+          return Ok(Value::Null);
+        }
+        let mut edits_by_uri: HashMap<String, Vec<Value>> = HashMap::new();
+        for item in occurrences
+          .iter()
+          .filter(|item| item.symbol_uri == target.symbol_uri && item.symbol.id == target.symbol.id)
+        {
+          edits_by_uri
+            .entry(item.uri.clone())
+            .or_default()
+            .push(json!({
+              "range": lsp_range(
+                item.occurrence.line,
+                item.occurrence.start,
+                item.occurrence.line,
+                item.occurrence.end,
+              ),
+              "newText": if target.symbol.kind == analysis::ResolvedSymbolKind::Variable {
+                format!("{}{}{}", "$", item.public_prefix, bare_name)
+              } else {
+                format!("{}{}", item.public_prefix, bare_name)
+              },
+            }));
+        }
+        let mut changes = serde_json::Map::new();
+        for (document_uri, mut edits) in edits_by_uri {
+          edits.sort_by_key(|edit| {
+            (
+              std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
+              std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
+            )
+          });
+          changes.insert(document_uri, Value::Array(edits));
+        }
+        Ok(json!({ "changes": changes }))
+      }
+      "textDocument/signatureHelp" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
+        let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let line_text = analysis::line_text_at(&document.text, line).unwrap_or("");
+        let cursor = analysis::utf16_column_to_byte_index(line_text, character);
+        let before = &line_text[..cursor];
+        let Some(open_paren) = before.rfind('(') else {
+          return Ok(Value::Null);
+        };
+        let name_end = open_paren;
+        let name_start = before[..name_end]
+          .char_indices()
+          .rev()
+          .find(|(_, scalar)| {
+            !(scalar.is_alphanumeric() || *scalar == '_' || *scalar == '-' || *scalar == '.')
+          })
+          .map(|(index, scalar)| index + scalar.len_utf8())
+          .unwrap_or(0);
+        let qualified = before[name_start..name_end].trim();
+        let Some(function_name) = qualified.rsplit('.').next() else {
+          return Ok(Value::Null);
+        };
+        let module = qualified
+          .rsplit_once('.')
+          .map(|(prefix, _)| prefix.rsplit('.').next().unwrap_or(prefix))
+          .unwrap_or("");
+        let builtin = completion::BUILTINS
+          .iter()
+          .find(|entry| entry.name == function_name && entry.module == module);
+        let local = analysis::analyze(&document.text)
+          .symbols
+          .into_iter()
+          .find(|symbol| {
+            symbol.name == function_name
+              && matches!(
+                symbol.kind,
+                analysis::SymbolKind::Function | analysis::SymbolKind::Mixin
+              )
+          });
+        let (label, documentation) = if let Some(entry) = builtin {
+          (entry.signature.to_string(), entry.doc.to_string())
+        } else if let Some(symbol) = local {
+          (
+            symbol
+              .detail
+              .trim_start_matches("@function ")
+              .trim_start_matches("@mixin ")
+              .to_string(),
+            "Declared in the current document".to_string(),
+          )
+        } else {
+          return Ok(Value::Null);
+        };
+        let parameters = signature_parameters(&label);
+        let active_parameter = active_parameter_count(&before[open_paren + 1..])
+          .min(parameters.len().saturating_sub(1) as u32);
+        Ok(json!({
+          "signatures": [{
+            "label": label,
+            "documentation": documentation,
+            "parameters": parameters
+          }],
+          "activeSignature": 0,
+          "activeParameter": active_parameter
+        }))
+      }
+      "textDocument/foldingRange" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        Ok(Value::Array(compute_folding_ranges(&document.text)))
+      }
+      "textDocument/selectionRange" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let positions = params["positions"].as_array().cloned().unwrap_or_default();
+        let selections: Vec<Value> = positions
+          .iter()
+          .map(|position| {
+            selection_range_for_position(
+              &document.text,
+              position["line"].as_u64().unwrap_or(0) as u32,
+              position["character"].as_u64().unwrap_or(0) as u32,
+            )
+          })
+          .collect();
+        Ok(Value::Array(selections))
+      }
+      "workspace/symbol" => {
+        let query = params["query"].as_str().unwrap_or("");
+        Ok(self.workspace_symbols(query))
+      }
+      "textDocument/semanticTokens/full" => {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(json!({ "data": [] }));
+        };
+        Ok(json!({ "data": encode_semantic_tokens(&document.text) }))
+      }
       "textDocument/documentSymbol" => {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let Some(doc) = self.documents.get(uri) else {
@@ -246,8 +1243,20 @@ impl Server {
         let Some(doc) = self.documents.get(uri) else {
           return Ok(Value::Null);
         };
-        let braces = !uri.ends_with(".vass");
-        let formatted = format::format_source(&doc.text, braces);
+        let braces = !document_uses_indented_syntax(uri, Some(&doc.language_id));
+        let tab_size = params["options"]["tabSize"]
+          .as_u64()
+          .and_then(|value| usize::try_from(value).ok())
+          .unwrap_or(2);
+        let insert_spaces = params["options"]["insertSpaces"].as_bool().unwrap_or(true);
+        let formatted = format::format_source_with_options(
+          &doc.text,
+          braces,
+          format::FormatOptions {
+            tab_size,
+            insert_spaces,
+          },
+        );
         if formatted == doc.text {
           return Ok(Value::Null);
         }
@@ -314,7 +1323,30 @@ impl Server {
     Value::Array(actions)
   }
 
-  fn initialize(&mut self) -> Value {
+  fn initialize(&mut self, params: &Value) -> Value {
+    self.workspace_roots.clear();
+    if let Some(folders) = params["workspaceFolders"].as_array() {
+      for folder in folders {
+        if let Some(uri) = folder["uri"].as_str()
+          && let Some(path) = uri_to_path(uri)
+        {
+          self.add_workspace_root(path);
+        }
+      }
+    }
+    if self.workspace_roots.is_empty()
+      && let Some(uri) = params["rootUri"].as_str()
+      && let Some(path) = uri_to_path(uri)
+    {
+      self.add_workspace_root(path);
+    }
+    if self.workspace_roots.is_empty()
+      && let Some(path) = params["rootPath"].as_str()
+    {
+      self.add_workspace_root(PathBuf::from(path));
+    }
+    self.workspace_indexed = false;
+    self.workspace_files.clear();
     self.initialized = true;
     json!({
         "capabilities": {
@@ -332,6 +1364,51 @@ impl Server {
             "documentSymbolProvider": true,
             "documentFormattingProvider": true,
             "codeActionProvider": true,
+            "referencesProvider": true,
+            "documentHighlightProvider": true,
+            "renameProvider": { "prepareProvider": true },
+            "signatureHelpProvider": { "triggerCharacters": ["(", ","] },
+            "foldingRangeProvider": true,
+            "selectionRangeProvider": true,
+            "workspaceSymbolProvider": true,
+            "workspace": {
+                "workspaceFolders": {
+                    "supported": true,
+                    "changeNotifications": true
+                },
+                "fileOperations": {
+                    "didCreate": {
+                        "filters": [{
+                            "scheme": "file",
+                            "pattern": { "glob": "**/*.{vcss,vass}" }
+                        }]
+                    },
+                    "didRename": {
+                        "filters": [{
+                            "scheme": "file",
+                            "pattern": { "glob": "**/*.{vcss,vass}" }
+                        }]
+                    },
+                    "didDelete": {
+                        "filters": [{
+                            "scheme": "file",
+                            "pattern": { "glob": "**/*.{vcss,vass}" }
+                        }]
+                    }
+                }
+            },
+            "semanticTokensProvider": {
+                "legend": {
+                    "tokenTypes": [
+                        "namespace", "type", "class", "enum", "interface", "struct",
+                        "typeParameter", "parameter", "variable", "property", "enumMember",
+                        "event", "function", "method", "macro", "keyword", "modifier",
+                        "comment", "string", "number", "regexp", "operator", "decorator"
+                    ],
+                    "tokenModifiers": ["declaration", "definition"]
+                },
+                "full": true
+            },
         },
         "serverInfo": {
             "name": "vass-lsp-server",
@@ -340,8 +1417,208 @@ impl Server {
     })
   }
 
-  fn doc_syntax_is_indented(uri: &str) -> bool {
-    uri.ends_with(".vass")
+  fn add_workspace_root(&mut self, path: PathBuf) {
+    let normalized = fs::canonicalize(&path).unwrap_or(path);
+    if !self.workspace_roots.contains(&normalized) {
+      self.workspace_roots.push(normalized);
+    }
+  }
+
+  fn ensure_workspace_index(&mut self) {
+    if self.workspace_indexed {
+      return;
+    }
+    self.workspace_files.clear();
+    for root in &self.workspace_roots {
+      collect_workspace_files(root, &mut self.workspace_files);
+    }
+    self.workspace_indexed = true;
+  }
+
+  fn workspace_documents(&mut self) -> HashMap<String, String> {
+    self.ensure_workspace_index();
+    let mut documents = self.workspace_files.clone();
+    for (uri, document) in &self.documents {
+      documents.insert(uri.clone(), document.text.clone());
+    }
+    documents
+  }
+
+  fn workspace_language_ids(&self) -> HashMap<String, String> {
+    self
+      .documents
+      .iter()
+      .map(|(uri, document)| (uri.clone(), document.language_id.clone()))
+      .collect()
+  }
+
+  fn workspace_symbols(&mut self, query: &str) -> Value {
+    let query = query.to_lowercase();
+    let documents = self.workspace_documents();
+    let mut uris: Vec<String> = documents.keys().cloned().collect();
+    uris.sort();
+    let mut symbols = Vec::new();
+    for document_uri in uris {
+      let Some(source) = documents.get(&document_uri) else {
+        continue;
+      };
+      let index = analysis::analyze(source);
+      for symbol in index.symbols {
+        let name = if symbol.kind == analysis::SymbolKind::Variable {
+          format!("{}{}", "$", symbol.name)
+        } else {
+          symbol.name.clone()
+        };
+        if !name.to_lowercase().contains(&query) {
+          continue;
+        }
+        let kind = match symbol.kind {
+          analysis::SymbolKind::Variable => 13,
+          analysis::SymbolKind::Mixin => 6,
+          analysis::SymbolKind::Function => 12,
+          _ => continue,
+        };
+        let start = if symbol.kind == analysis::SymbolKind::Variable {
+          symbol.col.saturating_sub(1)
+        } else {
+          symbol.col
+        };
+        let end = start + name.encode_utf16().count() as u32;
+        symbols.push(json!({
+          "name": name,
+          "kind": kind,
+          "location": {
+            "uri": document_uri,
+            "range": lsp_range(symbol.line, start, symbol.line, end)
+          }
+        }));
+      }
+    }
+    Value::Array(symbols)
+  }
+
+  fn invalidate_workspace_index(&mut self) {
+    self.workspace_files.clear();
+    self.workspace_indexed = false;
+  }
+
+  fn path_is_in_workspace(&self, path: &Path) -> bool {
+    self.workspace_roots.is_empty()
+      || self
+        .workspace_roots
+        .iter()
+        .any(|root| path.starts_with(root))
+  }
+
+  fn remove_workspace_file(&mut self, uri: &str) {
+    self.workspace_files.remove(uri);
+    if let Some(path) = uri_to_path(uri) {
+      let normalized = path.canonicalize().unwrap_or(path);
+      self.workspace_files.remove(&path_to_uri(&normalized));
+      self
+        .workspace_files
+        .retain(|cached_uri, _| uri_to_path(cached_uri).is_none_or(|cached| cached != normalized));
+    }
+  }
+
+  /// Refresh one workspace source file after a save/create/change notification.
+  ///
+  /// When the index has not yet been built, leave it lazy; the next query scans
+  /// the current filesystem. Once built, update the cached entry immediately.
+  fn refresh_workspace_file(&mut self, uri: &str) {
+    let Some(path) = uri_to_path(uri) else {
+      self.invalidate_workspace_index();
+      return;
+    };
+    let normalized = path.canonicalize().unwrap_or(path);
+    if !self.path_is_in_workspace(&normalized) || !is_workspace_source(&normalized) {
+      self.remove_workspace_file(uri);
+      return;
+    }
+    if !self.workspace_indexed {
+      return;
+    }
+    match fs::read_to_string(&normalized) {
+      Ok(source) => {
+        self
+          .workspace_files
+          .insert(path_to_uri(&normalized), source);
+      }
+      Err(_) => self.remove_workspace_file(uri),
+    }
+  }
+
+  fn did_change_watched_files(&mut self, params: &Value) {
+    let Some(changes) = params["changes"].as_array() else {
+      return;
+    };
+    for change in changes {
+      let Some(uri) = change["uri"].as_str() else {
+        continue;
+      };
+      match change["type"].as_u64() {
+        Some(1 | 2) => self.refresh_workspace_file(uri),
+        Some(3) => self.remove_workspace_file(uri),
+        _ => self.invalidate_workspace_index(),
+      }
+    }
+  }
+
+  fn did_create_files(&mut self, params: &Value) {
+    if let Some(files) = params["files"].as_array() {
+      for file in files {
+        if let Some(uri) = file["uri"].as_str() {
+          self.refresh_workspace_file(uri);
+        }
+      }
+    }
+  }
+
+  fn did_rename_files(&mut self, params: &Value) {
+    if let Some(files) = params["files"].as_array() {
+      for file in files {
+        if let Some(old_uri) = file["oldUri"].as_str() {
+          self.remove_workspace_file(old_uri);
+        }
+        if let Some(new_uri) = file["newUri"].as_str() {
+          self.refresh_workspace_file(new_uri);
+        }
+      }
+    }
+  }
+
+  fn did_delete_files(&mut self, params: &Value) {
+    if let Some(files) = params["files"].as_array() {
+      for file in files {
+        if let Some(uri) = file["uri"].as_str() {
+          self.remove_workspace_file(uri);
+        }
+      }
+    }
+  }
+
+  fn did_change_workspace_folders(&mut self, params: &Value) {
+    let event = &params["event"];
+    if let Some(removed) = event["removed"].as_array() {
+      for folder in removed {
+        if let Some(uri) = folder["uri"].as_str()
+          && let Some(path) = uri_to_path(uri)
+        {
+          let normalized = path.canonicalize().unwrap_or(path);
+          self.workspace_roots.retain(|root| root != &normalized);
+        }
+      }
+    }
+    if let Some(added) = event["added"].as_array() {
+      for folder in added {
+        if let Some(uri) = folder["uri"].as_str()
+          && let Some(path) = uri_to_path(uri)
+        {
+          self.add_workspace_root(path);
+        }
+      }
+    }
+    self.invalidate_workspace_index();
   }
 
   fn compute_diagnostics(&self, uri: &str) -> Vec<Value> {
@@ -365,11 +1642,13 @@ impl Server {
     let td = &params["textDocument"];
     let uri = td["uri"].as_str().unwrap_or("").to_string();
     let text = td["text"].as_str().unwrap_or("").to_string();
+    let language_id = td["languageId"].as_str().unwrap_or("").to_string();
     let version = td["version"].as_i64();
     self.documents.insert(
       uri.clone(),
       Document {
         text,
+        language_id,
         _version: version,
       },
     );
@@ -414,6 +1693,7 @@ impl Server {
       .unwrap_or("")
       .to_string();
     self.documents.remove(&uri);
+    self.refresh_workspace_file(&uri);
     let msg = rpc::notification(
       "textDocument/publishDiagnostics",
       json!({ "uri": uri, "diagnostics": [] }),
@@ -421,38 +1701,27 @@ impl Server {
     rpc::write_message(output, &msg)
   }
 
-  fn definition(&self, uri: &str, line: u32, character: u32) -> Value {
-    let Some(doc) = self.documents.get(uri) else {
+  fn definition(&mut self, uri: &str, line: u32, character: u32) -> Value {
+    let workspace_documents = self.workspace_documents();
+    if !workspace_documents.contains_key(uri) {
       return Value::Null;
-    };
-    let index: Index = analysis::analyze(&doc.text);
-    let Some((word, _start, _end)) = analysis::word_at(&doc.text, line, character) else {
-      return Value::Null;
-    };
-    let target = if let Some(name) = word.strip_prefix('$') {
-      index
-        .symbols
-        .iter()
-        .find(|s| s.kind == analysis::SymbolKind::Variable && s.name == name)
-    } else {
-      index.symbols.iter().find(|s| {
-        s.name == word
-          && (s.kind == analysis::SymbolKind::Mixin || s.kind == analysis::SymbolKind::Function)
-      })
-    };
-    match target {
-      Some(s) => {
-        let name_len = s.name.encode_utf16().count() as u32;
-        json!({
-            "uri": uri,
-            "range": {
-                "start": { "line": s.line, "character": s.col },
-                "end": { "line": s.line, "character": s.col + name_len },
-            },
-        })
-      }
-      None => Value::Null,
     }
+    let language_ids = self.workspace_language_ids();
+    let occurrences = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+    let Some(target) =
+      workspace_occurrence_at(&workspace_documents, &occurrences, uri, line, character)
+    else {
+      return Value::Null;
+    };
+    json!({
+      "uri": target.symbol_uri,
+      "range": lsp_range(
+        target.symbol.line,
+        target.symbol.start,
+        target.symbol.line,
+        target.symbol.end,
+      ),
+    })
   }
 }
 
@@ -523,6 +1792,493 @@ mod tests {
   }
 
   #[test]
+  fn resolves_namespaced_workspace_symbols_across_direct_use_modules() {
+    let workspace = tempfile::tempdir().unwrap();
+    let tokens_path = workspace.path().join("_tokens.vcss");
+    let main_path = workspace.path().join("main.vcss");
+    fs::write(
+      &tokens_path,
+      "$tone: red;\n@function scale($n) { @return $n * 2; }\n",
+    )
+    .unwrap();
+    let main_source =
+      "@use \"tokens\" as palette;\n.card { color: palette.$tone; width: palette.scale(2); }\n";
+    fs::write(&main_path, main_source).unwrap();
+
+    let tokens_uri = path_to_uri(&tokens_path.canonicalize().unwrap());
+    let main_uri = path_to_uri(&main_path.canonicalize().unwrap());
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let variable_position = main_source.lines().nth(1).unwrap().find("$tone").unwrap() as u32 + 2;
+    let definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": variable_position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(definition["uri"], tokens_uri);
+    assert_eq!(definition["range"]["start"]["line"], 0);
+
+    let references = server
+      .handle_request(
+        "textDocument/references",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": variable_position },
+          "context": { "includeDeclaration": true }
+        }),
+      )
+      .unwrap();
+    let references = references.as_array().unwrap();
+    assert_eq!(references.len(), 2, "{references:?}");
+    assert!(references.iter().any(|item| item["uri"] == tokens_uri));
+    assert!(references.iter().any(|item| item["uri"] == main_uri));
+
+    let rename = server
+      .handle_request(
+        "textDocument/rename",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": variable_position },
+          "newName": "brand"
+        }),
+      )
+      .unwrap();
+    let changes = rename["changes"].as_object().unwrap();
+    assert_eq!(changes.len(), 2, "{changes:?}");
+    assert!(changes.values().all(|edits| {
+      edits
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|edit| edit["newText"] == "$brand")
+    }));
+    assert_eq!(changes[&tokens_uri].as_array().unwrap().len(), 1);
+    assert_eq!(changes[&main_uri].as_array().unwrap().len(), 1);
+
+    let function_position = main_source.lines().nth(1).unwrap().find("scale").unwrap() as u32 + 2;
+    let function_definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 1, "character": function_position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(function_definition["uri"], tokens_uri);
+    assert_eq!(function_definition["range"]["start"]["line"], 1);
+  }
+
+  #[test]
+  fn resolves_symbols_through_prefixed_forward_chains() {
+    let workspace = tempfile::tempdir().unwrap();
+    let tokens_path = workspace.path().join("_tokens.vcss");
+    let base_path = workspace.path().join("_base.vcss");
+    let index_path = workspace.path().join("_index.vcss");
+    let main_path = workspace.path().join("main.vcss");
+    fs::write(
+      &tokens_path,
+      "$tone: red;\n$secret: blue;\n@mixin button() {}\n",
+    )
+    .unwrap();
+    fs::write(
+      &base_path,
+      "@forward \"tokens\" as base-* show $tone, button;\n",
+    )
+    .unwrap();
+    fs::write(&index_path, "@forward \"base\" as theme-*;\n").unwrap();
+    let main_source = "@use \"index\" as palette;\n.card {\n  color: palette.$theme-base-tone;\n  @include palette.theme-base-button();\n  height: palette.$theme-base-secret;\n}\n";
+    fs::write(&main_path, main_source).unwrap();
+
+    let tokens_uri = path_to_uri(&tokens_path.canonicalize().unwrap());
+    let main_uri = path_to_uri(&main_path.canonicalize().unwrap());
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let variable_line = main_source.lines().nth(2).unwrap();
+    let variable_position = variable_line.find("$theme-base-tone").unwrap() as u32 + 3;
+    let variable_definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 2, "character": variable_position }
+        }),
+      )
+      .unwrap();
+    let workspace_documents = server.workspace_documents();
+    let language_ids = server.workspace_language_ids();
+    let resolved = resolve_workspace_occurrences(&workspace_documents, &language_ids);
+    let parsed_modules: HashMap<String, Vec<analysis::ModuleUse>> = workspace_documents
+      .iter()
+      .map(|(uri, source)| {
+        let syntax =
+          if document_uses_indented_syntax(uri, language_ids.get(uri).map(String::as_str)) {
+            Syntax::Indented
+          } else {
+            Syntax::Braces
+          };
+        (uri.clone(), analysis::module_uses(source, syntax))
+      })
+      .collect();
+    assert_eq!(
+      variable_definition["uri"], tokens_uri,
+      "workspace documents: {workspace_documents:#?}\nparsed modules: {parsed_modules:#?}\nresolved occurrences: {resolved:#?}"
+    );
+    assert_eq!(variable_definition["range"]["start"]["line"], 0);
+
+    let references = server
+      .handle_request(
+        "textDocument/references",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 2, "character": variable_position },
+          "context": { "includeDeclaration": true }
+        }),
+      )
+      .unwrap();
+    let references = references.as_array().unwrap();
+    assert_eq!(references.len(), 2, "{references:?}");
+    assert!(references.iter().any(|item| item["uri"] == tokens_uri));
+    assert!(references.iter().any(|item| item["uri"] == main_uri));
+
+    let rename = server
+      .handle_request(
+        "textDocument/rename",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 2, "character": variable_position },
+          "newName": "brand"
+        }),
+      )
+      .unwrap();
+    let changes = rename["changes"].as_object().unwrap();
+    assert_eq!(changes.len(), 2, "{changes:?}");
+    assert_eq!(changes[&tokens_uri][0]["newText"], "$brand");
+    assert_eq!(changes[&main_uri][0]["newText"], "$theme-base-brand");
+
+    let mixin_line = main_source.lines().nth(3).unwrap();
+    let mixin_position = mixin_line.find("theme-base-button").unwrap() as u32 + 4;
+    let mixin_definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 3, "character": mixin_position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(mixin_definition["uri"], tokens_uri);
+    assert_eq!(mixin_definition["range"]["start"]["line"], 2);
+
+    let hidden_line = main_source.lines().nth(4).unwrap();
+    let hidden_position = hidden_line.find("$theme-base-secret").unwrap() as u32 + 3;
+    let hidden_definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 4, "character": hidden_position }
+        }),
+      )
+      .unwrap();
+    assert!(hidden_definition.is_null());
+  }
+
+  #[test]
+  fn wildcard_use_resolves_unqualified_external_variables() {
+    let workspace = tempfile::tempdir().unwrap();
+    let module_path = workspace.path().join("tokens.vass");
+    let main_path = workspace.path().join("main.vass");
+    fs::write(&module_path, "$sharedTone: blue\n").unwrap();
+    let main_source = "@use \"tokens\" as *\n.card\n  color: $sharedTone\n";
+    fs::write(&main_path, main_source).unwrap();
+
+    let module_uri = path_to_uri(&module_path.canonicalize().unwrap());
+    let main_uri = path_to_uri(&main_path.canonicalize().unwrap());
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let position = main_source
+      .lines()
+      .nth(2)
+      .unwrap()
+      .find("$sharedTone")
+      .unwrap() as u32
+      + 4;
+    let definition = server
+      .handle_request(
+        "textDocument/definition",
+        &json!({
+          "textDocument": { "uri": main_uri },
+          "position": { "line": 2, "character": position }
+        }),
+      )
+      .unwrap();
+    assert_eq!(definition["uri"], module_uri);
+    assert_eq!(definition["range"]["start"]["line"], 0);
+  }
+
+  #[test]
+  fn workspace_symbol_search_indexes_unopened_vass_and_vcss_files() {
+    let workspace = tempfile::tempdir().unwrap();
+    let source_dir = workspace.path().join("src");
+    fs::create_dir_all(&source_dir).unwrap();
+    let vcss = source_dir.join("_tokens.vcss");
+    let vass = source_dir.join("layout.vass");
+    fs::write(
+      &vcss,
+      "$workspaceTone: red;\n@mixin workspace-button() {}\n",
+    )
+    .unwrap();
+    fs::write(&vass, "$layoutGap: 8px\n").unwrap();
+
+    let ignored = workspace.path().join("target");
+    fs::create_dir_all(&ignored).unwrap();
+    fs::write(ignored.join("generated.vcss"), "$hiddenBuildSymbol: red;\n").unwrap();
+
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+
+    let variable_symbols = server.workspace_symbols("workspaceTone");
+    let variables = variable_symbols.as_array().unwrap();
+    assert_eq!(variables.len(), 1, "{variables:?}");
+    assert_eq!(variables[0]["name"], "$workspaceTone");
+    assert_eq!(
+      variables[0]["location"]["uri"],
+      path_to_uri(&vcss.canonicalize().unwrap())
+    );
+
+    let callable_symbols = server.workspace_symbols("workspace-button");
+    assert_eq!(callable_symbols.as_array().unwrap().len(), 1);
+
+    let indented_symbols = server.workspace_symbols("layoutGap");
+    assert_eq!(indented_symbols.as_array().unwrap().len(), 1);
+
+    let ignored_symbols = server.workspace_symbols("hiddenBuildSymbol");
+    assert!(ignored_symbols.as_array().unwrap().is_empty());
+  }
+
+  #[test]
+  fn workspace_index_tracks_create_change_rename_and_delete_notifications() {
+    let workspace = tempfile::tempdir().unwrap();
+    let initial = workspace.path().join("initial.vcss");
+    fs::write(&initial, "$initialOnly: red;\n").unwrap();
+    let initial_uri = path_to_uri(&initial.canonicalize().unwrap());
+
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+    assert_eq!(
+      server
+        .workspace_symbols("initialOnly")
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
+
+    let created = workspace.path().join("created.vass");
+    fs::write(&created, "$createdOnly: blue\n").unwrap();
+    let created_uri = path_to_uri(&created.canonicalize().unwrap());
+    let mut output = Vec::new();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didCreateFiles",
+          "params": { "files": [{ "uri": created_uri }] }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    assert_eq!(
+      server
+        .workspace_symbols("createdOnly")
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
+
+    fs::write(&created, "$changedOnly: green\n").unwrap();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didChangeWatchedFiles",
+          "params": {
+            "changes": [{ "uri": created_uri, "type": 2 }]
+          }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    assert!(
+      server
+        .workspace_symbols("createdOnly")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
+    assert_eq!(
+      server
+        .workspace_symbols("changedOnly")
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
+
+    let renamed = workspace.path().join("renamed.vass");
+    fs::rename(&created, &renamed).unwrap();
+    let renamed_uri = path_to_uri(&renamed.canonicalize().unwrap());
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didRenameFiles",
+          "params": {
+            "files": [{ "oldUri": created_uri, "newUri": renamed_uri }]
+          }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    let renamed_symbols = server.workspace_symbols("changedOnly");
+    let renamed_symbol = &renamed_symbols.as_array().unwrap()[0];
+    assert_eq!(renamed_symbol["location"]["uri"], renamed_uri);
+
+    fs::remove_file(&renamed).unwrap();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didDeleteFiles",
+          "params": { "files": [{ "uri": renamed_uri }] }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    assert!(
+      server
+        .workspace_symbols("changedOnly")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
+    assert_eq!(
+      server
+        .workspace_symbols("initialOnly")
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
+    assert_ne!(initial_uri, renamed_uri);
+  }
+
+  #[test]
+  fn workspace_folder_changes_rebuild_the_index() {
+    let first = tempfile::tempdir().unwrap();
+    let second = tempfile::tempdir().unwrap();
+    let first_file = first.path().join("first.vcss");
+    let second_file = second.path().join("second.vass");
+    fs::write(&first_file, "$firstWorkspace: red;\n").unwrap();
+    fs::write(&second_file, "$secondWorkspace: blue\n").unwrap();
+    let first_uri = path_to_uri(&first.path().canonicalize().unwrap());
+    let second_uri = path_to_uri(&second.path().canonicalize().unwrap());
+
+    let mut server = Server::new();
+    server.initialize(&json!({
+      "workspaceFolders": [{ "uri": first_uri, "name": "first" }]
+    }));
+    assert_eq!(
+      server
+        .workspace_symbols("firstWorkspace")
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
+    assert!(
+      server
+        .workspace_symbols("secondWorkspace")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
+
+    let mut output = Vec::new();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didChangeWorkspaceFolders",
+          "params": {
+            "event": {
+              "added": [{ "uri": second_uri, "name": "second" }],
+              "removed": [{ "uri": first_uri, "name": "first" }]
+            }
+          }
+        }),
+        &mut output,
+      )
+      .unwrap();
+
+    assert!(
+      server
+        .workspace_symbols("firstWorkspace")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
+    assert_eq!(
+      server
+        .workspace_symbols("secondWorkspace")
+        .as_array()
+        .unwrap()
+        .len(),
+      1
+    );
+  }
+
+  #[test]
+  fn workspace_symbol_index_prefers_open_unsaved_document_content() {
+    let workspace = tempfile::tempdir().unwrap();
+    let file = workspace.path().join("theme.vcss");
+    fs::write(&file, "$diskOnly: red;\n").unwrap();
+    let uri = path_to_uri(&file.canonicalize().unwrap());
+
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+    server.ensure_workspace_index();
+    server.documents.insert(
+      uri,
+      Document {
+        text: "$unsavedOnly: blue;\n".to_string(),
+        language_id: "vcss".to_string(),
+        _version: Some(2),
+      },
+    );
+
+    assert!(
+      server
+        .workspace_symbols("unsavedOnly")
+        .as_array()
+        .unwrap()
+        .len()
+        == 1
+    );
+    assert!(
+      server
+        .workspace_symbols("diskOnly")
+        .as_array()
+        .unwrap()
+        .is_empty()
+    );
+  }
+
+  #[test]
   fn full_session_vcss() {
     let mut server = Server::new();
     let uri = "file:///tmp/lsp_test.vcss";
@@ -532,7 +2288,7 @@ mod tests {
     input.push_str(&notification(
       "textDocument/didOpen",
       json!({ "textDocument": {
-          "uri": uri, "languageId": "vass", "version": 1,
+          "uri": uri, "languageId": "vcss", "version": 1,
           "text": "$accent: #e63946;\n.a { color: $accent; }\n"
       }}),
     ));
@@ -617,6 +2373,97 @@ mod tests {
   }
 
   #[test]
+  fn formatting_respects_editor_tab_size_and_insert_spaces() {
+    let mut server = Server::new();
+    let vcss_uri = "untitled:format-options-vcss";
+    let vass_uri = "untitled:format-options-vass";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({})));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": vcss_uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": ".a {\ncolor: red;\n}\n"
+      }}),
+    ));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": vass_uri,
+        "languageId": "vass",
+        "version": 1,
+        "text": ".a\n  color: red\n"
+      }}),
+    ));
+
+    input.push_str(&request(
+      2,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vcss_uri },
+        "options": { "tabSize": 4, "insertSpaces": true }
+      }),
+    ));
+    input.push_str(&request(
+      3,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vass_uri },
+        "options": { "tabSize": 4, "insertSpaces": true }
+      }),
+    ));
+    input.push_str(&request(
+      4,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vcss_uri },
+        "options": { "tabSize": 4, "insertSpaces": false }
+      }),
+    ));
+    input.push_str(&request(
+      5,
+      "textDocument/formatting",
+      json!({
+        "textDocument": { "uri": vass_uri },
+        "options": { "tabSize": 4, "insertSpaces": false }
+      }),
+    ));
+    input.push_str(&request(
+      6,
+      "textDocument/formatting",
+      json!({ "textDocument": { "uri": vcss_uri } }),
+    ));
+    input.push_str(&request(7, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
+    let formatted = |id| {
+      by_id(id)["result"][0]["newText"]
+        .as_str()
+        .unwrap()
+        .to_string()
+    };
+
+    assert_eq!(formatted(2), ".a {\n    color: red;\n}\n");
+    assert_eq!(formatted(3), ".a\n    color: red\n");
+    assert_eq!(formatted(4), ".a {\n\tcolor: red;\n}\n");
+    assert_eq!(formatted(5), ".a\n\tcolor: red\n");
+    // Missing options retain the historic two-space default.
+    assert_eq!(formatted(6), ".a {\n  color: red;\n}\n");
+  }
+
+  #[test]
   fn diagnostics_flow_and_didchange() {
     let mut server = Server::new();
     let uri = "file:///tmp/diag.vcss";
@@ -626,7 +2473,7 @@ mod tests {
     input.push_str(&notification(
       "textDocument/didOpen",
       json!({ "textDocument": {
-          "uri": uri, "languageId": "vass", "version": 1,
+          "uri": uri, "languageId": "vcss", "version": 1,
           "text": ".a { color: $missing; }\n"
       }}),
     ));
@@ -761,7 +2608,7 @@ mod tests {
     input.push_str(&notification(
       "textDocument/didOpen",
       json!({ "textDocument": {
-          "uri": uri, "languageId": "vass", "version": 1,
+          "uri": uri, "languageId": "vcss", "version": 1,
           "text": ".a { x: base.$v; }\n"
       }}),
     ));
@@ -922,5 +2769,407 @@ mod tests {
       Some(PathBuf::from("/home/user/my dir/a.vcss"))
     );
     assert_eq!(uri_to_path("untitled:Untitled-1"), None);
+  }
+  #[test]
+  fn signature_parameters_split_only_top_level_commas() {
+    let signature = r#"scale(
+      $color: rgb(1, 2, 3),
+      $label: "a,b",
+      $calc: calc(100% - fn(1, 2)),
+      $map: (primary: red, secondary: blue),
+      $template: #{map.get(($theme, "x,y"), fallback)}
+    )"#;
+    let parameters = signature_parameters(signature);
+    let labels: Vec<&str> = parameters
+      .iter()
+      .map(|parameter| parameter["label"].as_str().unwrap())
+      .collect();
+
+    assert_eq!(labels.len(), 5, "{labels:?}");
+    assert_eq!(labels[0], "$color: rgb(1, 2, 3)");
+    assert_eq!(labels[1], r#"$label: "a,b""#);
+    assert_eq!(labels[2], "$calc: calc(100% - fn(1, 2))");
+    assert_eq!(labels[3], "$map: (primary: red, secondary: blue)");
+    assert_eq!(
+      labels[4],
+      r##"$template: #{map.get(($theme, "x,y"), fallback)}"##
+    );
+  }
+
+  #[test]
+  fn active_parameter_count_ignores_nested_maps_and_quoted_commas() {
+    let arguments = r#"calc(1, 2), "a,b", #{map.get(($theme, "x,y"), fallback)}, 4"#;
+    assert_eq!(active_parameter_count(arguments), 3);
+    assert_eq!(active_parameter_count(r#"rgb(1, 2, 3), "a,b""#), 1);
+  }
+
+  #[test]
+  fn navigation_refactor_signature_and_outline_protocol_features() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/navigation.vcss";
+    let second_uri = "file:///tmp/other.vcss";
+    let source = "$tone: red;\n.a {\n  color: $tone;\n  content: \"$tone\"; // $tone in a comment\n  background: rgb(1, 2, 3);\n}\n";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({ "capabilities": {} })));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri, "languageId": "vcss", "version": 1, "text": source
+      }}),
+    ));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": second_uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": ".b {\n  border-color: $tone;\n}\n"
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/references",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 },
+        "context": { "includeDeclaration": true }
+      }),
+    ));
+    input.push_str(&request(
+      3,
+      "textDocument/documentHighlight",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 }
+      }),
+    ));
+    input.push_str(&request(
+      4,
+      "textDocument/prepareRename",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 }
+      }),
+    ));
+    input.push_str(&request(
+      5,
+      "textDocument/rename",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 2, "character": 11 },
+        "newName": "primary"
+      }),
+    ));
+    input.push_str(&request(6, "workspace/symbol", json!({ "query": "tone" })));
+    input.push_str(&request(
+      7,
+      "textDocument/signatureHelp",
+      json!({
+        "textDocument": { "uri": uri },
+        "position": { "line": 4, "character": 23 }
+      }),
+    ));
+    input.push_str(&request(
+      8,
+      "textDocument/foldingRange",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(
+      9,
+      "textDocument/selectionRange",
+      json!({
+        "textDocument": { "uri": uri },
+        "positions": [{ "line": 2, "character": 11 }]
+      }),
+    ));
+    input.push_str(&request(10, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
+
+    let capabilities = &by_id(1)["result"]["capabilities"];
+    assert_eq!(capabilities["referencesProvider"], true);
+    assert_eq!(capabilities["documentHighlightProvider"], true);
+    assert_eq!(capabilities["renameProvider"]["prepareProvider"], true);
+    assert_eq!(
+      capabilities["signatureHelpProvider"]["triggerCharacters"][0],
+      "("
+    );
+    assert_eq!(capabilities["foldingRangeProvider"], true);
+    assert_eq!(capabilities["selectionRangeProvider"], true);
+    assert_eq!(capabilities["workspaceSymbolProvider"], true);
+
+    let references = by_id(2)["result"].as_array().unwrap().clone();
+    assert_eq!(references.len(), 2, "{references:?}");
+    assert!(references.iter().all(|location| location["uri"] == uri));
+
+    let highlights = by_id(3)["result"].as_array().unwrap().clone();
+    assert_eq!(highlights.len(), 2, "{highlights:?}");
+    assert!(highlights.iter().any(|highlight| highlight["kind"] == 3));
+    assert!(highlights.iter().any(|highlight| highlight["kind"] == 2));
+
+    let prepared = by_id(4)["result"].clone();
+    assert_eq!(prepared["placeholder"], "$tone");
+    assert_eq!(prepared["range"]["start"]["line"], 2);
+
+    let changes = &by_id(5)["result"]["changes"];
+    assert_eq!(changes[uri].as_array().unwrap().len(), 2);
+    assert!(
+      changes.get(second_uri).is_none(),
+      "unrelated documents must not be renamed"
+    );
+    assert!(
+      changes[uri]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|edit| edit["newText"] == "$primary")
+    );
+
+    let workspace_symbols = by_id(6)["result"].as_array().unwrap().clone();
+    assert_eq!(workspace_symbols.len(), 1, "{workspace_symbols:?}");
+    assert_eq!(workspace_symbols[0]["name"], "$tone");
+
+    let signature = by_id(7)["result"].clone();
+    assert!(
+      signature["signatures"][0]["label"]
+        .as_str()
+        .unwrap()
+        .starts_with("rgb(")
+    );
+    assert_eq!(signature["activeParameter"], 2);
+
+    let folds = by_id(8)["result"].as_array().unwrap().clone();
+    assert!(
+      folds
+        .iter()
+        .any(|fold| fold["startLine"] == 1 && fold["endLine"] == 5)
+    );
+
+    let selection = by_id(9)["result"][0].clone();
+    assert_eq!(selection["range"]["start"]["character"], 9);
+    assert_eq!(selection["range"]["end"]["character"], 14);
+    assert_eq!(selection["parent"]["range"]["end"]["line"], 2);
+    assert!(
+      selection["parent"]["parent"]["range"]["end"]["line"]
+        .as_u64()
+        .unwrap()
+        >= 4
+    );
+  }
+  #[test]
+  fn semantic_tokens_full_protocol_encodes_sorted_utf16_delta_data() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/semantic.vcss";
+    let source = "$accent: red;\n.card { color: $accent; content: \"😀\"; }\n";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({ "capabilities": {} })));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri,
+        "languageId": "vcss",
+        "version": 1,
+        "text": source
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(3, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
+
+    let capability = &by_id(1)["result"]["capabilities"]["semanticTokensProvider"];
+    assert_eq!(capability["full"], true);
+    assert_eq!(
+      capability["legend"]["tokenTypes"].as_array().unwrap().len(),
+      23
+    );
+    assert_eq!(capability["legend"]["tokenTypes"][8], "variable");
+    assert_eq!(capability["legend"]["tokenTypes"][17], "comment");
+    assert_eq!(
+      capability["legend"]["tokenModifiers"],
+      json!(["declaration", "definition"])
+    );
+
+    let data = by_id(2)["result"]["data"].as_array().unwrap().clone();
+    assert!(
+      !data.is_empty(),
+      "semantic-token response must contain tokens"
+    );
+    assert_eq!(
+      data.len() % 5,
+      0,
+      "LSP semantic tokens use five integers per token"
+    );
+
+    let mut decoded = Vec::new();
+    let mut previous_line = 0u32;
+    let mut previous_start = 0u32;
+    for chunk in data.chunks(5) {
+      let delta_line = chunk[0].as_u64().unwrap() as u32;
+      let delta_start = chunk[1].as_u64().unwrap() as u32;
+      let line = previous_line + delta_line;
+      let start = if delta_line == 0 {
+        previous_start + delta_start
+      } else {
+        delta_start
+      };
+      let token = [
+        line,
+        start,
+        chunk[2].as_u64().unwrap() as u32,
+        chunk[3].as_u64().unwrap() as u32,
+        chunk[4].as_u64().unwrap() as u32,
+      ];
+      decoded.push(token);
+      previous_line = line;
+      previous_start = start;
+    }
+
+    let expected: Vec<[u32; 5]> = analysis::semantic_tokens(source)
+      .into_iter()
+      .map(|token| {
+        [
+          token.line,
+          token.start,
+          token.length,
+          token.token_type as u32,
+          token.modifiers,
+        ]
+      })
+      .collect();
+    assert_eq!(
+      decoded, expected,
+      "delta data must round-trip to scanner tokens"
+    );
+    assert_eq!(
+      decoded[0],
+      [0, 0, 7, 8, 3],
+      "variable definition modifiers are preserved"
+    );
+    let emoji_string = decoded
+      .iter()
+      .find(|token| token[0] == 1 && token[3] == analysis::SemanticTokenKind::String as u32)
+      .expect("the string token containing the non-BMP character must be returned");
+    assert_eq!(
+      emoji_string[2], 4,
+      "the quoted emoji occupies four UTF-16 code units"
+    );
+    assert!(
+      decoded.windows(2).all(|pair| {
+        pair[0][0] < pair[1][0] || (pair[0][0] == pair[1][0] && pair[0][1] <= pair[1][1])
+      }),
+      "semantic tokens must be ordered by line and UTF-16 start"
+    );
+  }
+
+  #[test]
+  fn semantic_tokens_full_protocol_handles_vass_changes_and_missing_documents() {
+    let mut server = Server::new();
+    let uri = "file:///tmp/semantic.vass";
+    let missing_uri = "file:///tmp/not-open.vass";
+    let mut input = String::new();
+    input.push_str(&request(1, "initialize", json!({})));
+    input.push_str(&notification("initialized", json!({})));
+    input.push_str(&notification(
+      "textDocument/didOpen",
+      json!({ "textDocument": {
+        "uri": uri,
+        "languageId": "vass",
+        "version": 1,
+        "text": "$tone: blue\n.card\n  color: $tone\n"
+      }}),
+    ));
+    input.push_str(&request(
+      2,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&notification(
+      "textDocument/didChange",
+      json!({
+        "textDocument": { "uri": uri, "version": 2 },
+        "contentChanges": [{ "text": ".card\n  color: red\n" }]
+      }),
+    ));
+    input.push_str(&request(
+      3,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(
+      4,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": missing_uri } }),
+    ));
+    input.push_str(&notification(
+      "textDocument/didClose",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(
+      5,
+      "textDocument/semanticTokens/full",
+      json!({ "textDocument": { "uri": uri } }),
+    ));
+    input.push_str(&request(6, "shutdown", json!(null)));
+    input.push_str(&notification("exit", json!(null)));
+
+    let (messages, code) = exchange(&mut server, &input);
+    assert_eq!(code, 0);
+    let by_id = |id: u64| {
+      messages
+        .iter()
+        .find(|message| message["id"] == id)
+        .cloned()
+        .unwrap()
+    };
+
+    let first_response = by_id(2);
+    let first = first_response["result"]["data"].as_array().unwrap();
+    assert_eq!(
+      first.len() % 5,
+      0,
+      "semantic-token data must be five-integer aligned"
+    );
+    assert!(
+      first.chunks(5).any(|token| token[3] == json!(8)),
+      "VASS declarations and references must emit variable tokens"
+    );
+    let after_change_response = by_id(3);
+    let after_change = after_change_response["result"]["data"].as_array().unwrap();
+    assert_eq!(
+      after_change.len() % 5,
+      0,
+      "semantic-token data must be five-integer aligned"
+    );
+    assert!(
+      !after_change.chunks(5).any(|token| token[3] == json!(8)),
+      "a full request after didChange must reflect the current document"
+    );
+    assert_eq!(by_id(4)["result"]["data"], json!([]));
+    assert_eq!(by_id(5)["result"]["data"], json!([]));
   }
 }

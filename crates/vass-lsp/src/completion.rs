@@ -266,6 +266,518 @@ fn module_function_items(module: &str) -> Vec<Value> {
     .collect()
 }
 
+/// CSS properties offered when the cursor is at a declaration-name position.
+const CSS_PROPERTIES: &[&str] = &[
+  "accent-color",
+  "align-content",
+  "align-items",
+  "align-self",
+  "all",
+  "anchor-name",
+  "anchor-scope",
+  "animation",
+  "animation-composition",
+  "animation-delay",
+  "animation-direction",
+  "animation-duration",
+  "animation-fill-mode",
+  "animation-iteration-count",
+  "animation-name",
+  "animation-play-state",
+  "animation-range",
+  "animation-range-end",
+  "animation-range-start",
+  "animation-timeline",
+  "animation-timing-function",
+  "appearance",
+  "aspect-ratio",
+  "backdrop-filter",
+  "backface-visibility",
+  "background",
+  "background-attachment",
+  "background-blend-mode",
+  "background-clip",
+  "background-color",
+  "background-image",
+  "background-origin",
+  "background-position",
+  "background-position-x",
+  "background-position-y",
+  "background-repeat",
+  "background-size",
+  "block-size",
+  "border",
+  "border-block",
+  "border-block-color",
+  "border-block-end",
+  "border-block-end-color",
+  "border-block-end-style",
+  "border-block-end-width",
+  "border-block-start",
+  "border-block-start-color",
+  "border-block-start-style",
+  "border-block-start-width",
+  "border-block-style",
+  "border-block-width",
+  "border-bottom",
+  "border-bottom-color",
+  "border-bottom-left-radius",
+  "border-bottom-right-radius",
+  "border-bottom-style",
+  "border-bottom-width",
+  "border-collapse",
+  "border-color",
+  "border-image",
+  "border-image-outset",
+  "border-image-repeat",
+  "border-image-slice",
+  "border-image-source",
+  "border-image-width",
+  "border-inline",
+  "border-inline-color",
+  "border-inline-end",
+  "border-inline-end-color",
+  "border-inline-end-style",
+  "border-inline-end-width",
+  "border-inline-start",
+  "border-inline-start-color",
+  "border-inline-start-style",
+  "border-inline-start-width",
+  "border-inline-style",
+  "border-inline-width",
+  "border-left",
+  "border-left-color",
+  "border-left-style",
+  "border-left-width",
+  "border-radius",
+  "border-right",
+  "border-right-color",
+  "border-right-style",
+  "border-right-width",
+  "border-spacing",
+  "border-style",
+  "border-top",
+  "border-top-color",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-top-style",
+  "border-top-width",
+  "border-width",
+  "bottom",
+  "box-decoration-break",
+  "box-shadow",
+  "box-sizing",
+  "break-after",
+  "break-before",
+  "break-inside",
+  "caption-side",
+  "caret-color",
+  "clear",
+  "clip",
+  "clip-path",
+  "color",
+  "color-scheme",
+  "column-count",
+  "column-fill",
+  "column-gap",
+  "column-rule",
+  "column-rule-color",
+  "column-rule-style",
+  "column-rule-width",
+  "column-span",
+  "column-width",
+  "columns",
+  "contain",
+  "contain-intrinsic-block-size",
+  "contain-intrinsic-height",
+  "contain-intrinsic-inline-size",
+  "contain-intrinsic-size",
+  "contain-intrinsic-width",
+  "container",
+  "container-name",
+  "container-type",
+  "content",
+  "content-visibility",
+  "cursor",
+  "direction",
+  "display",
+  "empty-cells",
+  "filter",
+  "flex",
+  "flex-basis",
+  "flex-direction",
+  "flex-flow",
+  "flex-grow",
+  "flex-shrink",
+  "flex-wrap",
+  "float",
+  "font",
+  "font-family",
+  "font-feature-settings",
+  "font-kerning",
+  "font-optical-sizing",
+  "font-size",
+  "font-size-adjust",
+  "font-stretch",
+  "font-style",
+  "font-synthesis",
+  "font-variant",
+  "font-variant-caps",
+  "font-weight",
+  "gap",
+  "grid",
+  "grid-area",
+  "grid-auto-columns",
+  "grid-auto-flow",
+  "grid-auto-rows",
+  "grid-column",
+  "grid-column-end",
+  "grid-column-gap",
+  "grid-column-start",
+  "grid-gap",
+  "grid-row",
+  "grid-row-end",
+  "grid-row-gap",
+  "grid-row-start",
+  "grid-template",
+  "grid-template-areas",
+  "grid-template-columns",
+  "grid-template-rows",
+  "hanging-punctuation",
+  "height",
+  "hyphens",
+  "image-rendering",
+  "inline-size",
+  "inset",
+  "inset-block",
+  "inset-block-end",
+  "inset-block-start",
+  "inset-inline",
+  "inset-inline-end",
+  "inset-inline-start",
+  "isolation",
+  "justify-content",
+  "justify-items",
+  "justify-self",
+  "left",
+  "letter-spacing",
+  "line-break",
+  "line-height",
+  "list-style",
+  "list-style-image",
+  "list-style-position",
+  "list-style-type",
+  "margin",
+  "margin-block",
+  "margin-block-end",
+  "margin-block-start",
+  "margin-bottom",
+  "margin-inline",
+  "margin-inline-end",
+  "margin-inline-start",
+  "margin-left",
+  "margin-right",
+  "margin-top",
+  "mask",
+  "mask-clip",
+  "mask-image",
+  "mask-mode",
+  "mask-origin",
+  "mask-position",
+  "mask-repeat",
+  "mask-size",
+  "max-block-size",
+  "max-height",
+  "max-inline-size",
+  "max-width",
+  "min-block-size",
+  "min-height",
+  "min-inline-size",
+  "min-width",
+  "object-fit",
+  "object-position",
+  "opacity",
+  "order",
+  "orphans",
+  "outline",
+  "outline-color",
+  "outline-offset",
+  "outline-style",
+  "outline-width",
+  "overflow",
+  "overflow-anchor",
+  "overflow-block",
+  "overflow-clip-margin",
+  "overflow-inline",
+  "overflow-wrap",
+  "overflow-x",
+  "overflow-y",
+  "overscroll-behavior",
+  "overscroll-behavior-block",
+  "overscroll-behavior-inline",
+  "overscroll-behavior-x",
+  "overscroll-behavior-y",
+  "padding",
+  "padding-block",
+  "padding-block-end",
+  "padding-block-start",
+  "padding-bottom",
+  "padding-inline",
+  "padding-inline-end",
+  "padding-inline-start",
+  "padding-left",
+  "padding-right",
+  "padding-top",
+  "page-break-after",
+  "page-break-before",
+  "page-break-inside",
+  "perspective",
+  "perspective-origin",
+  "place-content",
+  "place-items",
+  "place-self",
+  "pointer-events",
+  "position",
+  "print-color-adjust",
+  "quotes",
+  "resize",
+  "right",
+  "rotate",
+  "row-gap",
+  "scale",
+  "scroll-behavior",
+  "scroll-margin",
+  "scroll-margin-block",
+  "scroll-margin-inline",
+  "scroll-padding",
+  "scroll-padding-block",
+  "scroll-padding-inline",
+  "scroll-snap-align",
+  "scroll-snap-stop",
+  "scroll-snap-type",
+  "scrollbar-color",
+  "scrollbar-gutter",
+  "scrollbar-width",
+  "shape-outside",
+  "tab-size",
+  "table-layout",
+  "text-align",
+  "text-align-last",
+  "text-decoration",
+  "text-decoration-color",
+  "text-decoration-line",
+  "text-decoration-style",
+  "text-indent",
+  "text-overflow",
+  "text-rendering",
+  "text-shadow",
+  "text-transform",
+  "text-wrap",
+  "text-wrap-mode",
+  "text-wrap-style",
+  "top",
+  "touch-action",
+  "transform",
+  "transform-box",
+  "transform-origin",
+  "transform-style",
+  "transition",
+  "transition-behavior",
+  "transition-delay",
+  "transition-duration",
+  "transition-property",
+  "transition-timing-function",
+  "translate",
+  "unicode-bidi",
+  "user-select",
+  "vertical-align",
+  "visibility",
+  "white-space",
+  "widows",
+  "width",
+  "will-change",
+  "word-break",
+  "word-spacing",
+  "writing-mode",
+  "z-index",
+];
+
+/// Determine whether source is braced syntax, ignoring comments, strings and interpolation.
+fn uses_braces_syntax(source: &str) -> bool {
+  let mut quote: Option<char> = None;
+  let mut line_comment = false;
+  let mut block_comment = false;
+  let mut chars = source.chars().peekable();
+  while let Some(ch) = chars.next() {
+    if line_comment {
+      if ch == '\n' {
+        line_comment = false;
+      }
+      continue;
+    }
+    if block_comment {
+      if ch == '*' && chars.peek() == Some(&'/') {
+        chars.next();
+        block_comment = false;
+      }
+      continue;
+    }
+    if let Some(delimiter) = quote {
+      if ch == '\\' {
+        chars.next();
+      } else if ch == delimiter {
+        quote = None;
+      }
+      continue;
+    }
+    match ch {
+      '"' | '\'' => quote = Some(ch),
+      '/' if chars.peek() == Some(&'/') => {
+        chars.next();
+        line_comment = true;
+      }
+      '/' if chars.peek() == Some(&'*') => {
+        chars.next();
+        block_comment = true;
+      }
+      '{' if chars.peek() == Some(&'#') => {
+        chars.next();
+      }
+      '{' => return true,
+      _ => {}
+    }
+  }
+  false
+}
+
+/// Count open rule braces before the cursor, ignoring comments and strings.
+fn brace_depth_before_cursor(source: &str, line: u32, before: &str) -> i32 {
+  let mut depth = 0i32;
+  let mut quote: Option<char> = None;
+  let mut block_comment = false;
+  let mut line_comment = false;
+  let mut text = source
+    .split('\n')
+    .take(line as usize)
+    .collect::<Vec<_>>()
+    .join("\n");
+  if !text.is_empty() {
+    text.push('\n');
+  }
+  text.push_str(before);
+
+  let mut chars = text.chars().peekable();
+  while let Some(ch) = chars.next() {
+    if line_comment {
+      if ch == '\n' {
+        line_comment = false;
+      }
+      continue;
+    }
+    if block_comment {
+      if ch == '*' && chars.peek() == Some(&'/') {
+        chars.next();
+        block_comment = false;
+      }
+      continue;
+    }
+    if let Some(delimiter) = quote {
+      if ch == '\\' {
+        chars.next();
+      } else if ch == delimiter {
+        quote = None;
+      }
+      continue;
+    }
+    match ch {
+      '"' | '\'' => quote = Some(ch),
+      '/' if chars.peek() == Some(&'/') => {
+        chars.next();
+        line_comment = true;
+      }
+      '/' if chars.peek() == Some(&'*') => {
+        chars.next();
+        block_comment = true;
+      }
+      '{' if chars.peek() == Some(&'#') => {
+        chars.next();
+      }
+      '{' => depth += 1,
+      '}' => depth -= 1,
+      _ => {}
+    }
+  }
+  depth
+}
+
+/// Visual indentation width used by the indented VASS syntax.
+fn indentation_width(line: &str) -> usize {
+  line
+    .chars()
+    .take_while(|ch| *ch == ' ' || *ch == '\t')
+    .map(|ch| if ch == '\t' { 2usize } else { 1usize })
+    .sum()
+}
+
+/// Check whether the cursor is inside a style rule in either source syntax.
+fn inside_style_rule(source: &str, line: u32, before: &str) -> bool {
+  if uses_braces_syntax(source) {
+    return brace_depth_before_cursor(source, line, before) > 0;
+  }
+
+  let current_indent = indentation_width(before);
+  if before.trim().is_empty() {
+    return false;
+  }
+
+  let mut previous_lines = source.split('\n').take(line as usize).collect::<Vec<_>>();
+  previous_lines.reverse();
+  for previous in previous_lines {
+    let trimmed = previous.trim();
+    if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with("/*") {
+      continue;
+    }
+    let indent = indentation_width(previous);
+    if indent >= current_indent {
+      continue;
+    }
+    if trimmed.starts_with('$') || trimmed.contains(':') {
+      continue;
+    }
+    return true;
+  }
+  false
+}
+
+/// Return CSS property completions only in declaration-name contexts.
+fn css_property_completions(
+  source: &str,
+  line: u32,
+  before: &str,
+  token_start: usize,
+  token: &str,
+) -> Option<Vec<Value>> {
+  if !inside_style_rule(source, line, before) {
+    return None;
+  }
+  if !token
+    .chars()
+    .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+  {
+    return None;
+  }
+  if !before[..token_start].chars().all(char::is_whitespace) || before.contains(':') {
+    return None;
+  }
+
+  let items = CSS_PROPERTIES
+    .iter()
+    .filter(|name| name.starts_with(token))
+    .map(|name| item(name, 10, name, "CSS property"))
+    .collect::<Vec<_>>();
+  Some(items)
+}
+
 /// Compute completion items for the position.
 ///
 /// `index` is the document's symbol index; the other args are 0-based
@@ -281,6 +793,10 @@ pub fn completions(index: &Index, source: &str, line: u32, character: u32) -> Ve
     .map(|i| i + 1)
     .unwrap_or(0);
   let token = &before[token_start..];
+
+  if let Some(items) = css_property_completions(source, line, before, token_start, token) {
+    return items;
+  }
 
   // 1. `$` variable context (typing a variable mid-word or right after `$`)
   if token.starts_with('$') {
@@ -465,6 +981,40 @@ mod tests {
 
   const SRC: &str = "$accent: #e63946;\n@mixin card($pad) {\n  padding: $pad;\n}\n@function double($n) { @return $n * 2; }\n.a { color: $accent; }\n";
 
+  fn send_server_message(server: &mut crate::server::Server, output: &mut Vec<u8>, message: Value) {
+    server
+      .handle(&message, output)
+      .expect("LSP message should be handled");
+  }
+
+  fn decode_server_messages(bytes: &[u8]) -> Vec<Value> {
+    let mut messages = Vec::new();
+    let mut cursor = 0usize;
+    while cursor < bytes.len() {
+      let header_end = bytes[cursor..]
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("LSP header terminator");
+      let header =
+        std::str::from_utf8(&bytes[cursor..cursor + header_end]).expect("LSP header is UTF-8");
+      let content_length = header
+        .lines()
+        .find_map(|line| {
+          let (name, value) = line.split_once(':')?;
+          name
+            .eq_ignore_ascii_case("Content-Length")
+            .then(|| value.trim().parse::<usize>().expect("valid Content-Length"))
+        })
+        .expect("Content-Length header");
+      let body_start = cursor + header_end + 4;
+      let body_end = body_start + content_length;
+      let body = bytes.get(body_start..body_end).expect("complete LSP body");
+      messages.push(serde_json::from_slice(body).expect("valid LSP JSON"));
+      cursor = body_end;
+    }
+    messages
+  }
+
   #[test]
   fn variable_completion_uses_utf16_cursor_offsets() {
     let line = ".a { content: \"😀\"; color: $ac";
@@ -565,5 +1115,115 @@ mod tests {
     let h = hover(&idx, "a: math.floor(1.5);\n", 0, 13).unwrap();
     let md = h["contents"]["value"].as_str().unwrap();
     assert!(md.contains("math.floor"), "{md}");
+  }
+  #[test]
+  fn css_properties_complete_in_braced_declarations() {
+    let source = ".card {\n  col\n}\n";
+    let index = analyze(source);
+    let items = completions(&index, source, 1, 5);
+    let labels: Vec<&str> = items
+      .iter()
+      .filter_map(|entry| entry["label"].as_str())
+      .collect();
+    assert!(labels.contains(&"color"), "{labels:?}");
+    assert!(labels.contains(&"column-gap"), "{labels:?}");
+    assert!(items.iter().all(|entry| entry["kind"] == 10));
+  }
+
+  #[test]
+  fn css_properties_complete_in_indented_declarations() {
+    let source = ".card\n  back\n";
+    let index = analyze(source);
+    let items = completions(&index, source, 1, 6);
+    let labels: Vec<&str> = items
+      .iter()
+      .filter_map(|entry| entry["label"].as_str())
+      .collect();
+    assert!(labels.contains(&"background"), "{labels:?}");
+    assert!(labels.contains(&"background-color"), "{labels:?}");
+  }
+
+  #[test]
+  fn css_properties_do_not_override_value_or_selector_completion() {
+    let value_source = ".card { color: re; }\n";
+    let value_index = analyze(value_source);
+    let value_items = completions(&value_index, value_source, 0, 16);
+    assert!(!value_items.iter().any(|entry| entry["kind"] == 10));
+
+    let selector_source = ".card\n";
+    let selector_index = analyze(selector_source);
+    let selector_items = completions(&selector_index, selector_source, 0, 5);
+    assert!(!selector_items.iter().any(|entry| entry["kind"] == 10));
+  }
+
+  #[test]
+  fn css_property_completion_round_trips_through_lsp_server() {
+    let mut server = crate::server::Server::new();
+    let mut output = Vec::new();
+    let uri = "file:///tmp/vass-css-completion.vcss";
+
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {}
+      }),
+    );
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "method": "initialized",
+        "params": {}
+      }),
+    );
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "method": "textDocument/didOpen",
+        "params": {
+          "textDocument": {
+            "uri": uri,
+            "languageId": "vcss",
+            "version": 1,
+            "text": ".card {\n  col\n}\n"
+          }
+        }
+      }),
+    );
+    send_server_message(
+      &mut server,
+      &mut output,
+      serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "textDocument/completion",
+        "params": {
+          "textDocument": { "uri": uri },
+          "position": { "line": 1, "character": 5 }
+        }
+      }),
+    );
+
+    let messages = decode_server_messages(&output);
+    let response = messages
+      .iter()
+      .find(|message| message["id"] == 2)
+      .expect("completion response");
+    let items = response["result"]["items"]
+      .as_array()
+      .expect("completion items");
+    let labels: Vec<&str> = items
+      .iter()
+      .filter_map(|entry| entry["label"].as_str())
+      .collect();
+    assert!(labels.contains(&"color"), "{labels:?}");
+    assert!(labels.contains(&"column-gap"), "{labels:?}");
   }
 }
