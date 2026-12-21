@@ -482,7 +482,8 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
+        else {
           return Ok(Value::Array(Vec::new()));
         };
         let symbol = target.symbol.as_ref().unwrap();
@@ -512,7 +513,8 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
+        else {
           return Ok(Value::Array(Vec::new()));
         };
         let symbol = target.symbol.as_ref().unwrap();
@@ -538,7 +540,8 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
+        else {
           return Ok(Value::Null);
         };
         Ok(json!({
@@ -560,7 +563,8 @@ impl Server {
           Syntax::Braces
         };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences) else {
+        let Some(target) = resolved_occurrence_at(&document.text, line, character, &occurrences)
+        else {
           return Ok(Value::Null);
         };
         let symbol = target.symbol.as_ref().unwrap();
