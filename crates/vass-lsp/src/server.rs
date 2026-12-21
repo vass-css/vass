@@ -456,14 +456,27 @@ impl Server {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
-        let Some(document) = self.documents.get(uri) else { return Ok(Value::Null); };
-        let syntax = if Self::doc_syntax_is_indented(uri) { Syntax::Indented } else { Syntax::Braces };
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let syntax = if Self::doc_syntax_is_indented(uri) {
+          Syntax::Indented
+        } else {
+          Syntax::Braces
+        };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| item.occurrence.line == line
-          && character >= item.occurrence.start && character < item.occurrence.end
-          && item.symbol.is_some()) else { return Ok(Value::Array(Vec::new())); };
+        let Some(target) = occurrences.iter().find(|item| {
+          item.occurrence.line == line
+            && character >= item.occurrence.start
+            && character < item.occurrence.end
+            && item.symbol.is_some()
+        }) else {
+          return Ok(Value::Array(Vec::new()));
+        };
         let symbol = target.symbol.as_ref().unwrap();
-        let include_declaration = params["context"]["includeDeclaration"].as_bool().unwrap_or(false);
+        let include_declaration = params["context"]["includeDeclaration"]
+          .as_bool()
+          .unwrap_or(false);
         let locations: Vec<Value> = occurrences.iter()
           .filter(|item| item.symbol.as_ref().is_some_and(|resolved| resolved.id == symbol.id))
           .filter(|item| include_declaration || item.occurrence.line != symbol.line || item.occurrence.start != symbol.start)
@@ -478,12 +491,23 @@ impl Server {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
-        let Some(document) = self.documents.get(uri) else { return Ok(Value::Null); };
-        let syntax = if Self::doc_syntax_is_indented(uri) { Syntax::Indented } else { Syntax::Braces };
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let syntax = if Self::doc_syntax_is_indented(uri) {
+          Syntax::Indented
+        } else {
+          Syntax::Braces
+        };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| item.occurrence.line == line
-          && character >= item.occurrence.start && character < item.occurrence.end
-          && item.symbol.is_some()) else { return Ok(Value::Array(Vec::new())); };
+        let Some(target) = occurrences.iter().find(|item| {
+          item.occurrence.line == line
+            && character >= item.occurrence.start
+            && character < item.occurrence.end
+            && item.symbol.is_some()
+        }) else {
+          return Ok(Value::Array(Vec::new()));
+        };
         let symbol = target.symbol.as_ref().unwrap();
         let highlights: Vec<Value> = occurrences.iter()
           .filter(|item| item.symbol.as_ref().is_some_and(|resolved| resolved.id == symbol.id))
@@ -498,12 +522,23 @@ impl Server {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or("");
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
-        let Some(document) = self.documents.get(uri) else { return Ok(Value::Null); };
-        let syntax = if Self::doc_syntax_is_indented(uri) { Syntax::Indented } else { Syntax::Braces };
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let syntax = if Self::doc_syntax_is_indented(uri) {
+          Syntax::Indented
+        } else {
+          Syntax::Braces
+        };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| item.occurrence.line == line
-          && character >= item.occurrence.start && character < item.occurrence.end
-          && item.symbol.is_some()) else { return Ok(Value::Null); };
+        let Some(target) = occurrences.iter().find(|item| {
+          item.occurrence.line == line
+            && character >= item.occurrence.start
+            && character < item.occurrence.end
+            && item.symbol.is_some()
+        }) else {
+          return Ok(Value::Null);
+        };
         Ok(json!({
           "range": lsp_range(target.occurrence.line, target.occurrence.start, target.occurrence.line, target.occurrence.end),
           "placeholder": target.occurrence.name
@@ -514,15 +549,30 @@ impl Server {
         let line = params["position"]["line"].as_u64().unwrap_or(0) as u32;
         let character = params["position"]["character"].as_u64().unwrap_or(0) as u32;
         let requested_name = params["newName"].as_str().unwrap_or("").trim();
-        let Some(document) = self.documents.get(uri) else { return Ok(Value::Null); };
-        let syntax = if Self::doc_syntax_is_indented(uri) { Syntax::Indented } else { Syntax::Braces };
+        let Some(document) = self.documents.get(uri) else {
+          return Ok(Value::Null);
+        };
+        let syntax = if Self::doc_syntax_is_indented(uri) {
+          Syntax::Indented
+        } else {
+          Syntax::Braces
+        };
         let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-        let Some(target) = occurrences.iter().find(|item| item.occurrence.line == line
-          && character >= item.occurrence.start && character < item.occurrence.end
-          && item.symbol.is_some()) else { return Ok(Value::Null); };
+        let Some(target) = occurrences.iter().find(|item| {
+          item.occurrence.line == line
+            && character >= item.occurrence.start
+            && character < item.occurrence.end
+            && item.symbol.is_some()
+        }) else {
+          return Ok(Value::Null);
+        };
         let symbol = target.symbol.as_ref().unwrap();
         let bare_name = requested_name.strip_prefix('$').unwrap_or(requested_name);
-        if bare_name.is_empty() || !bare_name.chars().all(|scalar| scalar.is_alphanumeric() || scalar == '-' || scalar == '_') {
+        if bare_name.is_empty()
+          || !bare_name
+            .chars()
+            .all(|scalar| scalar.is_alphanumeric() || scalar == '-' || scalar == '_')
+        {
           return Ok(Value::Null);
         }
         let replacement = if symbol.kind == analysis::ResolvedSymbolKind::Variable {
@@ -537,12 +587,16 @@ impl Server {
             "newText": replacement,
           }))
           .collect();
-        edits.sort_by_key(|edit| (
-          std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
-          std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
-        ));
+        edits.sort_by_key(|edit| {
+          (
+            std::cmp::Reverse(edit["range"]["start"]["line"].as_u64().unwrap_or(0)),
+            std::cmp::Reverse(edit["range"]["start"]["character"].as_u64().unwrap_or(0)),
+          )
+        });
         let mut changes = serde_json::Map::new();
-        if !edits.is_empty() { changes.insert(uri.to_string(), Value::Array(edits)); }
+        if !edits.is_empty() {
+          changes.insert(uri.to_string(), Value::Array(edits));
+        }
         Ok(json!({ "changes": changes }))
       }
       "textDocument/signatureHelp" => {
@@ -893,12 +947,23 @@ impl Server {
   }
 
   fn definition(&self, uri: &str, line: u32, character: u32) -> Value {
-    let Some(document) = self.documents.get(uri) else { return Value::Null; };
-    let syntax = if Self::doc_syntax_is_indented(uri) { Syntax::Indented } else { Syntax::Braces };
+    let Some(document) = self.documents.get(uri) else {
+      return Value::Null;
+    };
+    let syntax = if Self::doc_syntax_is_indented(uri) {
+      Syntax::Indented
+    } else {
+      Syntax::Braces
+    };
     let occurrences = analysis::resolve_occurrences(&document.text, syntax);
-    let Some(target) = occurrences.iter().find(|item| item.occurrence.line == line
-      && character >= item.occurrence.start && character < item.occurrence.end
-      && item.symbol.is_some()) else { return Value::Null; };
+    let Some(target) = occurrences.iter().find(|item| {
+      item.occurrence.line == line
+        && character >= item.occurrence.start
+        && character < item.occurrence.end
+        && item.symbol.is_some()
+    }) else {
+      return Value::Null;
+    };
     let symbol = target.symbol.as_ref().unwrap();
     json!({
       "uri": uri,
@@ -1494,7 +1559,10 @@ mod tests {
 
     let changes = &by_id(5)["result"]["changes"];
     assert_eq!(changes[uri].as_array().unwrap().len(), 2);
-    assert!(changes.get(second_uri).is_none(), "unrelated documents must not be renamed");
+    assert!(
+      changes.get(second_uri).is_none(),
+      "unrelated documents must not be renamed"
+    );
     assert!(
       changes[uri]
         .as_array()
