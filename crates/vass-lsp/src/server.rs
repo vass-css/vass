@@ -795,7 +795,25 @@ impl Server {
       "textDocument/didOpen" => self.did_open(&msg["params"], output)?,
       "textDocument/didChange" => self.did_change(&msg["params"], output)?,
       "textDocument/didClose" => self.did_close(&msg["params"], output)?,
-      "textDocument/didSave" => {}
+      "textDocument/didSave" => {
+        let uri = msg["params"]["textDocument"]["uri"].as_str().unwrap_or("");
+        self.refresh_workspace_file(uri);
+      }
+      "workspace/didChangeWatchedFiles" => {
+        self.did_change_watched_files(&msg["params"]);
+      }
+      "workspace/didChangeWorkspaceFolders" => {
+        self.did_change_workspace_folders(&msg["params"]);
+      }
+      "workspace/didCreateFiles" => {
+        self.did_create_files(&msg["params"]);
+      }
+      "workspace/didRenameFiles" => {
+        self.did_rename_files(&msg["params"]);
+      }
+      "workspace/didDeleteFiles" => {
+        self.did_delete_files(&msg["params"]);
+      }
       m if m.starts_with("$/") => {}
       _ => {}
     }
@@ -1236,6 +1254,32 @@ impl Server {
             "foldingRangeProvider": true,
             "selectionRangeProvider": true,
             "workspaceSymbolProvider": true,
+            "workspace": {
+                "workspaceFolders": {
+                    "supported": true,
+                    "changeNotifications": true
+                },
+                "fileOperations": {
+                    "didCreate": {
+                        "filters": [{
+                            "scheme": "file",
+                            "pattern": { "glob": "**/*.{vcss,vass}" }
+                        }]
+                    },
+                    "didRename": {
+                        "filters": [{
+                            "scheme": "file",
+                            "pattern": { "glob": "**/*.{vcss,vass}" }
+                        }]
+                    },
+                    "didDelete": {
+                        "filters": [{
+                            "scheme": "file",
+                            "pattern": { "glob": "**/*.{vcss,vass}" }
+                        }]
+                    }
+                }
+            },
             "semanticTokensProvider": {
                 "legend": {
                     "tokenTypes": [
@@ -1336,6 +1380,125 @@ impl Server {
     Value::Array(symbols)
   }
 
+  fn invalidate_workspace_index(&mut self) {
+    self.workspace_files.clear();
+    self.workspace_indexed = false;
+  }
+
+  fn path_is_in_workspace(&self, path: &Path) -> bool {
+    self.workspace_roots.is_empty()
+      || self.workspace_roots.iter().any(|root| path.starts_with(root))
+  }
+
+  fn remove_workspace_file(&mut self, uri: &str) {
+    self.workspace_files.remove(uri);
+    if let Some(path) = uri_to_path(uri) {
+      let normalized = path.canonicalize().unwrap_or(path);
+      self.workspace_files.remove(&path_to_uri(&normalized));
+      self.workspace_files.retain(|cached_uri, _| {
+        uri_to_path(cached_uri).is_none_or(|cached| cached != normalized)
+      });
+    }
+  }
+
+  /// Refresh one workspace source file after a save/create/change notification.
+  ///
+  /// When the index has not yet been built, leave it lazy; the next query scans
+  /// the current filesystem. Once built, update the cached entry immediately.
+  fn refresh_workspace_file(&mut self, uri: &str) {
+    let Some(path) = uri_to_path(uri) else {
+      self.invalidate_workspace_index();
+      return;
+    };
+    let normalized = path.canonicalize().unwrap_or(path);
+    if !self.path_is_in_workspace(&normalized) || !is_workspace_source(&normalized) {
+      self.remove_workspace_file(uri);
+      return;
+    }
+    if !self.workspace_indexed {
+      return;
+    }
+    match fs::read_to_string(&normalized) {
+      Ok(source) => {
+        self.workspace_files.insert(path_to_uri(&normalized), source);
+      }
+      Err(_) => self.remove_workspace_file(uri),
+    }
+  }
+
+  fn did_change_watched_files(&mut self, params: &Value) {
+    let Some(changes) = params["changes"].as_array() else {
+      return;
+    };
+    for change in changes {
+      let Some(uri) = change["uri"].as_str() else {
+        continue;
+      };
+      match change["type"].as_u64() {
+        Some(1 | 2) => self.refresh_workspace_file(uri),
+        Some(3) => self.remove_workspace_file(uri),
+        _ => self.invalidate_workspace_index(),
+      }
+    }
+  }
+
+  fn did_create_files(&mut self, params: &Value) {
+    if let Some(files) = params["files"].as_array() {
+      for file in files {
+        if let Some(uri) = file["uri"].as_str() {
+          self.refresh_workspace_file(uri);
+        }
+      }
+    }
+  }
+
+  fn did_rename_files(&mut self, params: &Value) {
+    if let Some(files) = params["files"].as_array() {
+      for file in files {
+        if let Some(old_uri) = file["oldUri"].as_str() {
+          self.remove_workspace_file(old_uri);
+        }
+        if let Some(new_uri) = file["newUri"].as_str() {
+          self.refresh_workspace_file(new_uri);
+        }
+      }
+    }
+  }
+
+  fn did_delete_files(&mut self, params: &Value) {
+    if let Some(files) = params["files"].as_array() {
+      for file in files {
+        if let Some(uri) = file["uri"].as_str() {
+          self.remove_workspace_file(uri);
+        }
+      }
+    }
+  }
+
+  fn did_change_workspace_folders(&mut self, params: &Value) {
+    let event = &params["event"];
+    if let Some(removed) = event["removed"].as_array() {
+      for folder in removed {
+        if let Some(uri) = folder["uri"].as_str()
+          && let Some(path) = uri_to_path(uri)
+        {
+          let normalized = path.canonicalize().unwrap_or(path);
+          self.workspace_roots.retain(|root| root != &normalized);
+        }
+      }
+    }
+    if let Some(added) = event["added"].as_array() {
+      for folder in added {
+        if let Some(uri) = folder["uri"].as_str()
+          && let Some(path) = uri_to_path(uri)
+        {
+          self.add_workspace_root(path);
+        }
+      }
+    }
+    self.invalidate_workspace_index();
+  }
+
   fn compute_diagnostics(&self, uri: &str) -> Vec<Value> {
     let Some(doc) = self.documents.get(uri) else {
       return Vec::new();
@@ -1408,6 +1571,7 @@ impl Server {
       .unwrap_or("")
       .to_string();
     self.documents.remove(&uri);
+    self.refresh_workspace_file(&uri);
     let msg = rpc::notification(
       "textDocument/publishDiagnostics",
       json!({ "uri": uri, "diagnostics": [] }),
@@ -1660,6 +1824,136 @@ mod tests {
 
     let ignored_symbols = server.workspace_symbols("hiddenBuildSymbol");
     assert!(ignored_symbols.as_array().unwrap().is_empty());
+  }
+
+  #[test]
+  fn workspace_index_tracks_create_change_rename_and_delete_notifications() {
+    let workspace = tempfile::tempdir().unwrap();
+    let initial = workspace.path().join("initial.vcss");
+    fs::write(&initial, "$initialOnly: red;\n").unwrap();
+    let initial_uri = path_to_uri(&initial.canonicalize().unwrap());
+
+    let mut server = Server::new();
+    server.initialize(&json!({ "rootUri": path_to_uri(workspace.path()) }));
+    assert_eq!(
+      server.workspace_symbols("initialOnly").as_array().unwrap().len(),
+      1
+    );
+
+    let created = workspace.path().join("created.vass");
+    fs::write(&created, "$createdOnly: blue\n").unwrap();
+    let created_uri = path_to_uri(&created.canonicalize().unwrap());
+    let mut output = Vec::new();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didCreateFiles",
+          "params": { "files": [{ "uri": created_uri }] }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    assert_eq!(
+      server.workspace_symbols("createdOnly").as_array().unwrap().len(),
+      1
+    );
+
+    fs::write(&created, "$changedOnly: green\n").unwrap();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didChangeWatchedFiles",
+          "params": {
+            "changes": [{ "uri": created_uri, "type": 2 }]
+          }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    assert!(server.workspace_symbols("createdOnly").as_array().unwrap().is_empty());
+    assert_eq!(
+      server.workspace_symbols("changedOnly").as_array().unwrap().len(),
+      1
+    );
+
+    let renamed = workspace.path().join("renamed.vass");
+    fs::rename(&created, &renamed).unwrap();
+    let renamed_uri = path_to_uri(&renamed.canonicalize().unwrap());
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didRenameFiles",
+          "params": {
+            "files": [{ "oldUri": created_uri, "newUri": renamed_uri }]
+          }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    let renamed_symbols = server.workspace_symbols("changedOnly");
+    let renamed_symbol = &renamed_symbols.as_array().unwrap()[0];
+    assert_eq!(renamed_symbol["location"]["uri"], renamed_uri);
+
+    fs::remove_file(&renamed).unwrap();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didDeleteFiles",
+          "params": { "files": [{ "uri": renamed_uri }] }
+        }),
+        &mut output,
+      )
+      .unwrap();
+    assert!(server.workspace_symbols("changedOnly").as_array().unwrap().is_empty());
+    assert_eq!(
+      server.workspace_symbols("initialOnly").as_array().unwrap().len(),
+      1
+    );
+    assert_ne!(initial_uri, renamed_uri);
+  }
+
+  #[test]
+  fn workspace_folder_changes_rebuild_the_index() {
+    let first = tempfile::tempdir().unwrap();
+    let second = tempfile::tempdir().unwrap();
+    let first_file = first.path().join("first.vcss");
+    let second_file = second.path().join("second.vass");
+    fs::write(&first_file, "$firstWorkspace: red;\n").unwrap();
+    fs::write(&second_file, "$secondWorkspace: blue\n").unwrap();
+    let first_uri = path_to_uri(&first.path().canonicalize().unwrap());
+    let second_uri = path_to_uri(&second.path().canonicalize().unwrap());
+
+    let mut server = Server::new();
+    server.initialize(&json!({
+      "workspaceFolders": [{ "uri": first_uri, "name": "first" }]
+    }));
+    assert_eq!(
+      server.workspace_symbols("firstWorkspace").as_array().unwrap().len(),
+      1
+    );
+    assert!(server.workspace_symbols("secondWorkspace").as_array().unwrap().is_empty());
+
+    let mut output = Vec::new();
+    server
+      .handle(
+        &json!({
+          "method": "workspace/didChangeWorkspaceFolders",
+          "params": {
+            "event": {
+              "added": [{ "uri": second_uri, "name": "second" }],
+              "removed": [{ "uri": first_uri, "name": "first" }]
+            }
+          }
+        }),
+        &mut output,
+      )
+      .unwrap();
+
+    assert!(server.workspace_symbols("firstWorkspace").as_array().unwrap().is_empty());
+    assert_eq!(
+      server.workspace_symbols("secondWorkspace").as_array().unwrap().len(),
+      1
+    );
   }
 
   #[test]
