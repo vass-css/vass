@@ -74,7 +74,7 @@ suite("VASS VS Code Runtime E2E", () => {
     await extension.activate();
 
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: ".broken { color: ; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -88,7 +88,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides variable completion through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -107,7 +107,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides variable hover documentation through the language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -132,7 +132,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides go-to-definition for a variable reference", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -151,7 +151,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides document symbols through the language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -236,7 +236,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides references and document highlights through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -260,7 +260,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("prepares and executes variable rename through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -361,7 +361,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides workspace symbols through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$workspaceAccent: #e63946;\n.card { color: $workspaceAccent; }\n",
     });
     await vscode.window.showTextDocument(document);
@@ -379,7 +379,7 @@ suite("VASS VS Code Runtime E2E", () => {
 
   test("provides full semantic tokens through the real language server", async () => {
     const document = await vscode.workspace.openTextDocument({
-      language: "vass",
+      language: "vcss",
       content: "$accent: #e63946;\n.card { color: $accent; }\n",
     });
     await vscode.window.showTextDocument(document);
