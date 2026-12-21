@@ -1824,18 +1824,24 @@ mod tests {
 
     let first_response = by_id(2);
     let first = first_response["result"]["data"].as_array().unwrap();
-    assert_eq!(first.len() % 5, 0, "semantic-token data must be five-integer aligned");
+    assert_eq!(
+      first.len() % 5,
+      0,
+      "semantic-token data must be five-integer aligned"
+    );
     assert!(
       first.chunks(5).any(|token| token[3] == json!(8)),
       "VASS declarations and references must emit variable tokens"
     );
     let after_change_response = by_id(3);
     let after_change = after_change_response["result"]["data"].as_array().unwrap();
-    assert_eq!(after_change.len() % 5, 0, "semantic-token data must be five-integer aligned");
+    assert_eq!(
+      after_change.len() % 5,
+      0,
+      "semantic-token data must be five-integer aligned"
+    );
     assert!(
-      !after_change
-        .chunks(5)
-        .any(|token| token[3] == json!(8)),
+      !after_change.chunks(5).any(|token| token[3] == json!(8)),
       "a full request after didChange must reflect the current document"
     );
     assert_eq!(by_id(4)["result"]["data"], json!([]));
