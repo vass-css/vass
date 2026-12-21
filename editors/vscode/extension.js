@@ -528,7 +528,7 @@ async function activate(context) {
         range: toLspRange(range),
         context: {
           diagnostics: (actionContext.diagnostics || []).map(toLspDiagnostic),
-          only: actionContext.only ? [String(actionContext.only)] : undefined,
+          only: actionContext.only ? [actionContext.only.value] : undefined,
           triggerKind: actionContext.triggerKind === vscode.CodeActionTriggerKind.Invoke ? 1 : 2,
         },
       }, (result) => (Array.isArray(result) ? result.map((item) => {
