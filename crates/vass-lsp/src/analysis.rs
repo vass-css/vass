@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use std::collections::{HashMap, HashSet};
 
-use vass_core::ast::input::statement::{CallableDecl, Statement};
+use vass_core::ast::input::statement::{CallableDecl, Statement, UseRule};
 use vass_core::ast::input::{AstNodeKind, Syntax};
 use vass_parser::parse_with_spans;
 
@@ -637,6 +637,49 @@ pub fn collect_occurrences(source: &str) -> Vec<IdentifierOccurrence> {
   }
 
   occurrences
+}
+
+/// One parsed module dependency declared by @use or @forward.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleUse {
+  /// Import URL without source quotes.
+  pub url: String,
+  /// Explicit namespace; None means the default namespace and Some("") means as *.
+  pub namespace: Option<String>,
+  /// True for @forward, false for @use.
+  pub is_forward: bool,
+  /// Optional public member allow-list.
+  pub show: Vec<String>,
+  /// Public member deny-list.
+  pub hide: Vec<String>,
+  /// Optional forwarded member prefix.
+  pub prefix: Option<String>,
+}
+
+fn module_use_from_rule(rule: &UseRule, is_forward: bool) -> ModuleUse {
+  ModuleUse {
+    url: rule.url.clone(),
+    namespace: rule.namespace.clone(),
+    is_forward,
+    show: rule.show.clone(),
+    hide: rule.hide.clone(),
+    prefix: rule.prefix.clone(),
+  }
+}
+
+/// Extract top-level module dependencies using the real parser AST.
+///
+/// Invalid or incomplete documents return an empty list rather than making
+/// editor navigation fail while the user is typing.
+pub fn module_uses(source: &str, syntax: Syntax) -> Vec<ModuleUse> {
+  let Ok(parsed) = parse_with_spans(normalized_source(source), syntax) else {
+    return Vec::new();
+  };
+  parsed.stylesheet.body.iter().filter_map(|statement| match statement {
+    Statement::Use(rule) => Some(module_use_from_rule(rule, false)),
+    Statement::Forward(rule) => Some(module_use_from_rule(rule, true)),
+    _ => None,
+  }).collect()
 }
 
 /// The semantic category of a symbol resolved by the navigation index.
@@ -2248,6 +2291,36 @@ mod tests {
       1
     );
   }
+  #[test]
+  fn extracts_module_dependencies_and_namespace_options_from_ast() {
+    let source = r#"
+@use "tokens" as palette;
+@use "helpers" as *;
+@forward "base" as core-* show mixin-a, $tone hide $secret;
+"#;
+    let modules = module_uses(source, Syntax::Braces);
+    assert_eq!(modules.len(), 3, "{modules:?}");
+    assert_eq!(modules[0].url, "tokens");
+    assert_eq!(modules[0].namespace.as_deref(), Some("palette"));
+    assert!(!modules[0].is_forward);
+    assert_eq!(modules[1].url, "helpers");
+    assert_eq!(modules[1].namespace.as_deref(), Some(""));
+    assert_eq!(modules[2].url, "base");
+    assert!(modules[2].is_forward);
+    assert_eq!(modules[2].prefix.as_deref(), Some("core-"));
+    assert!(modules[2].show.iter().any(|item| item == "mixin-a"));
+    assert!(modules[2].hide.iter().any(|item| item == "$secret"));
+  }
+
+  #[test]
+  fn module_dependency_parser_handles_indented_vass_syntax() {
+    let source = "@use \"tokens\" as palette\n.a\n  color: palette.$tone\n";
+    let modules = module_uses(source, Syntax::Indented);
+    assert_eq!(modules.len(), 1, "{modules:?}");
+    assert_eq!(modules[0].url, "tokens");
+    assert_eq!(modules[0].namespace.as_deref(), Some("palette"));
+  }
+
   #[test]
   fn resolves_nested_variable_shadowing_by_binding_identity() {
     let source = "$tone: red;\n.outer {\n  $tone: blue;\n  color: $tone;\n  .inner {\n    $tone: green;\n    color: $tone;\n  }\n  border-color: $tone;\n}\n.other { color: $tone; }\n";
