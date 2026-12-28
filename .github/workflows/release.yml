@@ -63,7 +63,7 @@ jobs:
       - run: cargo check --workspace --all-targets --locked
       - run: cargo test --workspace --locked
       - run: cargo doc --workspace --no-deps --locked
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # cargo-audit
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # cargo-audit
         with:
           tool: cargo-audit
       - run: cargo audit
